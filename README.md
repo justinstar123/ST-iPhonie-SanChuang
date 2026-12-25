@@ -1,4 +1,14 @@
-# ST-iPhonie 📱
+# ST-iPhonie 📱（二创版 · SanChuang）
+
+> 这是 **justinstar123 的二创版**：在官方 [hey8v0/ST-iPhonie](https://github.com/hey8v0/ST-iPhonie) 基础上加的改动都在下面「二创改动」里，官方更新用 `node tools/sync-upstream.mjs` 检查并合并。
+>
+> **二创改动（相对官方 1.1.54）**
+> - 衣柜容量上限 600 → 2500（`core/wardrobe.js` 的 `WARDROBE_LIMITS.items`）
+> - 桌面第 3 页新增 4 个酒馆插件入口：故事神谕 / 柏宝绘·三创 / 焦香鸡翅 / 嘎嘎人设（`ui/apps.js`、`ui/phone.js`、`ui/icons.js`）
+> - `tools/sync-upstream.mjs`：检查官方上游更新了哪些提交 / 文件，可一键合并（`--merge`）
+> - 后续：插件内置到小手机、柏宝书数据链路
+
+---
 
 给酒馆装一部小手机。
 

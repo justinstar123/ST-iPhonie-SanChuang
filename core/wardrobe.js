@@ -8,7 +8,7 @@ import {isPlaceholderRole} from './protocol.js';
 
 export const SHARED_OWNER = 'shared';
 export const WARDROBE_CATEGORIES = Object.freeze(['上衣', '下装', '外套', '连衣裙', '鞋', '配饰', '整套']);
-export const WARDROBE_LIMITS = Object.freeze({items: 600, sets: 200, name: 40, description: 1000, summary: 180, wear: 600, wish: 300, pool: 60, pieces: 12, tags: 32768});
+export const WARDROBE_LIMITS = Object.freeze({items: 2500, sets: 200, name: 40, description: 1000, summary: 180, wear: 600, wish: 300, pool: 60, pieces: 12, tags: 32768});
 export const WARDROBE_DRAW_MAX = 8;
 export const WARDROBE_PHOTO_MAX = 4;
 export const sameWardrobeDrawing = (a, b) => a.name === b.name && a.category === b.category && a.description === b.description;

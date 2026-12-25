@@ -1,17 +1,21 @@
 {
-  "display_name": "ST-iPhonie",
+  "display_name": "ST-iPhonie · 二创版",
   "version": "1.1.54",
-  "author": "ST-iPhonie contributors",
+  "author": "ST-iPhonie contributors / 二创: justinstar123",
   "js": "index.js",
   "css": "style.css",
   "loading_order": 50,
   "minimum_client_version": "1.13.2",
-  "auto_update": false,
+  "auto_update": true,
   "hooks": {
     "enable": "enable",
     "disable": "disable",
     "delete": "dispose"
   },
-  "homePage": "https://github.com/hey8v0/ST-iPhonie",
-  "generate_interceptor": "stIphonieInterceptor"
+  "homePage": "https://github.com/justinstar123/ST-iPhonie-SanChuang",
+  "generate_interceptor": "stIphonieInterceptor",
+  "sanchuang": {
+    "upstream": "hey8v0/ST-iPhonie",
+    "base": "1.1.54"
+  }
 }

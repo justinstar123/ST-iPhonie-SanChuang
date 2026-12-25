@@ -39,7 +39,11 @@ const LOADERS = {
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
   wardrobe: () => import('./wardrobe.js').then(m => m.wardrobeApp),
-  generator: () => import('./generator.js').then(m => m.generatorApp)
+  generator: () => import('./generator.js').then(m => m.generatorApp),
+  oracle: () => import('./apps.js').then(m => m.pluginApp('oracle')),
+  baibai: () => import('./apps.js').then(m => m.pluginApp('baibai')),
+  wings: () => import('./apps.js').then(m => m.pluginApp('wings')),
+  gaga: () => import('./apps.js').then(m => m.pluginApp('gaga'))
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
