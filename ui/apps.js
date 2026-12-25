@@ -82,14 +82,6 @@ const PLUGIN_APPS = {
     entries: ['#pa-menu-entry', '#pa-ball'],
     isOpen: doc => doc.documentElement.classList.contains('pa-open'),
   },
-  gaga: {
-    title: '嘎嘎人设生成器',
-    dir: 'gaga-persona-generator',
-    about: '嘎嘎人设生成器：读当前角色卡和世界书，生成 / 优化适合这个世界观的你的人设。',
-    tips: ['酒馆里也能打开它：它自己的悬浮按钮，或扩展设置里的「打开」按钮。', '关掉它的窗口后，小手机自动回来。'],
-    entries: ['#pf-fab', '#pf-open-settings'],
-    isOpen: doc => !!doc.getElementById('pf-overlay')?.classList.contains('is-open'),
-  },
 };
 
 /** One of the four tavern-plugin entries, as a phone app: a card with a button that opens the plugin's own window. */

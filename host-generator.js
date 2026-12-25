@@ -9,6 +9,7 @@ import {languageName} from './core/languages.js';
 import {modelRules} from './core/state.js';
 import {NARRATOR} from './core/narration.js';
 import {worldInfoFor, loreOptions} from './host-lore.js';
+import {baibookDigest} from './host-baibook.js';
 import {tavernAssistantPresets} from './assistant-presets.js';
 import {generatorPresetMessages} from './generator-presets.js';
 import {requestAssistantText, hasCompletionService} from './host-assistant.js';
@@ -31,8 +32,11 @@ export function createGeneratorHost({context, settings, backend, notice = () => 
   }
   async function lore(c, texts, always = []) {
     const preset = activeChatPreset(settings().chat);
-    if (preset.lore === false) return '';
-    return worldInfoFor(context, {...loreOptions(preset), report: (...args) => backend.reportDiagnostic?.(...args), persona: userPersona(), characters: c ? [c.description, c.personality].filter(Boolean).join('\n') : '', texts: texts.filter(Boolean), always: always.filter(Boolean)});
+    // 二创：柏宝书数据链路——把柏宝书记的剧情 / 人物档案（时间地点、主角、人物、物品、计划、前情）附在世界书后面一起给模型。
+    const book = baibookDigest();
+    if (preset.lore === false) return book;
+    const world = worldInfoFor(context, {...loreOptions(preset), report: (...args) => backend.reportDiagnostic?.(...args), persona: userPersona(), characters: c ? [c.description, c.personality].filter(Boolean).join('\n') : '', texts: texts.filter(Boolean), always: always.filter(Boolean)});
+    return [world, book].filter(Boolean).join('\n\n');
   }
   /** A role's own tavern card (one of the same name), for someone the 角色 App has nothing written about. */
   function cardOf(name, ctx = context()) {
