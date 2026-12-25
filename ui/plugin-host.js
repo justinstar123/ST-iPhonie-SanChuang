@@ -68,7 +68,7 @@ export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=20261225f').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261225g').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -120,6 +120,14 @@ export function gagaApp(ctx) {
       if (!ov) throw Error('嘎嘎的界面没建出来');
       const holder = mount();
       if (!holder) return;
+      // 顶部大标题换成小手机里的 App 名（和桌面图标上写的一致），版本号留在眉题里
+      const title = ov.querySelector('#pf-title');
+      if (title) title.textContent = meta.name;
+      const kicker = ov.querySelector('.pf-kicker');
+      if (kicker) {
+        const ver = kicker.querySelector('.pf-version')?.textContent || '';
+        kicker.innerHTML = `${esc(meta.eyebrow || 'Persona Forge')}${ver ? ` <span class="pf-version">${esc(ver)}</span>` : ''}`;
+      }
       holder.replaceChildren(ov);
       v.root.classList.add('gaga-ready');
       if (!ov.classList.contains('is-open')) {

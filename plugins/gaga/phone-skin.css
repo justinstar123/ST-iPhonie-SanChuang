@@ -99,6 +99,7 @@
   font-weight: 900;
   letter-spacing: .02em;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .view[data-app=gaga] .pf-context-line {
