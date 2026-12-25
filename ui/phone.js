@@ -43,7 +43,7 @@ const LOADERS = {
   oracle: () => import('./apps.js').then(m => m.pluginApp('oracle')),
   baibai: () => import('./apps.js').then(m => m.pluginApp('baibai')),
   wings: () => import('./apps.js').then(m => m.pluginApp('wings')),
-  gaga: () => import('./plugin-host.js?v=20261225d').then(m => m.gagaApp)
+  gaga: () => import('./plugin-host.js?v=20261225e').then(m => m.gagaApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
