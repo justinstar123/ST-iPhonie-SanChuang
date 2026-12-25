@@ -124,3 +124,38 @@
     display: none !important;
   }
 }
+
+/* 二创：插件若把面板判成「深色底」，会把卡片 / 统计条 / 预设名按钮写死成深灰毛玻璃（!important）。
+   这里补上没映射的次要文字色，并用三层 #pa-root 提高优先级，把这些底色统一压回小手机主题色。 */
+.view[data-app=wings] #pa-root {
+  --pa-dim: var(--ink2) !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root :is(.pa-card, details.pa-card, .pa-crow, .pa-bk-set, .pa-sum, .pa-site, .pa-aux-fn, .pa-aux-ch, .pa-rxg, .pa-cot-sum, .pa-cot-card, .pa-var-card, .pa-delpill, .pa-dst-status, .pa-bk-panel, .pa-sgroup, .pa-scheme, .pa-look-sec, .pa-setcard, .pa-health-card, .pa-trash-card, .pa-optgroup) {
+  background: var(--card) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-namebtn {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: inset 0 0 0 1.5px var(--line) !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-sheet,
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-sheet:not(.pa-sheet-pop),
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-sheet.pa-sheet-pop,
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-sheet.pa-sheet-center {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root .pa-tabs {
+  background: color-mix(in srgb, var(--card) 94%, transparent) !important;
+  border-top: 1px solid var(--line) !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

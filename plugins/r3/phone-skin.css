@@ -123,3 +123,29 @@
   width: 34px;
   height: 34px;
 }
+
+/* 顶栏 Tab 栏（渠道 / 角色管理 / 绘台 / 图库 / 请求历史 / 设置）：放不下就左右滑动，不被裁掉 */
+:host(.in-phone) .bbi-nav.is-top {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 8px 14px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  border-bottom: 1px solid var(--bbi-line, var(--line)) !important;
+}
+:host(.in-phone) .bbi-nav.is-top::-webkit-scrollbar {
+  display: none !important;
+}
+:host(.in-phone) .bbi-nav.is-top .bbi-nav-item {
+  flex: 0 0 auto !important;
+  scroll-snap-align: start;
+}

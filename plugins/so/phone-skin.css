@@ -135,10 +135,10 @@
   font-weight: 700 !important;
 }
 
-/* 工具按钮：浅色小圆钮，一排可横向滑动 */
+/* 工具按钮：浅色小圆钮；放不下就换行（不裁掉「⋯」菜单） */
 .view[data-app=oracle] #so-header-btns {
   display: flex !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   justify-content: flex-start !important;
   align-items: center !important;
   gap: 6px !important;
@@ -147,13 +147,66 @@
   min-width: 0 !important;
   margin-top: 8px !important;
   padding: 2px 0 4px !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
-  scrollbar-width: none !important;
+  overflow: visible !important;
 }
 
-.view[data-app=oracle] #so-header-btns::-webkit-scrollbar {
-  display: none !important;
+/* 「⋯」更多菜单：之前被按钮条的 overflow 裁得只剩一条线；现在完整浮在内容上面，改成小手机的浅色卡片 */
+.view[data-app=oracle] #so-header {
+  position: relative !important;
+  z-index: 6 !important;
+  overflow: visible !important;
+}
+.view[data-app=oracle] #so-header-btns {
+  position: relative !important;
+  z-index: 7 !important;
+}
+.view[data-app=oracle] .so-tools-wrap {
+  position: relative !important;
+  z-index: 8 !important;
+}
+.view[data-app=oracle] #so-tools-menu {
+  display: none;
+  position: absolute !important;
+  top: calc(100% + 6px) !important;
+  right: 0 !important;
+  z-index: 60 !important;
+  min-width: 172px !important;
+  padding: 6px !important;
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 16px 34px -14px rgba(30, 60, 110, .38), 0 2px 6px rgba(30, 60, 110, .12) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+.view[data-app=oracle] #so-tools-menu.open {
+  display: flex !important;
+}
+.view[data-app=oracle] #so-tools-menu .so-tools-item {
+  width: auto !important;
+  height: auto !important;
+  min-height: 38px !important;
+  justify-content: flex-start !important;
+  gap: 9px !important;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--ink) !important;
+  opacity: 1 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+.view[data-app=oracle] #so-tools-menu .so-tools-item:hover,
+.view[data-app=oracle] #so-tools-menu .so-tools-item:active {
+  background: var(--card2) !important;
+}
+.view[data-app=oracle] #so-tools-menu .so-tools-item > i {
+  width: 18px !important;
+  text-align: center !important;
+  color: var(--accent-ink) !important;
 }
 
 .view[data-app=oracle] #so-header-btns .so-iconbtn {

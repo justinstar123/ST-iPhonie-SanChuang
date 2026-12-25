@@ -247,6 +247,14 @@ export function wingsApp(ctx) {
       doc.getElementById('pa-ball')?.remove();      // 它自己的悬浮球不要了：改用小手机的 App 入口
       root.hidden = false;
       root.classList.add('pa-phone');
+      // 二创：小手机里固定按浅色皮肤走。插件读不到酒馆主题色时会把面板判成「深色底」（pa-dark），
+      // 卡片、统计条、预设名按钮会被写死成深灰；这里把 pa-dark 摘掉，底色交给小手机主题变量与 phone-skin.css。
+      const noDark = () => { if (root.classList.contains('pa-dark')) root.classList.remove('pa-dark'); };
+      noDark();
+      const darkWatch = new MutationObserver(noDark);
+      darkWatch.observe(root, {attributes: true, attributeFilter: ['class']});
+      const releaseDark = v.dispose;
+      v.dispose = () => { darkWatch.disconnect(); releaseDark?.(); };
       mount().replaceChildren(root);
       v.root.classList.add('plugin-ready');
       phase = 'ready';
@@ -366,7 +374,7 @@ export function baibaiApp(ctx) {
     if (!sr || sr.querySelector('link[data-st-iphone-skin]')) return;
     const link = doc.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225a', location.href).href;
+    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225b', location.href).href;
     link.dataset.stIphoneSkin = '';
     sr.append(link);
   }
