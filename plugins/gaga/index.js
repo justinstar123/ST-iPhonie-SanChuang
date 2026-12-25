@@ -196,7 +196,7 @@ async function getWorldInfoRuntime() {
     try {
         // This tiny compatibility import is used only to identify SillyTavern's currently selected
         // global books and additional character lorebooks. Lorebook loading itself uses getContext().loadWorldInfo().
-        state.worldInfoRuntime = await import('../../../world-info.js');
+        state.worldInfoRuntime = await import('/scripts/world-info.js');
     } catch (error) {
         console.warn(`[${DISPLAY_NAME}] Could not import world-info runtime. Falling back to context-only detection.`, error);
         state.worldInfoRuntime = {};
@@ -1765,7 +1765,7 @@ function bindUiEvents() {
             (settings.persona_descriptions ??= {})[saved.path] = { description, position: 0, depth: 2, role: 0, lorebook: '' };
             personaGroups?.assignNew(saved.path, selectedGroups);
             await ctx.saveSettingsDebounced();
-            const { getUserAvatars } = await import('../../../personas.js');
+            const { getUserAvatars } = await import('/scripts/personas.js');
             await getUserAvatars(true, saved.path);
             notify('success', '已保存新 U：' + name);
         } catch (error) { notify('error', error.message); }
@@ -4612,7 +4612,7 @@ export async function init() {
         bindContextEvents();
         try {
             personaGroups = initPersonaGroups({
-                host: await import('../../../personas.js'),
+                host: await import('/scripts/personas.js'),
                 settings: ensureSettings(),
                 saveSettings, notify,
                 subscribe: (key, handler) => subscribeHostEvents(getContext(), [key], handler),

@@ -68,7 +68,7 @@ export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261225c').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -131,10 +131,14 @@ export function gagaApp(ctx) {
     try {
       if (phase !== 'ready') { phase = 'loading'; error = ''; paint(); await loadGagaPlugin(ctx); phase = 'ready'; watchOverlay(); }
       const el = overlay();
-      if (el?.classList.contains('is-open')) return;
-      const fab = doc.getElementById('pf-fab');
-      if (!fab) throw Error('没找到嘎嘎人设的入口按钮');
-      fab.click();
+      if (el?.classList.contains('is-open')) { paint(); return; }
+      // 优先点它设置面板里那个自带的「打开嘎嘎人设生成器」按钮（不依赖悬浮球——用户可能把悬浮球关了）
+      const opener = doc.getElementById('pf-open-settings') || doc.getElementById('pf-fab');
+      if (!opener) throw Error('没找到嘎嘎的打开入口（它的设置面板没挂上）');
+      opener.click();
+      await waitFor(() => overlay()?.classList.contains('is-open'), 8000).catch(() => {
+        throw Error('嘎嘎面板没能打开（可能卡在读当前角色/世界书）');
+      });
       paint();
     } catch (e) {
       phase = 'error';

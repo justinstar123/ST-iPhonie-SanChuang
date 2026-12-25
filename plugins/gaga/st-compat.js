@@ -13,7 +13,7 @@ export async function initializeHostCompatibility() {
 
     // 1.14+ normally exposes SillyTavern.getContext(). The module fallback keeps
     // the extension usable when third-party modules load before the global namespace.
-    const candidates = ['../../../st-context.js', '/scripts/st-context.js'];
+    const candidates = ['/scripts/st-context.js'];
     let lastError;
     for (const path of candidates) {
         try {
