@@ -369,7 +369,7 @@ function loadBaibai(ctx) {
   const top = TOP();
   if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js?v=20261225d', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20261225e', import.meta.url).href;
     r3Loading = Promise.resolve()
       .then(() => top.eval(`import(${JSON.stringify(url)})`))
       .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))
@@ -392,8 +392,21 @@ export function baibaiApp(ctx) {
   const topDoc = () => { try { return TOP()?.document || null; } catch { return null; } };
   const hostEl = () => topDoc()?.getElementById(R3_HOST) || doc.getElementById(R3_HOST);
   const inMount = () => { const h = doc.getElementById(R3_HOST); return !!h && !!mount()?.contains(h); };
-  const panelOpen = () => !!hostEl()?.shadowRoot?.querySelector('.bbi-overlay');
+  const overlayOf = h => h?.shadowRoot?.querySelector('.bbi-overlay') || null;
+  const panelOpen = () => { const ov = overlayOf(hostEl()); return !!ov && ov.style.display !== 'none'; };
   const phoneOpen = () => { try { return !!topDoc()?.getElementById('sttts-panel')?.open; } catch { return false; } };
+  /** 让柏宝绘关掉主面板：优先用它自己的关闭函数（同步生效），再点关闭钮兜底。 */
+  const closeHook = () => {
+    try { TOP()?.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
+    try { window.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
+  };
+  /** 离开 App 时一定收掉主面板：关闭钮在手机皮肤里被藏起、或过渡卡住时，用内联样式把残留浮层直接隐藏。 */
+  function shutPanel(h) {
+    const sr = h?.shadowRoot;
+    closeHook();
+    try { sr?.querySelector('.bbi-head-actions .bbi-icon-btn[title="关闭"], .bbi-head .bbi-icon-btn[title="关闭"]')?.click(); } catch { /* 忽略 */ }
+    try { sr?.querySelectorAll('.bbi-overlay').forEach(el => el.style.setProperty('display', 'none', 'important')); } catch { /* 忽略 */ }
+  }
 
   function ensureSkin(h) {
     const sr = h?.shadowRoot;
@@ -412,6 +425,13 @@ export function baibaiApp(ctx) {
       mount().replaceChildren();
       mount().append(h);            // 从酒馆页面「借」过来（同源，直接搬）
     }
+    // 全屏手机时酒馆会把宿主页面的元素临时隐藏（visibility / opacity / content-visibility）：搬进 App 页面后清掉，
+    // 免得柏宝绘在小手机里一片空白；回到酒馆页面后酒馆会按它自己的规则重新处理。
+    try {
+      h.removeAttribute('data-sttts-panel-hidden');
+      for (const prop of ['content-visibility', 'visibility', 'opacity', 'pointer-events']) h.style.removeProperty(prop);
+    } catch { /* 忽略 */ }
+    try { overlayOf(h)?.style.removeProperty('display'); } catch { /* 忽略 */ }
     h.classList.add('in-phone');
     ensureSkin(h);
     if (!panelOpen()) {
@@ -427,11 +447,21 @@ export function baibaiApp(ctx) {
   function detach() {
     const h = hostEl();
     if (!h) return;
-    const sr = h.shadowRoot;
-    if (sr?.querySelector('.bbi-overlay')) sr.querySelector('.bbi-head .bbi-icon-btn[title="关闭"]')?.click();
+    shutPanel(h);
     h.classList.remove('in-phone');
     const td = topDoc();
     if (td?.body && h.ownerDocument !== td) td.body.append(h);   // 搬回酒馆页面
+    // 搬回酒馆页面后：① 样式表若因跨文档搬动失效就补一份，② 万一浮层还残留（关闭被延后 / 被过渡卡住）再收一次，绝不漏到酒馆页面上。
+    try {
+      const link = h.shadowRoot?.querySelector('link[href*="/r3/index.css"]');
+      if (link && !link.sheet) link.replaceWith(link.cloneNode(true));
+    } catch { /* 忽略 */ }
+    const again = () => {
+      if (!h.isConnected || h.classList.contains('in-phone')) return;
+      if (overlayOf(h)) shutPanel(h);
+    };
+    setTimeout(again, 60);
+    setTimeout(again, 320);
   }
 
   function pollOnce() {
