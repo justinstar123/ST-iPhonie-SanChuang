@@ -512,3 +512,9 @@
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
+
+/* 二创：分段标签文字保持单行 */
+.view[data-app=gaga] .pf-segment {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+}

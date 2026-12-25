@@ -159,3 +159,8 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* 二创：底部导航文字保持单行（不要被挤成一字一行） */
+.view[data-app=wings] #pa-root .pa-tabs button {
+  white-space: nowrap !important;
+}

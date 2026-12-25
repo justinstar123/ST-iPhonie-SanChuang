@@ -149,3 +149,41 @@
   flex: 0 0 auto !important;
   scroll-snap-align: start;
 }
+
+/* ===== 二创：绘台功能整体移除（导航、图库子标签、角色库标签、设置项已在脚本里删掉） ===== */
+/* 残留的「导入绘台 / 一键导入绘台 / 添加绘台角色」等入口按钮不再出现 */
+:host(.in-phone) [title*="绘台"] {
+  display: none !important;
+}
+
+/* ===== 二创：横向标签 / 分段按钮不要把中文挤成一字一行 ===== */
+/* 图库（剧情 / 已收藏）与角色管理（聊天角色库）等标签：一律单行，字号略小，不参与压缩，放不下可横向滑 */
+:host(.in-phone) .gal-head-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+:host(.in-phone) .gal-head-tabs::-webkit-scrollbar {
+  display: none;
+}
+:host(.in-phone) :is(.gal-subtab, .bbi-char-cat-tab, .cg-seg-btn) {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  font-size: 13px !important;
+  line-height: 1.25 !important;
+  padding: 5px 10px !important;
+}
+:host(.in-phone) :is(.gal-subtab-badge, .bbi-char-cat-badge) {
+  font-size: 11px !important;
+}
+:host(.in-phone) .bbi-seg {
+  flex: 0 0 auto;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  font-size: 12.5px !important;
+  padding: 6px 12px !important;
+}

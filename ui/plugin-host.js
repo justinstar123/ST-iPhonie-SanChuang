@@ -288,7 +288,7 @@ async function loadOracle(ctx) {
   ensureStyle('/css/fontawesome.min.css');
   ensureStyle('/css/solid.min.css');
   if (!soLoading) {
-    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225c')
+    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225d')
       .then(() => waitFor(() => document.getElementById('so-window') || document.getElementById('so-wand-button'), 20000, '故事神谕没能启动起来'))
       .catch(error => { soLoading = null; throw error; });
   }
@@ -369,7 +369,7 @@ function loadBaibai(ctx) {
   const top = TOP();
   if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20261225c', import.meta.url).href;
     r3Loading = Promise.resolve()
       .then(() => top.eval(`import(${JSON.stringify(url)})`))
       .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))
@@ -400,7 +400,7 @@ export function baibaiApp(ctx) {
     if (!sr || sr.querySelector('link[data-st-iphone-skin]')) return;
     const link = doc.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225b', location.href).href;
+    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225c', location.href).href;
     link.dataset.stIphoneSkin = '';
     sr.append(link);
   }

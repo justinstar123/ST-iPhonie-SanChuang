@@ -126,6 +126,8 @@
   font-weight: 700 !important;
   letter-spacing: .02em !important;
   opacity: .9 !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
 }
 
 .view[data-app=oracle] #so-title :is(#so-diag-pill, #so-lb-pill, #so-adv-pill) {
@@ -133,12 +135,14 @@
   border-radius: 999px !important;
   font-size: 11px !important;
   font-weight: 700 !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
 }
 
-/* 工具按钮：浅色小圆钮；放不下就换行（不裁掉「⋯」菜单） */
+/* 工具按钮：浅色小圆钮；全部排在一行（清空已收进「⋯」、全屏按钮已删，剩下 6 颗放得下） */
 .view[data-app=oracle] #so-header-btns {
   display: flex !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   justify-content: flex-start !important;
   align-items: center !important;
   gap: 6px !important;
@@ -148,6 +152,14 @@
   margin-top: 8px !important;
   padding: 2px 0 4px !important;
   overflow: visible !important;
+}
+
+/* 小手机里不需要分组竖线，也不要全屏按钮（全屏在手机 App 页里没意义） */
+.view[data-app=oracle] #so-header-btns > .so-hdr-div {
+  display: none !important;
+}
+.view[data-app=oracle] #so-fullscreen-btn {
+  display: none !important;
 }
 
 /* 「⋯」更多菜单：之前被按钮条的 overflow 裁得只剩一条线；现在完整浮在内容上面，改成小手机的浅色卡片 */

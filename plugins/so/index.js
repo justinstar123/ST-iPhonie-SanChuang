@@ -69168,11 +69168,10 @@ function buildWindow() {
                         <div class="so-iconbtn so-tools-item" id="so-debug-btn" title="查看上一次发送的提示词"><i class="fa-solid fa-bug"></i><span>调试提示词</span></div>
                         ${ENABLE_CHAR_BUILDER ? '<div class="so-iconbtn so-tools-item" id="so-builder-btn" title="角色工坊 —— 和我一起打造 / 完善一个角色，写进 Persona 或世界书"><i class="fa-solid fa-masks-theater"></i><span>角色工坊</span></div>' : ''}
                         <div class="so-iconbtn so-tools-item" id="so-settings-btn" title="设置"><i class="fa-solid fa-gear"></i><span>设置</span></div>
+                        <div class="so-iconbtn so-tools-item" id="so-clear-btn" title="清空对话"><i class="fa-solid fa-trash-can"></i><span>清空对话</span></div>
                     </div>
                 </div>
                 <span class="so-hdr-div" aria-hidden="true"></span>
-                <div class="so-iconbtn" id="so-clear-btn" title="清空对话"><i class="fa-solid fa-trash-can"></i></div>
-                <div class="so-iconbtn" id="so-fullscreen-btn" title="全屏" aria-label="全屏" aria-pressed="false"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></div>
                 <div class="so-iconbtn" id="so-close-btn" title="关闭"><i class="fa-solid fa-xmark"></i></div>
             </div>
         </div>
@@ -71420,7 +71419,7 @@ function bindControls() {
     if (ENABLE_MODE_CONN) soMountModeConnTable();          // 🔌 「各模式用哪个连接」表（代码建，设置模板不动）
 
     win.querySelector('#so-close-btn').addEventListener('click', () => toggleWindow(false));
-    win.querySelector('#so-fullscreen-btn').addEventListener('click', () => setFullscreen());   // 全屏阅读切换（1.51.0）
+    win.querySelector('#so-fullscreen-btn')?.addEventListener('click', () => setFullscreen());   // 全屏阅读切换（1.51.0）
     document.addEventListener('keydown', onFullscreenEscKeydown, true);   // 全屏时 ESC 退出（捕获阶段，gated on 全屏）
     win.querySelector('#so-clear-btn').addEventListener('click', clearConversation);
     win.querySelector('#so-diagnose-btn').addEventListener('click', toggleDiagnose);
