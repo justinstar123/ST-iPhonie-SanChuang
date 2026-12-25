@@ -1,0 +1,113 @@
+/* 小手机 · 故事神谕「原生皮肤」（二创）
+ * 把侧边问答窗（#so-window）搬进小手机 App 页，改成整页原生样式：
+ *   · 背景/文字/强调/输入框都换成小手机的 --bg/--card/--card2/--ink/--ink2/--line/--accent-*；
+ *   · 去掉窗口的拖动标题栏外观、圆角、阴影；隐藏它自带的 ✕（手机左上角返回键退出）。
+ * 只改样子，不动插件逻辑。
+ */
+
+.view[data-app=oracle] {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+}
+
+.view[data-app=oracle] .plugin-mount {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.view[data-app=oracle] .plugin-state {
+  margin: 10px 0 0;
+}
+
+.view[data-app=oracle] #so-window {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  flex: 1;
+  min-height: 0;
+  display: flex !important;
+  flex-direction: column;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  font-family: inherit !important;
+  /* 颜色令牌：覆盖它自带的深/浅/主题三档 */
+  --SmartThemeBodyColor: var(--ink) !important;
+  --SmartThemeBlurTintColor: var(--bg) !important;
+  --SmartThemeBorderColor: var(--line) !important;
+  --SmartThemeQuoteColor: var(--accent-btn) !important;
+  --SmartThemeBotMesBlurTintColor: var(--card) !important;
+  --SmartThemeUserMesBlurTintColor: var(--accent-soft) !important;
+  --SmartThemeCheckboxTickColor: #fff !important;
+  --so-accent: var(--accent-btn) !important;
+  --so-ink: 29, 42, 72 !important;
+  --so-field: var(--card2) !important;
+  --so-scrim: rgba(0, 0, 0, 0.42) !important;
+  --so-radius: 18px !important;
+  --so-r-md: 16px !important;
+}
+
+.view[data-app=oracle] #so-window[data-so-phone] {
+  display: flex !important;
+}
+
+/* 隐藏它自带的关闭按钮（手机左上角返回键即可退出） */
+.view[data-app=oracle] #so-close-btn {
+  display: none !important;
+}
+
+/* 顶部标题：换成小手机原生大标题风格 */
+.view[data-app=oracle] #so-header {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  padding: 14px 16px 8px !important;
+  min-height: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.view[data-app=oracle] #so-title {
+  color: var(--accent-ink) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: .16em !important;
+  text-transform: uppercase;
+}
+
+.view[data-app=oracle] #so-title .so-brand-name {
+  color: var(--accent-ink) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: .16em !important;
+}
+
+/* 小手机弹窗（历史 / 设置等它自己的本地弹窗）：浅色圆角卡片 */
+.view[data-app=oracle] .so-local-dialog {
+  --SmartThemeBodyColor: var(--ink) !important;
+  --SmartThemeBlurTintColor: var(--bg) !important;
+  --SmartThemeBorderColor: var(--line) !important;
+  --SmartThemeQuoteColor: var(--accent-btn) !important;
+  --so-accent: var(--accent-btn) !important;
+  --so-ink: 29, 42, 72 !important;
+  --so-field: var(--card2) !important;
+  color: var(--ink) !important;
+  background: var(--bg) !important;
+  border-radius: 22px !important;
+}

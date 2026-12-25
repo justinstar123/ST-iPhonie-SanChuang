@@ -40,10 +40,10 @@ const LOADERS = {
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
   wardrobe: () => import('./wardrobe.js').then(m => m.wardrobeApp),
   generator: () => import('./generator.js').then(m => m.generatorApp),
-  oracle: () => import('./apps.js').then(m => m.pluginApp('oracle')),
-  baibai: () => import('./apps.js').then(m => m.pluginApp('baibai')),
-  wings: () => import('./apps.js').then(m => m.pluginApp('wings')),
-  gaga: () => import('./plugin-host.js?v=20261225g').then(m => m.gagaApp)
+  oracle: () => import('./plugin-host.js?v=20261225h').then(m => m.oracleApp),
+  baibai: () => import('./plugin-host.js?v=20261225h').then(m => m.baibaiApp),
+  wings: () => import('./plugin-host.js?v=20261225h').then(m => m.wingsApp),
+  gaga: () => import('./plugin-host.js?v=20261225h').then(m => m.gagaApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -57,6 +57,9 @@ const APP_STYLES = {
   wardrobe: ['wardrobe.css', true],
   generator: ['generator.css', false],
   gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css', false]],
+  oracle: ['../plugins/so/phone-skin.css', false],
+  baibai: ['../plugins/r3/phone-skin.css', false],
+  wings: ['../plugins/bcw/phone-skin.css', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -1647,4 +1650,6 @@ if (typeof window !== 'undefined' && window.document.getElementById('root')) {
     const el = window.document.querySelector('.startup');
     if (el) { el.textContent = error.message; el.setAttribute('role', 'alert'); }
   }
+  // 二创：小手机一启动，就把「要跟酒馆聊天长在一起」的插件（柏宝绘：划线生图等）先在酒馆主页面里加载好
+  try { import('./plugin-host.js?v=20261225h').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
 }

@@ -1,0 +1,105 @@
+/* 小手机 · 柏宝绘·三创「原生皮肤」（二创）
+ * 这份样式注入在柏宝绘的 shadow root 里，只在「借进小手机 App 页」时生效（:host(.in-phone)）。
+ * 平时它留在酒馆页面里，外观/划词气泡/弹窗完全照旧，不受影响。
+ */
+
+/* 宿主元素 display:contents，把里面那层容器撑满 App 页 */
+:host(.in-phone) > div {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 颜色令牌 → 小手机主题（从小手机页面的 :root 变量继承进来） */
+:host(.in-phone) .bbi-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --bbi-bg: var(--bg);
+  --bbi-surface: var(--card);
+  --bbi-surface-2: var(--card2);
+  --bbi-ink: var(--ink);
+  --bbi-ink-soft: var(--ink2);
+  --bbi-ink-muted: color-mix(in srgb, var(--ink2) 78%, transparent);
+  --bbi-accent: var(--accent-btn);
+  --bbi-accent-soft: var(--accent-soft);
+  --bbi-accent-ink: var(--on-accent);
+  --bbi-line: var(--line);
+  --bbi-line-strong: color-mix(in srgb, var(--line) 72%, var(--ink2));
+  --bbi-danger: var(--danger);
+  --bbi-danger-soft: var(--danger-soft);
+  --bbi-warning: #b26a1a;
+  --bbi-warning-soft: #fff0d6;
+  --bbi-overlay: transparent;
+  --bbi-shadow: var(--shadow);
+  --bbi-radius-win: 0;
+  --bbi-radius: 14px;
+  --bbi-radius-sm: 12px;
+  --bbi-page-pad: 16px;
+  --bbi-gap: 14px;
+  color: var(--ink);
+}
+
+:host(.in-phone) .bbi-overlay {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: auto;
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  z-index: auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:host(.in-phone) .bbi-window {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+}
+
+:host(.in-phone) .bbi-grabber {
+  display: none !important;
+}
+
+/* 手机左上角返回键就能退出，不要它自己的关闭按钮 */
+:host(.in-phone) .bbi-head-actions .bbi-icon-btn[title="关闭"] {
+  display: none !important;
+}
+
+/* 这些是贴在酒馆聊天上的悬浮物，搬进 App 页后藏起来（回到酒馆页面再显示） */
+:host(.in-phone) .bbi-orb,
+:host(.in-phone) .bbi-sq-wrap,
+:host(.in-phone) .bbi-qbar-wrap,
+:host(.in-phone) .bbi-preview-bubble {
+  display: none !important;
+}
+
+/* 顶栏：对齐小手机原生大标题 */
+:host(.in-phone) .bbi-head {
+  padding: 14px 16px 8px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+:host(.in-phone) .bbi-brand-name {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: .02em;
+}

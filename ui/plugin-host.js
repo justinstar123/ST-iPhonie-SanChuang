@@ -1,9 +1,9 @@
 // 小手机内置插件宿主（二创版）
 // 把酒馆插件搬进小手机（嵌在酒馆页面里的同源 iframe）里当 App 用：
 //   · 插件要的 SillyTavern 上下文 / 事件 / 设置 —— 直接接父页面（window.SillyTavern 指向 top.SillyTavern）；
-//   · 插件要挂的界面（面板、弹窗）—— 搬进小手机自己的 App 页里，再套一层「原生皮肤」（plugins/gaga/phone-skin.css），
+//   · 插件要挂的界面（面板、弹窗）—— 搬进小手机自己的 App 页里，再套一层「原生皮肤」（plugins/<名字>/phone-skin.css），
 //     看起来就和手机里别的 App 一样：同一个背景、同一种卡片和按钮；
-//   · 插件文件放在小手机扩展的 plugins/<名字>/ 下（只改了必要的适配，见 plugins/gaga/来源说明.md）；
+//   · 插件文件放在小手机扩展的 plugins/<名字>/ 下（只改了必要的适配，见各目录的来源说明）；
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
@@ -11,8 +11,24 @@ import {APPS} from './apps.js';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
+/**
+ * 加载酒馆核心模块的小桥：小手机 iframe 里直接 import 酒馆模块会重新求值一份模块图（缺 jQuery、循环依赖报错），
+ * 改成在酒馆主页面里 import（拿的是酒馆正在用的那一份），主页面还没准备好就隔半秒重试一次，实在不行才退回本地 import。
+ */
+function hostImport(path) {
+  const top = TOP();
+  if (!top) return import(path);
+  const viaTop = () => {
+    try { return Promise.resolve(top.eval(`import(${JSON.stringify(String(path))})`)); }
+    catch (error) { return Promise.reject(error); }
+  };
+  return viaTop()
+    .catch(() => new Promise(resolve => setTimeout(resolve, 500)).then(viaTop))
+    .catch(() => import(path));
+}
+
 let shimsInstalled = false;
-/** 给跑在小手机里的插件装好「酒馆环境」：SillyTavern 上下文、柏宝书接口、toastr、藏起来的菜单/设置容器。 */
+/** 给跑在小手机里的插件装好「酒馆环境」：SillyTavern 上下文、柏宝书接口、jQuery、toastr、藏起来的菜单/设置容器。 */
 export function installPluginShims(ctx) {
   if (shimsInstalled) return;
   shimsInstalled = true;
@@ -21,12 +37,17 @@ export function installPluginShims(ctx) {
   if (!window.SillyTavern && top?.SillyTavern) window.SillyTavern = top.SillyTavern;
   // 2) 柏宝书只读接口（剧情 / 人物档案）：插件想读直接读 window.STBaiBaiBook
   if (!window.STBaiBaiBook && top?.STBaiBaiBook) window.STBaiBaiBook = top.STBaiBaiBook;
-  // 3) toastr：插件弹的提示改走小手机自己的 toast（不然弹在酒馆那一页，手机全屏时看不见）
+  // 3) jQuery：不少酒馆插件启动时要 jQuery（$(...).ready / $('...')），借酒馆主页面那份
+  if (!window.jQuery && top?.jQuery) window.jQuery = top.jQuery;
+  if (!window.$ && top?.$) window.$ = top.$;
+  // 4) 酒馆核心模块的加载桥（插件里改走 window.__stHostImport）
+  if (!window.__stHostImport) window.__stHostImport = hostImport;
+  // 5) toastr：插件弹的提示改走小手机自己的 toast（不然弹在酒馆那一页，手机全屏时看不见）
   if (!window.toastr) {
     const say = error => text => { try { ctx.notify(String(text ?? ''), error ? {error: true} : undefined); } catch { /* toast 失败不要紧 */ } };
     window.toastr = {info: say(false), success: say(false), warning: say(false), error: say(true), clear() {}};
   }
-  // 4) 插件 init 时会往酒馆的魔棒菜单 / 扩展设置里塞入口：给它几个藏起来的同名占位容器，入口照塞不误
+  // 6) 插件 init 时会往酒馆的魔棒菜单 / 扩展设置里塞入口：给它几个藏起来的同名占位容器，入口照塞不误
   for (const id of ['extensionsMenu', 'extensions_settings', 'extensions_settings2']) {
     if (doc.getElementById(id)) continue;
     const box = doc.createElement('div');
@@ -45,22 +66,57 @@ function ensureStyle(href) {
   document.head.append(link);
 }
 
-/** 等某个元素出现在小手机页面里（最多等 timeout 毫秒）。 */
-function waitFor(fn, timeout = 8000) {
+/** 等某个元素出现（最多等 timeout 毫秒）。 */
+function waitFor(fn, timeout = 8000, message = '插件没能在小手机里启动（等超时了）') {
   return new Promise((resolve, reject) => {
     const started = Date.now();
     const tick = () => {
       let value = null;
       try { value = fn(); } catch { value = null; }
       if (value) return resolve(value);
-      if (Date.now() - started > timeout) return reject(Error('插件没能在小手机里启动（等超时了）'));
+      if (Date.now() - started > timeout) return reject(Error(message));
       setTimeout(tick, 80);
     };
     tick();
   });
 }
 
-// ---------------- 嘎嘎人设生成器（plugins/gaga/） ----------------
+/** 加载一个普通脚本（不是 ES 模块）到小手机页面里。 */
+function loadClassicScript(doc, src) {
+  return new Promise((resolve, reject) => {
+    const s = doc.createElement('script');
+    s.src = src;
+    s.async = false;
+    s.dataset.stIphPlugin = src;
+    s.onload = () => resolve(s);
+    s.onerror = () => reject(Error('插件脚本没加载上：' + src));
+    doc.head.append(s);
+  });
+}
+
+/** 启动中 / 出错时 App 页里显示的小卡片（和手机原生列表卡片一样）。 */
+function stateHtml(id, phase, error = '') {
+  const meta = APPS[id];
+  const tile = `<span class="mini-tile" style="--t1:${meta.colors[0]};--t2:${meta.colors[1]};--tac:${meta.colors[2]}">${glyph(id)}</span>`;
+  if (phase === 'loading') {
+    return `<div class="group pad plugin-state"><div class="list-row">${tile}<span><strong>${esc(meta.name)}</strong><small>正在启动…</small></span></div></div>`;
+  }
+  return `<div class="group pad plugin-state"><div class="list-row">${tile}<span><strong>${esc(meta.name)}</strong><small>没启动起来</small></span></div>
+    <p class="hint error-copy" style="padding:0 0 4px">${esc(error)}</p>
+    <div class="actions"><button type="button" class="secondary" data-action="retry">再试一次</button></div></div>`;
+}
+
+/** 给新搬进来的插件 App 建一个空壳：root 里就一个挂载点（插件的界面会被搬到这里）。 */
+function pluginShell(ctx, id) {
+  const v = createView(ctx, id);
+  v.root.classList.add('plugin-native');
+  v.draw('<div class="plugin-mount" data-plugin-mount></div>');
+  return v;
+}
+
+// =====================================================================
+//  嘎嘎人设生成器（plugins/gaga/）
+// =====================================================================
 let gagaLoading = null;
 
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
@@ -68,7 +124,7 @@ export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=20261225g').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261225h').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -155,4 +211,233 @@ export function gagaApp(ctx) {
   };
   boot();
   return v;
+}
+
+// =====================================================================
+//  焦香鸡翅（plugins/bcw/）
+// =====================================================================
+let bcwLoading = null;
+
+async function loadBcw(ctx) {
+  installPluginShims(ctx);
+  if (!bcwLoading) {
+    bcwLoading = loadClassicScript(document, '../plugins/bcw/index.js?v=20261225a')
+      .then(() => waitFor(() => window.__presetAtelier?.open, 20000, '焦香鸡翅没能启动起来'))
+      .catch(error => { bcwLoading = null; throw error; });
+  }
+  return bcwLoading;
+}
+
+/** 焦香鸡翅的小手机 App：它自己的面板（#pa-root）搬进 App 页，套小手机原生皮肤。 */
+export function wingsApp(ctx) {
+  const v = pluginShell(ctx, 'wings'), doc = ctx.doc;
+  let phase = 'loading', error = '';
+  const mount = () => v.root.querySelector('[data-plugin-mount]');
+
+  async function boot() {
+    phase = 'loading'; error = '';
+    if (!mount()?.querySelector('#pa-root')) mount().innerHTML = stateHtml('wings', 'loading');
+    try {
+      await loadBcw(ctx);
+      const api = window.__presetAtelier;
+      let root = doc.getElementById('pa-root');
+      if (!root || root.hidden) { try { api.open(); } catch { /* 它自己会建 */ } }
+      await waitFor(() => doc.getElementById('pa-root'), 12000, '焦香鸡翅的界面没建出来');
+      root = doc.getElementById('pa-root');
+      doc.getElementById('pa-ball')?.remove();      // 它自己的悬浮球不要了：改用小手机的 App 入口
+      root.hidden = false;
+      root.classList.add('pa-phone');
+      mount().replaceChildren(root);
+      v.root.classList.add('plugin-ready');
+      phase = 'ready';
+    } catch (e) {
+      phase = 'error'; error = e?.message || String(e || '启动失败');
+      const m = mount(); if (m) m.innerHTML = stateHtml('wings', 'error', error);
+    }
+  }
+
+  v.on('click', '[data-action=retry]', () => boot());
+  v.refresh = () => {
+    if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
+    const root = doc.getElementById('pa-root');
+    if (root && root.hidden) { try { window.__presetAtelier?.open?.(); } catch { /* 忽略 */ } }
+  };
+  boot();
+  return v;
+}
+
+// =====================================================================
+//  故事神谕（plugins/so/）
+// =====================================================================
+let soLoading = null;
+
+async function loadOracle(ctx) {
+  installPluginShims(ctx);
+  ensureStyle('../plugins/so/style.css');
+  if (!soLoading) {
+    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225a')
+      .then(() => waitFor(() => document.getElementById('so-window') || document.getElementById('so-wand-button'), 20000, '故事神谕没能启动起来'))
+      .catch(error => { soLoading = null; throw error; });
+  }
+  await soLoading;
+  await waitFor(() => document.getElementById('so-window'), 10000, '故事神谕的界面没建出来');
+  return true;
+}
+
+/** 故事神谕的小手机 App：侧边问答窗（#so-window）搬进 App 页，套小手机原生皮肤。 */
+export function oracleApp(ctx) {
+  const v = pluginShell(ctx, 'oracle'), doc = ctx.doc;
+  let phase = 'loading', error = '';
+  const mount = () => v.root.querySelector('[data-plugin-mount]');
+
+  async function boot() {
+    phase = 'loading'; error = '';
+    if (!mount()?.querySelector('#so-window')) mount().innerHTML = stateHtml('oracle', 'loading');
+    try {
+      await loadOracle(ctx);
+      const win = doc.getElementById('so-window');
+      if (!win) throw Error('故事神谕的界面没建出来');
+      if (win.style.display === 'none') {
+        const wand = doc.getElementById('so-wand-button');
+        if (wand) wand.click(); else win.style.display = 'flex';
+      }
+      await waitFor(() => win.style.display !== 'none', 5000, '故事神谕的窗口没能打开').catch(() => {});
+      win.classList.add('so-phone');
+      mount().replaceChildren(win);
+      v.root.classList.add('plugin-ready');
+      phase = 'ready';
+    } catch (e) {
+      phase = 'error'; error = e?.message || String(e || '启动失败');
+      const m = mount(); if (m) m.innerHTML = stateHtml('oracle', 'error', error);
+    }
+  }
+
+  v.on('click', '[data-action=retry]', () => boot());
+  v.refresh = () => {
+    if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
+    const win = doc.getElementById('so-window');
+    if (win && win.style.display === 'none') doc.getElementById('so-wand-button')?.click();
+  };
+  boot();
+  return v;
+}
+
+// =====================================================================
+//  柏宝绘·三创（plugins/r3/）——跑在酒馆主页面里，保留划线生图等全部聊天功能
+// =====================================================================
+const R3_HOST = 'bbi-app-host';
+let r3Loading = null;
+
+/** 把柏宝绘三创的脚本加载到「酒馆主页面」里跑（它的划线生图 / 楼层卡片 / 队列浮窗都要跟酒馆聊天在同一个页面）。 */
+function loadBaibai(ctx) {
+  const top = TOP();
+  if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
+  if (!r3Loading) {
+    const url = new URL('../plugins/r3/index.js', import.meta.url).href;
+    r3Loading = Promise.resolve()
+      .then(() => top.eval(`import(${JSON.stringify(url)})`))
+      .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))
+      .catch(error => { r3Loading = null; throw error; });
+  }
+  return r3Loading;
+}
+
+/**
+ * 柏宝绘的小手机 App：
+ *   · 它的脚本和界面平时留在酒馆页面里（这样在聊天里划线生图、队列小浮窗、楼层卡片全都不受影响）；
+ *   · 打开这个 App 时，把它的界面（#bbi-app-host 的影子树）临时搬进小手机 App 页，套小手机原生皮肤；
+ *   · 离开 App 或把手机收起来时，再把它搬回酒馆页面，恢复原来「划词气泡 / 弹窗盖在聊天上」的用法。
+ */
+export function baibaiApp(ctx) {
+  const v = pluginShell(ctx, 'baibai'), doc = ctx.doc;
+  let phase = 'loading', error = '', active = false, poll = 0, busy = false;
+  const mount = () => v.root.querySelector('[data-plugin-mount]');
+  const topDoc = () => { try { return TOP()?.document || null; } catch { return null; } };
+  const hostEl = () => topDoc()?.getElementById(R3_HOST) || doc.getElementById(R3_HOST);
+  const inMount = () => { const h = doc.getElementById(R3_HOST); return !!h && !!mount()?.contains(h); };
+  const panelOpen = () => !!hostEl()?.shadowRoot?.querySelector('.bbi-overlay');
+  const phoneOpen = () => { try { return !!topDoc()?.getElementById('sttts-panel')?.open; } catch { return false; } };
+
+  function ensureSkin(h) {
+    const sr = h?.shadowRoot;
+    if (!sr || sr.querySelector('link[data-st-iphone-skin]')) return;
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225a', location.href).href;
+    link.dataset.stIphoneSkin = '';
+    sr.append(link);
+  }
+
+  async function attach() {
+    const h = hostEl();
+    if (!h) throw Error('柏宝绘没启动起来');
+    if (!mount().contains(h)) {
+      mount().replaceChildren();
+      mount().append(h);            // 从酒馆页面「借」过来（同源，直接搬）
+    }
+    h.classList.add('in-phone');
+    ensureSkin(h);
+    if (!panelOpen()) {
+      const menu = topDoc()?.getElementById('bbi-menu-item');
+      menu?.click();
+      await waitFor(() => panelOpen(), 8000, '柏宝绘的面板没能打开').catch(() => {});
+      if (!panelOpen()) throw Error('柏宝绘的面板没能打开');
+    }
+    phase = 'ready';
+    v.root.classList.add('plugin-ready');
+  }
+
+  function detach() {
+    const h = hostEl();
+    if (!h) return;
+    const sr = h.shadowRoot;
+    if (sr?.querySelector('.bbi-overlay')) sr.querySelector('.bbi-head .bbi-icon-btn[title="关闭"]')?.click();
+    h.classList.remove('in-phone');
+    const td = topDoc();
+    if (td?.body && h.ownerDocument !== td) td.body.append(h);   // 搬回酒馆页面
+  }
+
+  function pollOnce() {
+    if (!active || busy) return;
+    if (inMount()) {
+      if (!phoneOpen()) { busy = true; try { detach(); } finally { busy = false; } }
+    } else if (phoneOpen() && phase === 'ready') {
+      busy = true;
+      attach().catch(() => {}).finally(() => { busy = false; });
+    }
+  }
+
+  async function boot() {
+    phase = 'loading'; error = '';
+    if (!mount()?.querySelector(`#${R3_HOST}`)) mount().innerHTML = stateHtml('baibai', 'loading');
+    try {
+      await loadBaibai(ctx);
+      await attach();
+      active = true;
+      if (!poll) poll = setInterval(pollOnce, 700);
+    } catch (e) {
+      phase = 'error'; error = e?.message || String(e || '启动失败');
+      const m = mount(); if (m) m.innerHTML = stateHtml('baibai', 'error', error);
+    }
+  }
+
+  v.on('click', '[data-action=retry]', () => boot());
+  v.refresh = () => {
+    if (phase === 'ready') {
+      active = true;
+      if (!inMount() && phoneOpen()) attach().catch(() => {});
+    } else if (phase !== 'loading') boot();
+  };
+  v.leave = () => { active = false; detach(); };
+  const origDispose = v.dispose;
+  v.dispose = () => { active = false; clearInterval(poll); poll = 0; detach(); origDispose(); };
+  boot();
+  return v;
+}
+
+/** 小手机一启动就在酒馆主页面里先把柏宝绘加载好：划线生图、楼层卡片这些不能等用户打开 App 才生效。 */
+export function warmPlugins() {
+  const top = TOP();
+  if (!top) return;
+  loadBaibai({}).catch(() => {});
 }
