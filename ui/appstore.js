@@ -345,7 +345,10 @@ export function storeApp(ctx) {
       </div>`;
     let updateBlock = '';
     if (checking) updateBlock = `<div class="group pad"><p class="hint">正在检查更新与上游…</p></div>`;
-    else if (remoteErr) updateBlock = `<div class="group pad"><p class="store-notice err">检查二创仓库失败：${esc(remoteErr)}。可以再点一次「检查更新」；也可以直接试着更新扩展。</p></div>`;
+    else if (remoteErr) updateBlock = `<div class="group pad"><p class="store-notice err">检查二创仓库失败：${esc(remoteErr)}。可以直接更新扩展试试，或稍后再检查。</p>
+        <div class="store-actions-row">
+          <button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button>
+        </div></div>`;
     else if (newer.length) updateBlock = `<div class="group pad">
         <div class="store-banner">
           <div><strong>发现新版本 v${esc(remote.version)}</strong><small>${esc(remote.released || '')} · 来自 ${esc(remote.repo || local.repo)}</small></div>
@@ -355,7 +358,8 @@ export function storeApp(ctx) {
         <p class="hint">更新会拉取二创仓库最新提交（包含内置插件的改良与皮肤），完成后需要刷新酒馆页面。</p>
       </div>`;
     else if (remote) updateBlock = `<div class="group pad"><p class="hint">✓ 已是最新版本 v${esc(local.version)}。</p></div>`;
-    else updateBlock = `<div class="group pad"><p class="hint">还没检查过更新。点右上「检查更新」，会同时看看内置插件的上游有没有新提交。</p></div>`;
+    else updateBlock = `<div class="group pad"><p class="hint">还没检查过更新。点右上「检查更新」，会同时看看内置插件的上游有没有新提交。</p>
+        <div class="store-actions-row"><button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button></div></div>`;
 
     const status = notice ? `<div class="group pad"><p class="store-notice${noticeTone === 'err' ? ' err' : ''}">${esc(notice)}${updatedNow && !updating ? '<br><button type="button" class="secondary small" data-store="reload" style="margin-top:8px">刷新酒馆页面</button>' : ''}</p></div>` : '';
 
