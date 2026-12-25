@@ -95,8 +95,14 @@ export function gagaApp(ctx) {
   function watchOverlay() {
     const el = overlay();
     if (!el || observing) return;
-    observing = new MutationObserver(() => { if (!v.disposed && !el.classList.contains('is-open')) paint(); });
+    observing = new MutationObserver(() => { if (!v.disposed) paint(); });
     observing.observe(el, {attributes: true, attributeFilter: ['class']});
+  }
+
+  /** 离开这个 App（回桌面 / 切到别的 App）时，把还开着的嘎嘎面板收掉，别让它盖住手机。 */
+  function closeOverlay() {
+    const el = overlay();
+    if (el?.classList.contains('is-open')) doc.getElementById('pf-close')?.click();
   }
 
   function paint() {
@@ -139,7 +145,8 @@ export function gagaApp(ctx) {
 
   v.on('click', '[data-action=open]', openGaga);
   v.on('click', '[data-action=retry]', () => { phase = 'loading'; paint(); openGaga(); });
-  v.refresh = () => { paint(); };
+  v.refresh = () => { paint(); if (!overlay()?.classList.contains('is-open')) openGaga(); };
+  v.leave = closeOverlay;
   const origDispose = v.dispose;
   v.dispose = () => { observing?.disconnect(); observing = null; origDispose(); };
   paint();
