@@ -57,7 +57,7 @@ const APP_STYLES = {
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
   wardrobe: ['wardrobe.css', true],
   generator: ['generator.css', false],
-  gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css', false]],
+  gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261225a', false]],
   oracle: ['../plugins/so/phone-skin.css?v=20261225c', false],
   baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
   wings: ['../plugins/bcw/phone-skin.css?v=20261225b', false],

@@ -218,25 +218,48 @@
   color: var(--ink2);
 }
 
-/* ---------- 分段选择：对齐手机原生 .segmented ---------- */
+/* ---------- 分段选择：对齐手机原生 .segmented ----------
+ * 原插件是 3 列等宽 grid，中文标签（随机生成 / 定向生成 / 优化当前 U）在手机宽度下放不下，
+ * 单行文字会撑出格子、左右被裁。这里改成弹性平分：按内容宽度排、多余空间均分，
+ * 字号收小一档，实在放不下还能横向滑动兜底。 */
 .view[data-app=gaga] .pf-segmented {
+  display: flex !important;
+  grid-template-columns: none !important;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 4px;
   border: 0;
   border-radius: 999px;
   background: var(--card);
   box-shadow: inset 0 0 0 2px var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.view[data-app=gaga] .pf-segmented::-webkit-scrollbar {
+  display: none;
 }
 
 .view[data-app=gaga] .pf-segment {
-  min-height: 38px;
+  flex: 1 0 auto;
+  min-width: 0;
+  min-height: 36px;
   padding: 6px 8px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--ink2);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
 }
 
 .view[data-app=gaga] .pf-segment.is-active {
@@ -513,8 +536,3 @@
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 
-/* 二创：分段标签文字保持单行 */
-.view[data-app=gaga] .pf-segment {
-  white-space: nowrap !important;
-  word-break: keep-all !important;
-}
