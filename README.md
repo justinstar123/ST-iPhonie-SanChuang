@@ -7,7 +7,9 @@
 > - 桌面第 3 页新增 4 个酒馆插件入口：故事神谕 / 柏宝绘·三创 / 焦香鸡翅 / 嘎嘎人设（`ui/apps.js`、`ui/phone.js`、`ui/icons.js`）
 > - **柏宝书数据链路**：`host-baibook.js` 读柏宝书只读接口 `window.STBaiBaiBook`（快照 / 人物 / 前情），接进生成器的上下文（`host-generator.js` 的 `lore()`）；`ui/baibaoku.js` 给小手机页面里的插件用；内置插件宿主里把 `window.STBaiBaiBook` 直接透给插件
 > - **内置插件宿主** `ui/plugin-host.js` + `plugins/gaga/`：嘎嘎人设生成器原样搬进小手机（iframe 里借用父页面 SillyTavern 上下文），桌面「嘎嘎人设」图标直接打开它的面板，酒馆扩展里不用再单独装
-> - `tools/sync-upstream.mjs`：检查官方上游更新了哪些提交 / 文件，可一键合并（`--merge`）
+> - 内置插件宿主 `ui/plugin-host.js`：酒馆插件搬进小手机当 App（先接入了嘎嘎人设生成器，放在 `plugins/gaga/`，外观用 `plugins/gaga/phone-skin.css` 套成小手机原生样式）
+- 柏宝书数据链路 `host-baibook.js` + `ui/baibaoku.js`：小手机生成器自动带上柏宝书记的剧情 / 人物档案
+- `tools/sync-upstream.mjs`：检查官方上游更新了哪些提交 / 文件，可一键合并（`--merge`）
 > - 待做：焦香鸡翅 / 故事神谕 / 柏宝绘 也照 `plugins/gaga` 的方式内置（目前这 3 个还是「点一下替你去酒馆里打开原插件」的桥接入口）
 
 ---

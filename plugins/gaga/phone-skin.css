@@ -445,11 +445,16 @@
 
 /* ---------- 历史记录 / 世界书选择：手机全屏页也换成浅色皮肤 ---------- */
 .view[data-app=gaga] #pf-history {
+  margin: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
   border: 0;
-  border-radius: 22px;
+  border-radius: 0;
   background: var(--bg);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 .view[data-app=gaga] #pf-history::backdrop {
