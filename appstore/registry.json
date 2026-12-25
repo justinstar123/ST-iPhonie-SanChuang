@@ -1,70 +1,89 @@
 {
   "schema": 1,
-  "version": "4.3.0",
+  "version": "4.3.1",
   "released": "2026-12-25",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
     {
-      "version": "4.3.0",
+      "version": "4.3.1",
       "date": "2026-12-25",
       "title": "应用商城",
       "notes": [
-        "新增「应用商城」App：查看内置应用、检测更新、一键更新",
-        "更新前先看更新了哪些内容，确认后再更新",
-        "检测 4 个内置插件的上游作者是否有新提交",
-        "内置「内置化改造 Skill」：查看流程，并用当前模型为插件生成小手机皮肤草案",
-        "发现页支持从 GitHub 仓库安装酒馆扩展"
+        "新增「应用商城」App：检查更新 / 查看更新内容 / 一键更新",
+        "内置应用上游更新检测；发现页可从 GitHub 安装酒馆扩展",
+        "内置「内置化改造 Skill」与 AI 皮肤草案（用当前模型，只发摘要）",
+        "GitHub 连不上时也能直接更新扩展"
       ]
     },
     {
       "version": "4.2.0",
       "date": "2026-12-25",
       "title": "嘎嘎分段按钮修复",
-      "notes": ["嘎嘎人设「随机生成 / 定向生成 / 优化当前 U」不再左右出界"]
+      "notes": [
+        "嘎嘎人设「随机生成 / 定向生成 / 优化当前 U」不再左右出界"
+      ]
     },
     {
       "version": "4.1.0",
       "date": "2026-12-25",
       "title": "柏宝绘浮层残留修复",
-      "notes": ["小手机里的柏宝绘返回桌面时，主面板不再残留在酒馆页面上"]
+      "notes": [
+        "小手机里的柏宝绘返回桌面时，主面板不再残留在酒馆页面上"
+      ]
     },
     {
       "version": "4.0.0",
       "date": "2026-12-25",
       "title": "内置插件文案精简",
-      "notes": ["故事神谕、柏宝绘、焦香鸡翅、嘎嘎人设的界面说明文字精简"]
+      "notes": [
+        "故事神谕、柏宝绘、焦香鸡翅、嘎嘎人设的界面说明文字精简"
+      ]
     },
     {
       "version": "3.9.0",
       "date": "2026-12-25",
       "title": "柏宝绘去除绘台 · 标签单行 · 故事神谕头部",
-      "notes": ["柏宝绘移除绘台功能入口与标签", "修复中文标签一字一行；故事神谕头部改一排、全屏按钮移除、清空对话移进「⋯」"]
+      "notes": [
+        "柏宝绘移除绘台功能入口与标签",
+        "修复中文标签一字一行；故事神谕头部改一排、全屏按钮移除、清空对话移进「⋯」"
+      ]
     },
     {
       "version": "3.7.0",
       "date": "2026-12-25",
       "title": "剧情引导浮窗回到酒馆主页面",
-      "notes": ["故事神谕「剧情引导」浮窗重新显示在酒馆主页面，小手机面板收起也能看到", "启动小手机时自动预热故事神谕"]
+      "notes": [
+        "故事神谕「剧情引导」浮窗重新显示在酒馆主页面，小手机面板收起也能看到",
+        "启动小手机时自动预热故事神谕"
+      ]
     },
     {
       "version": "3.6.0",
       "date": "2026-12-25",
       "title": "样式修复",
-      "notes": ["柏宝绘顶栏标签可横向滑动", "焦香鸡翅深色底压回小手机浅色", "故事神谕「⋯」菜单不再被裁"]
+      "notes": [
+        "柏宝绘顶栏标签可横向滑动",
+        "焦香鸡翅深色底压回小手机浅色",
+        "故事神谕「⋯」菜单不再被裁"
+      ]
     },
     {
       "version": "3.5.0",
       "date": "2026-12-25",
       "title": "桌面图标长按拖动",
-      "notes": ["长按图标可拖动排序，支持跨页拖动（拖到边缘翻页）"]
+      "notes": [
+        "长按图标可拖动排序，支持跨页拖动（拖到边缘翻页）"
+      ]
     },
     {
       "version": "3.4.0",
       "date": "2026-12-25",
       "title": "新增百宝书角色提取",
-      "notes": ["角色 App 新增「从百宝书提取角色」"]
+      "notes": [
+        "角色 App 新增「从百宝书提取角色」"
+      ]
     }
   ],
   "apps": [
@@ -75,7 +94,10 @@
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
       "version": "4.3.0",
       "upstream": "hey8v0/ST-iPhonie",
-      "upstreamBaseline": {"sha": "928de81", "date": "2026-12-24"}
+      "upstreamBaseline": {
+        "sha": "928de81",
+        "date": "2026-12-24"
+      }
     },
     {
       "id": "oracle",
@@ -84,7 +106,11 @@
       "dir": "plugins/so",
       "desc": "侧边问答窗口：问剧情、查设定、修 MVU 变量。",
       "upstream": "namelessone88/story-oracle",
-      "upstreamBaseline": {"sha": "28fef3a6", "date": "2026-12-06", "note": "内置时上游最新"}
+      "upstreamBaseline": {
+        "sha": "28fef3a6",
+        "date": "2026-12-06",
+        "note": "内置时上游最新"
+      }
     },
     {
       "id": "baibai",
@@ -94,7 +120,11 @@
       "desc": "划线生图、楼层卡片、队列悬浮窗（基于上游 v0.2.0 三创改造）。",
       "baseVersion": "v0.2.0",
       "upstream": "Dtpqs/ST-BaiBai-Image-R3",
-      "upstreamBaseline": {"sha": "f889ba5c", "date": "2026-12-23", "note": "上游 v0.2.0 提交"}
+      "upstreamBaseline": {
+        "sha": "f889ba5c",
+        "date": "2026-12-23",
+        "note": "上游 v0.2.0 提交"
+      }
     },
     {
       "id": "wings",
@@ -104,7 +134,11 @@
       "desc": "整理缝合预设、世界书/正则切换、连接体检。",
       "baseVersion": "3.0.14",
       "upstream": "Xiaxiii/Burnt-chicken-wings",
-      "upstreamBaseline": {"sha": "f319666d", "date": "2026-12-17", "note": "上游 3.0.14 提交"}
+      "upstreamBaseline": {
+        "sha": "f319666d",
+        "date": "2026-12-17",
+        "note": "上游 3.0.14 提交"
+      }
     },
     {
       "id": "gaga",
@@ -114,14 +148,41 @@
       "desc": "Persona Forge v0.13.0：生成与优化 User 人设。",
       "baseVersion": "v0.13.0",
       "upstream": "puppyyoho/gaga-persona-generator",
-      "upstreamBaseline": {"sha": "c704fa09", "date": "2026-12-20", "note": "上游 v0.13.0 提交"}
+      "upstreamBaseline": {
+        "sha": "c704fa09",
+        "date": "2026-12-20",
+        "note": "上游 v0.13.0 提交"
+      }
     }
   ],
   "catalog": [
-    {"repo": "puppyyoho/gaga-persona-generator", "name": "嘎嘎人设生成器", "desc": "Persona Forge 官方原版", "builtin": "gaga"},
-    {"repo": "namelessone88/story-oracle", "name": "故事神谕 Story Oracle", "desc": "侧边问答窗口官方原版", "builtin": "oracle"},
-    {"repo": "Dtpqs/ST-BaiBai-Image-R3", "name": "柏宝绘·三创", "desc": "划线生图 / 绘台中转（上游）", "builtin": "baibai"},
-    {"repo": "Xiaxiii/Burnt-chicken-wings", "name": "焦香鸡翅", "desc": "酒馆预设、世界书与正则管家（上游）", "builtin": "wings"}
+    {
+      "repo": "puppyyoho/gaga-persona-generator",
+      "name": "嘎嘎人设生成器",
+      "desc": "Persona Forge 官方原版",
+      "builtin": "gaga"
+    },
+    {
+      "repo": "namelessone88/story-oracle",
+      "name": "故事神谕 Story Oracle",
+      "desc": "侧边问答窗口官方原版",
+      "builtin": "oracle"
+    },
+    {
+      "repo": "Dtpqs/ST-BaiBai-Image-R3",
+      "name": "柏宝绘·三创",
+      "desc": "划线生图 / 绘台中转（上游）",
+      "builtin": "baibai"
+    },
+    {
+      "repo": "Xiaxiii/Burnt-chicken-wings",
+      "name": "焦香鸡翅",
+      "desc": "酒馆预设、世界书与正则管家（上游）",
+      "builtin": "wings"
+    }
   ],
-  "skill": {"file": "appstore/internalize-skill.md", "name": "内置化改造 Skill"}
+  "skill": {
+    "file": "appstore/internalize-skill.md",
+    "name": "内置化改造 Skill"
+  }
 }
