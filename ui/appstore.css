@@ -354,6 +354,70 @@
   line-height: 1.6;
 }
 
+.view[data-app=store] .store-commits {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.view[data-app=store] .store-commits li {
+  padding: 3px 0;
+  border-top: 1px dashed var(--line);
+  overflow-wrap: anywhere;
+}
+
+.view[data-app=store] .store-commits li:first-child {
+  border-top: 0;
+}
+
+.view[data-app=store] .store-commits li span {
+  display: inline-block;
+  min-width: 40px;
+  margin-right: 6px;
+  opacity: .8;
+  font-variant-numeric: tabular-nums;
+}
+
+.view[data-app=store] .store-up-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.view[data-app=store] .store-up-actions .secondary.small {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
+
+.view[data-app=store] .store-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.view[data-app=store] .store-custom {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+}
+
+.view[data-app=store] .store-custom summary {
+  padding: 2px 0;
+  font-weight: 700;
+}
+
+.view[data-app=store] .store-act .primary.small {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
 /* 改造草案弹窗（dialog 挂在 body 上，不带 .view 前缀，单独定义） */
 .store-dialog-code {
   margin: 8px 0 0;

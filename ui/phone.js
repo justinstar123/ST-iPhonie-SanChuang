@@ -45,7 +45,7 @@ const LOADERS = {
   baibai: () => import('./plugin-host.js?v=20261225m').then(m => m.baibaiApp),
   wings: () => import('./plugin-host.js?v=20261225m').then(m => m.wingsApp),
   gaga: () => import('./plugin-host.js?v=20261225m').then(m => m.gagaApp),
-  store: () => import('./appstore.js?v=20261225a').then(m => m.storeApp)
+  store: () => import('./appstore.js?v=20261225b').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -59,7 +59,7 @@ const APP_STYLES = {
   wardrobe: ['wardrobe.css', true],
   generator: ['generator.css', false],
   gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261225a', false]],
-  store: ['appstore.css?v=20261225a', false],
+  store: ['appstore.css?v=20261225b', false],
   oracle: ['../plugins/so/phone-skin.css?v=20261225c', false],
   baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
   wings: ['../plugins/bcw/phone-skin.css?v=20261225b', false],

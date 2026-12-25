@@ -63,15 +63,30 @@
 
 ## 3. 改造后：上架与更新登记
 
-1. 在 `appstore/registry.json` 的 `apps` 里登记该插件（`upstream` 仓库 + `upstreamBaseline.sha/date`）。
+1. 在 `appstore/registry.json` 的 `apps` 里登记该插件（`upstream` 仓库、`upstreamBaseline.sha/date`、`baseVersion`，并把二改点写进 `customizations` 数组，商城升级时用来提示「会保留什么」）。
 2. 在 `releases` 顶部加一条：新 `version`、`date`、`title`、`notes`（用户会在商城「更新」里看到这些内容）。
 3. 推送到 `justinstar123/ST-iPhonie-SanChuang`（`origin`）；服务器上通过酒馆扩展更新（`/api/extensions/update`）拉到新版本。
-4. 更新注意：上游作者更新后，先用本 Skill 对照 diff（`tools/sync-upstream.mjs` 用于小手机本体；插件用各自仓库的 `upstream` remote），只合入必要改动，保留我们的适配与皮肤。
+4. 更新注意：上游作者更新后，先用本 Skill 对照 diff（`tools/sync-upstream.mjs` 用于小手机本体；插件用各自仓库的 `upstream` remote），只合入必要改动，保留我们的适配与皮肤（见第 5 节）。
 
-## 4. 应用商城里的 AI 改造（当前能做的）
+## 4. 应用商城里的 AI 改造与三类更新（v4.4.0 起）
 
-- 在「发现」页填插件仓库 → 「AI 改造」：
-  1. 商城本地抓 `manifest.json` / 入口脚本 / CSS，自动提取上面的摘要（不把整份源码发给模型）
-  2. 把摘要 + 本 Skill 要点交给**小手机当前模型**（如 DeepSeek 4.1 Flash），输出：类型、入口线索、风险、改造步骤、`phone-skin.css` 草案
-  3. 结果只保存为草案/可复制，不会自动改服务器文件
-- 要真正写成内置 App：按第 1–3 节，把该插件源码与草案合入小手机二创仓库后发版。
+- 在「发现」页填插件仓库：
+  1. 「AI 改造 / AI 草稿」：商城本地抓 `manifest.json` / 入口脚本 / CSS，自动提取上面的摘要（不把整份源码发给模型）→ 交给**小手机当前模型**（如 DeepSeek 4.1 Flash），输出：类型、入口线索、风险、改造步骤、`phone-skin.css` 草案；结果只保存为草案/可复制。
+  2. 「适配给小手机」：把同一份本地摘要 + 改造要求复制给助手（小手机这边），按第 1–3 节合入并发布新版；不需要重复拉取摘要。
+- 三类插件在商城里的处理：
+
+| 插件状态 | 商城里看到什么 | 怎么更新 |
+|---|---|---|
+| 原版扩展（未二改，酒馆里已装） | 更新页「原版扩展（未二改）」：原作者版本 / 最新提交 / 更新内容 | 从扩展 `manifest.json` 的 `homePage` 找到 GitHub 仓库，对比上游版本与提交；点「更新」调酒馆 `/api/extensions/update`（`git pull`），刷新后生效。没写主页或二改版不自动更新 |
+| 二改过的内置插件 | 「已内置插件」：上游基线、新提交列表（更新了啥）、二改保留清单 | 点「复制升级请求」发给助手 → 助手按第 5 节合入上游并发布新版 → 商城「检查更新 / 立即更新」。商城「立即更新」拉的是二创仓库已适配好的版本 |
+| 全新插件（没装过） | 发现页「安装原版 / AI 改造 / 适配给小手机」 | 先装原版在酒馆里用；「适配给小手机」复制请求（含摘要）给助手 → 按第 1–3 节做成内置 App 并发布 |
+
+## 5. 内置插件跟随上游升级（保留二改）
+
+1. **基线**：以 `appstore/registry.json` 的 `apps[].upstreamBaseline.sha` 为当前内置基线，`apps[].customizations` 为必须保留的二改清单；插件目录 `来源说明.md` 要与代码一致。
+2. **拉上游**：把 `app.upstream` 克隆/更新到临时目录，看 `git log base..HEAD --oneline` 与 diff；只关心上游的修复与新功能。
+3. **三方合并**：把「上游 base → 上游 HEAD」的差异当作补丁，逐个文件合到我们的插件文件；冲突或旁路处以 customizations 为准（删绘台、浮窗挂主页面、标签单行、分段按钮 flex、文案精简、`phone-skin.css`、host shim）。上游新功能能接就接，接不上要在发布说明里写清。
+4. **验证**：`node --check` 全部改动的 JS；`plugins/r3/index.js` 是 CRLF，改后保持 CRLF；皮肤只写小手机主题变量；缓存参数 `?v=` 递增。
+5. **登记**：`upstreamBaseline.sha/date` 改成新 HEAD，`baseVersion` 同步；`releases` 顶部升版本，写清「上游改了什么 + 我们保留了什么」；更新插件 `来源说明.md`。
+6. **发布**：push 二创仓库 → 服务器 `/api/extensions/update` → 商城「检查更新」可见 → 「立即更新」拿到新版。
+7. **边界**：商城「立即更新」只拉二创仓库里已适配好的版本；上游新提交本身不会直接进内置版，必须走上面流程适配发布。

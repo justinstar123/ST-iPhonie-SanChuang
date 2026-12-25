@@ -1,11 +1,22 @@
 {
   "schema": 1,
-  "version": "4.3.1",
+  "version": "4.4.0",
   "released": "2026-12-25",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.4.0",
+      "date": "2026-12-25",
+      "title": "三类插件更新：原版扩展 / 二改内置插件 / 全新插件",
+      "notes": [
+        "新增「原版扩展」列表：自动扫描酒馆里已装、没二改过的扩展，读 manifest 的 GitHub 主页，对比原作者版本与最新提交，看情况点「更新」",
+        "二改过的内置插件：上游有新提交时列出更新了啥 + 二改保留清单，可复制升级请求给助手适配；适配版随小手机本体更新",
+        "全新插件：发现页「适配给小手机」一键生成适配请求（含本地摘要），按改造 Skill 内置并发布",
+        "编辑 Skill 文档：补充「内置插件跟随上游升级」流程与二改清单登记"
+      ]
+    },
     {
       "version": "4.3.1",
       "date": "2026-12-25",
@@ -92,7 +103,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.3.0",
+      "version": "4.4.0",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
@@ -105,6 +116,11 @@
       "kind": "builtin",
       "dir": "plugins/so",
       "desc": "侧边问答窗口：问剧情、查设定、修 MVU 变量。",
+      "customizations": [
+        "剧情引导浮窗挂到酒馆主页面（小手机收起也能看到）",
+        "头部按钮排一行，去掉全屏按钮，清空对话收进「⋯」菜单",
+        "界面文案精简；套用 phone-skin.css 小手机皮肤；启动时预热"
+      ],
       "upstream": "namelessone88/story-oracle",
       "upstreamBaseline": {
         "sha": "28fef3a6",
@@ -119,6 +135,12 @@
       "dir": "plugins/r3",
       "desc": "划线生图、楼层卡片、队列悬浮窗（基于上游 v0.2.0 三创改造）。",
       "baseVersion": "v0.2.0",
+      "customizations": [
+        "删除绘台功能的全部入口、标签与残留提示",
+        "界面文案精简；顶栏/子标签单行可横滑",
+        "返回桌面时关闭主面板，避免浮层残留到酒馆页面",
+        "套用 phone-skin.css 小手机皮肤；暴露 __stBbiClosePanel 给宿主"
+      ],
       "upstream": "Dtpqs/ST-BaiBai-Image-R3",
       "upstreamBaseline": {
         "sha": "f889ba5c",
@@ -133,6 +155,11 @@
       "dir": "plugins/bcw",
       "desc": "整理缝合预设、世界书/正则切换、连接体检。",
       "baseVersion": "3.0.14",
+      "customizations": [
+        "界面文案精简",
+        "深色底色压回小手机浅色主题，标签不换行",
+        "套用 phone-skin.css 小手机皮肤 + 宿主 shim"
+      ],
       "upstream": "Xiaxiii/Burnt-chicken-wings",
       "upstreamBaseline": {
         "sha": "f319666d",
@@ -147,6 +174,11 @@
       "dir": "plugins/gaga",
       "desc": "Persona Forge v0.13.0：生成与优化 User 人设。",
       "baseVersion": "v0.13.0",
+      "customizations": [
+        "界面文案精简",
+        "分段按钮改弹性布局，窄屏不再左右出界；标签不换行",
+        "套用 phone-skin.css 小手机皮肤 + 宿主 shim"
+      ],
       "upstream": "puppyyoho/gaga-persona-generator",
       "upstreamBaseline": {
         "sha": "c704fa09",
