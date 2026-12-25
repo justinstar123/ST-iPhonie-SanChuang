@@ -3,9 +3,13 @@
  * 平时它留在酒馆页面里，外观/划词气泡/弹窗完全照旧，不受影响。
  */
 
-/* 宿主元素 display:contents，把里面那层容器撑满 App 页 */
+/* 宿主元素 display:contents，把里面那层容器撑满 App 页（挂到 App 页上，绝对定位铺满它） */
 :host(.in-phone) > div {
-  height: 100%;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -92,14 +96,30 @@
 
 /* 顶栏：对齐小手机原生大标题 */
 :host(.in-phone) .bbi-head {
-  padding: 14px 16px 8px;
+  padding: 14px 14px 8px;
+  gap: 6px;
   background: transparent;
   border-bottom: 0;
 }
 
+:host(.in-phone) .bbi-head-brand {
+  gap: 6px;
+  min-width: 0;
+}
+
 :host(.in-phone) .bbi-brand-name {
   color: var(--ink);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 900;
-  letter-spacing: .02em;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+:host(.in-phone) .bbi-head-actions {
+  gap: 4px;
+}
+
+:host(.in-phone) .bbi-head-actions .bbi-icon-btn {
+  width: 34px;
+  height: 34px;
 }
