@@ -348,6 +348,22 @@ export function oracleApp(ctx) {
 const R3_HOST = 'bbi-app-host';
 let r3Loading = null;
 
+/**
+ * 柏宝绘为了划线生图 / 楼层卡片，脚本是加载到「酒馆主页面」里跑的，它启动时会顺手往酒馆的魔棒菜单
+ * 塞一个入口（#bbi-menu-item）。现在入口已经是小手机里的「柏宝绘」App 了，这条就藏起来不再重复出现；
+ * 元素仍留在 DOM 里（小手机 App 打开面板时还要点它一下，藏着也能点）。
+ */
+function hideHostWandEntry(top) {
+  try {
+    const td = top.document;
+    if (td.getElementById('st-iphonie-hide-bbi-wand')) return;
+    const style = td.createElement('style');
+    style.id = 'st-iphonie-hide-bbi-wand';
+    style.textContent = '#extensionsMenu .extension_container:has(#bbi-menu-item), #extensionsMenu #bbi-menu-item { display: none !important; }';
+    td.head.append(style);
+  } catch { /* 忽略 */ }
+}
+
 /** 把柏宝绘三创的脚本加载到「酒馆主页面」里跑（它的划线生图 / 楼层卡片 / 队列浮窗都要跟酒馆聊天在同一个页面）。 */
 function loadBaibai(ctx) {
   const top = TOP();
@@ -357,6 +373,7 @@ function loadBaibai(ctx) {
     r3Loading = Promise.resolve()
       .then(() => top.eval(`import(${JSON.stringify(url)})`))
       .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))
+      .then(() => { hideHostWandEntry(top); })
       .catch(error => { r3Loading = null; throw error; });
   }
   return r3Loading;
