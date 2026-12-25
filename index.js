@@ -990,6 +990,7 @@ function connect(source){
   autoPickVoice:name=>{check();return voiceHost.pick(String(name||''),{force:true});},
   roleExtractSources:async ()=>{check();return (await ensureRoleExtractHost()).sources();},
   roleExtractRun:async options=>{check();return (await ensureRoleExtractHost()).extract(options||{});},
+  roleExtractBaibook:async ()=>{check();return (await ensureRoleExtractHost()).baibook();},
   groupSuggestRun:async options=>{check();return (await ensureRoleExtractHost()).suggestGroups(options||{});},
   soundState:()=>{check();return soundHost.state();},
   soundListen:id=>{check();return soundHost.listen(String(id||''));},soundTakeListen:(key,blob)=>{check();return soundHost.listenTake(String(key||''),blob);},soundPrompt:input=>{check();return soundHost.prompt({text:String(input?.text||''),mode:input?.mode==='apply'?'apply':'english',hint:String(input?.hint||'')});},

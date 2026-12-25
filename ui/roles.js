@@ -12,6 +12,7 @@ import {VOICE_GENDERS, VOICE_AGES, voiceGenderLabel, voiceAgeLabel, poolLine, po
 import {saveFile} from '../download.js';
 import {icon, halo} from './icons.js';
 import {lockSliders} from './slider-lock.js';
+import {bookAvailable} from './baibaoku.js';
 import {activeAppearancePreset, syncActiveAppearancePreset, selectAppearancePreset, addAppearancePreset, renameAppearancePreset, deleteAppearancePreset, roleVolume, ROLE_PROMPT_LIMITS} from '../core/routes.js';
 
 function barcode(seed) {
@@ -651,12 +652,15 @@ export function rolesApp(ctx) {
     render();
     v.root.scrollTop = 0;
   }
-  /** The 「＋」 sheet: manual role creation or one-click extraction from char card / user persona / lorebooks. */
+  /** The 「＋」 sheet: manual role creation, one-click extraction from char card / user persona / lorebooks, or straight from 柏宝书's saved NPC roster. */
   function addRoleMenu() {
     if (!api.roleExtractSources || !api.roleExtractRun) { create(); return; }
+    let hasBook = false;
+    try { hasBook = bookAvailable() && typeof api.roleExtractBaibook === 'function'; } catch { hasBook = false; }
     const d = ctx.dialog('新增角色', `<div class="pick-list">
       <button type="button" class="list-row" data-role-add="manual">${icon('person')}<span><strong>手动新增角色</strong><small>填写名字、音色、外貌和角色资料</small></span></button>
       <button type="button" class="list-row" data-role-add="extract">${icon('wand')}<span><strong>从人设和世界书提取角色</strong><small>一键读取角色卡、用户人设和世界书里的相关人物</small></span></button>
+      ${hasBook ? `<button type="button" class="list-row" data-role-add="baibook">${icon('book')}<span><strong>从百宝书提取角色</strong><small>直接读百宝书里记着的人物档案（身份、关系、性格、外貌、衣着），不用调模型</small></span></button>` : ''}
     </div>`);
     d.body.addEventListener('click', e => {
       const choice = e.target.closest('[data-role-add]')?.dataset.roleAdd;
@@ -664,18 +668,40 @@ export function rolesApp(ctx) {
       d.close();
       if (choice === 'manual') create();
       else if (choice === 'extract') openExtractDialog();
+      else if (choice === 'baibook') openExtractDialog({from: 'baibook'});
     });
   }
 
-  /** One-click character extraction (plus optional matched group recommendations) from char card, user persona, and world-info books. */
-  async function openExtractDialog() {
-    if (!api.roleExtractSources || !api.roleExtractRun) {
+  /** One-click character extraction (plus optional matched group recommendations) from char card, user persona, and world-info books; or straight from 柏宝书. */
+  async function openExtractDialog(options = {}) {
+    const fromBook = options?.from === 'baibook';
+    if (!api.roleExtractSources || !api.roleExtractRun || (fromBook && typeof api.roleExtractBaibook !== 'function')) {
       ctx.notify('请在酒馆里打开小手机后使用一键提取', {error: true});
       return;
     }
     let controller = null, sourceInfo = null, candidates = [], groupCandidates = [], extractStats = null, running = false;
-    const d = ctx.dialog('从人设和世界书提取角色', '<p class="hint">正在读取当前角色卡、用户人设和世界书…</p>');
+    const d = ctx.dialog(fromBook ? '从百宝书提取角色' : '从人设和世界书提取角色', `<p class="hint">${fromBook ? '正在读取百宝书里记着的人物档案…' : '正在读取当前角色卡、用户人设和世界书…'}</p>`);
     d.onClose(() => { controller?.abort(); controller = null; });
+
+    // 百宝书的人物档案已经整理好了，直接读快照，不开模型、不占等待。
+    async function reloadBaibook() {
+      if (!d.live) return;
+      d.body.innerHTML = '<p class="hint">正在读取百宝书里记着的人物档案…</p>';
+      try {
+        const result = await api.roleExtractBaibook();
+        if (!d.live || v.disposed) return;
+        candidates = Array.isArray(result?.roles) ? result.roles : [];
+        groupCandidates = [];
+        extractStats = result?.stats || null;
+        renderCandidates();
+      } catch (error) {
+        if (!d.live) return;
+        d.body.innerHTML = `<div class="role-extract-wrap">
+          <p class="error-copy" role="alert">${esc(error?.message || '读取百宝书的人物档案失败')}</p>
+          <div class="actions">${btn('reload-baibook', icon('refresh') + '重新读取', 'secondary')}</div>
+        </div>`;
+      }
+    }
 
     function renderSources(errorMsg = '') {
       if (!d.live || !sourceInfo) return;
@@ -736,8 +762,8 @@ export function rolesApp(ctx) {
       const freshGroupCount = groupCandidates.filter(g => !g.exists).length;
       if (!candidates.length && !groupCandidates.length) {
         d.body.innerHTML = `<div class="role-extract-wrap">
-          <p class="hint">没有在所选资料里识别出可导入的具名人物或群聊。</p>
-          <div class="actions">${btn('back-extract', '重新选择来源', 'secondary')}</div>
+          <p class="hint">${fromBook ? '百宝书里还没有记到具名人物。先和角色聊几句，等百宝书更新人物档案后再点「重新读取」。' : '没有在所选资料里识别出可导入的具名人物或群聊。'}</p>
+          <div class="actions">${fromBook ? btn('reload-baibook', icon('refresh') + '重新读取', 'secondary') : btn('back-extract', '重新选择来源', 'secondary')}</div>
         </div>`;
         return;
       }
@@ -787,7 +813,7 @@ export function rolesApp(ctx) {
           <span class="role-extract-summary">${summaryParts.join(' · ')}</span>
           <span class="role-extract-links">${btn('extract-all', updatableCount ? '全选' : '全选新角色', 'text-button')}${btn('extract-none', '全不选', 'text-button')}</span>
         </div>` : ''}
-        ${extractStats?.truncated ? '<p class="hint">资料较长，已按上限截取主要内容参与提取；若遗漏某本世界书，可单独勾选该书再提取一次。</p>' : ''}
+        ${extractStats?.truncated ? `<p class="hint">${fromBook ? '百宝书里人物比较多，这里只列出了前 40 位（重要人物排在前面）。' : '资料较长，已按上限截取主要内容参与提取；若遗漏某本世界书，可单独勾选该书再提取一次。'}</p>` : ''}
         ${candidates.length ? `<div class="group role-extract-list">${rows}</div>` : ''}
         ${groupCandidates.length ? `<div class="role-extract-bar">
           <span class="role-extract-summary">推荐群聊 ${groupCandidates.length} 个 · ${freshGroupCount} 个可创建</span>
@@ -795,7 +821,7 @@ export function rolesApp(ctx) {
         </div>
         <div class="group role-extract-list role-extract-groups-list">${groupRows}</div>` : ''}
         <div class="actions">
-          ${btn('back-extract', '重选来源', 'secondary')}
+          ${fromBook ? btn('reload-baibook', icon('refresh') + '重新读取', 'secondary') : btn('back-extract', '重选来源', 'secondary')}
           ${btn('commit-extract', `${icon('check')}${initialLabel}`, 'primary', freshCount === 0 && defaultUpdateCount === 0 && freshGroupCount === 0 ? 'disabled' : '')}
         </div>
       </div>`;
@@ -809,6 +835,7 @@ export function rolesApp(ctx) {
       if (!b || b.disabled) return;
       const action = b.dataset.action;
       if (action === 'back-extract') { renderSources(); return; }
+      if (action === 'reload-baibook') { await reloadBaibook(); return; }
       if (action === 'extract-all' || action === 'extract-none') {
         const on = action === 'extract-all';
         for (const box of d.body.querySelectorAll('[data-extract-pick]:not(:disabled)')) box.checked = on;
@@ -928,6 +955,7 @@ export function rolesApp(ctx) {
       }
     });
 
+    if (fromBook) { await reloadBaibook(); return; }
     try {
       sourceInfo = await api.roleExtractSources();
       renderSources();

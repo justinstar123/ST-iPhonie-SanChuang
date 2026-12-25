@@ -1,6 +1,12 @@
 // One-click character extraction & AI group-chat suggestion from the current character card, user persona, and world info books.
 import {buildRoleExtractMaterial, buildRoleExtractRequest, parseRoleExtractReply, buildGroupIdeaRequest, parseGroupIdeaReply} from './core/role-extract.js';
+import {sameExact} from './core/draw.js';
 import {loreBooks} from './host-lore.js';
+import {baibookSnapshot} from './host-baibook.js';
+
+const BOOK_AFF_IN = {'-2': '强烈反感', '-1': '不喜欢', '0': '无明显好恶', '1': '有好感', '2': '感情深厚'};
+const BOOK_AFF_OUT = {'-2': '明显敌对', '-1': '冷淡疏远', '0': '不明显亲近或排斥', '1': '友善亲近', '2': '明显亲近'};
+const bookText = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 export function createRoleExtractHost({context, settings, backend, loadLore = () => import('/scripts/world-info.js')}) {
   const subst = (ctx, text) => {
@@ -173,5 +179,55 @@ export function createRoleExtractHost({context, settings, backend, loadLore = ()
     };
   }
 
-  return {sources, extract, suggestGroups};
+  /**
+   * 二创新增：直接从柏宝书记录的人物档案（快照里的 npcs + 生活小档案）生成候选角色，不调用文字模型，秒出结果。
+   * 人物排序：重要人物（important）在前；已有的角色按名字/别名去重并标「已有」。
+   */
+  function baibook() {
+    const ctx = context();
+    const snap = baibookSnapshot();
+    if (!snap) throw Error('还没读到百宝书的人物档案：请确认百宝书已启用，并在当前聊天里生成过存档后再试');
+    const userName = currentUser(ctx).name;
+    const npcs = (Array.isArray(snap.npcs) ? snap.npcs : []).filter(n => n && bookText(n.name, 40));
+    npcs.sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0));
+    const life = Array.isArray(snap.lifeDetails) ? snap.lifeDetails : [];
+    const items = [];
+    for (const n of npcs) {
+      const name = bookText(n.name, 40);
+      if (userName && sameExact(name, userName)) continue;
+      if (/^(?:我|你|主角|用户|主角本人|user|me)$/i.test(name)) continue;
+      const facts = life
+        .filter(d => d && d.subject && d.subject !== 'user' && d.text && sameExact(String(d.subject), name))
+        .slice()
+        .sort((a, b) => (a.tier === 'pinned' ? 0 : 1) - (b.tier === 'pinned' ? 0 : 1))
+        .slice(0, 4)
+        .map(d => bookText(d.text, 46));
+      const aff = [];
+      if (n.affinityInner !== null && n.affinityInner !== undefined) aff.push(`内心${BOOK_AFF_IN[String(n.affinityInner)] || n.affinityInner}`);
+      if (n.affinityOuter !== null && n.affinityOuter !== undefined) aff.push(`外在${BOOK_AFF_OUT[String(n.affinityOuter)] || n.affinityOuter}`);
+      if (n.affinityNote) aff.push(bookText(n.affinityNote, 40));
+      const persona = [
+        n.title && `身份：${bookText(n.title, 60)}`,
+        n.age && `年龄：${bookText(n.age, 20)}${n.ageTime ? `（记于${bookText(n.ageTime, 20)}）` : ''}`,
+        n.relation && `与主角的关系：${bookText(n.relation, 50)}`,
+        n.personality && `性格：${bookText(n.personality, 90)}`,
+        n.ties && `人际关系：${bookText(n.ties, 80)}`,
+        n.desc && `外貌：${bookText(n.desc, 100)}`,
+        n.outfit && `当前衣着：${bookText(n.outfit, 60)}`,
+        n.condition && `近况：${bookText(n.condition, 60)}`,
+        aff.length && `对主角的态度估计：${aff.join('，')}`,
+        facts.length && `生活档案：${facts.join('；')}`,
+      ].filter(Boolean).join('；');
+      items.push({name, gender: n.gender || '', relation: n.relation || '', persona});
+    }
+    const existingRoles = backend.rolesHere?.() || backend.getState().routes || [];
+    const parsed = parseRoleExtractReply(JSON.stringify(items), {existingRoles, includeAppearance: false});
+    return {
+      roles: parsed.roles,
+      groups: [],
+      stats: {baibook: true, npcCount: npcs.length, truncated: items.length > 40, totalChars: 0, loreCount: 0},
+    };
+  }
+
+  return {sources, extract, suggestGroups, baibook};
 }
