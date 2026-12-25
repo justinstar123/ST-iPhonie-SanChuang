@@ -26215,7 +26215,7 @@ function addMenuEntry() {
 var EXT_DIR = (() => {
   if (BUILD_KIND !== "extension") return null;
   try {
-    return (/\/third-party\/([^/?#]+)\//.exec(decodeURIComponent(import.meta.url)) || [])[1] || null;
+    return (/\/third-party\/([^/?#]+)\//.exec(decodeURIComponent((document.querySelector('script[data-st-iph-plugin*="bcw"]') || {}).src || location.href)) || [])[1] || null;
   } catch {
     return null;
   }
