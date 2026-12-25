@@ -30,6 +30,8 @@ function hostImport(path) {
 let shimsInstalled = false;
 /** 给跑在小手机里的插件装好「酒馆环境」：SillyTavern 上下文、柏宝书接口、jQuery、toastr、藏起来的菜单/设置容器。 */
 export function installPluginShims(ctx) {
+  // 每次有带 notify 的 App 上下文进来就更新一次（启动预热阶段先装的那份还没 toast，后面打开 App 就能弹了）
+  if (ctx && typeof ctx.notify === 'function') { try { window.__stPhoneNotify = ctx.notify; } catch { /* 忽略 */ } }
   if (shimsInstalled) return;
   shimsInstalled = true;
   const top = TOP(), doc = ctx.doc;
@@ -44,7 +46,7 @@ export function installPluginShims(ctx) {
   if (!window.__stHostImport) window.__stHostImport = hostImport;
   // 5) toastr：插件弹的提示改走小手机自己的 toast（不然弹在酒馆那一页，手机全屏时看不见）
   if (!window.toastr) {
-    const say = error => text => { try { ctx.notify(String(text ?? ''), error ? {error: true} : undefined); } catch { /* toast 失败不要紧 */ } };
+    const say = error => text => { try { window.__stPhoneNotify?.(String(text ?? ''), error ? {error: true} : undefined); } catch { /* toast 失败不要紧 */ } };
     window.toastr = {info: say(false), success: say(false), warning: say(false), error: say(true), clear() {}};
   }
   // 6) 插件 init 时会往酒馆的魔棒菜单 / 扩展设置里塞入口：给它几个藏起来的同名占位容器，入口照塞不误
@@ -286,7 +288,7 @@ async function loadOracle(ctx) {
   ensureStyle('/css/fontawesome.min.css');
   ensureStyle('/css/solid.min.css');
   if (!soLoading) {
-    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225a')
+    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225c')
       .then(() => waitFor(() => document.getElementById('so-window') || document.getElementById('so-wand-button'), 20000, '故事神谕没能启动起来'))
       .catch(error => { soLoading = null; throw error; });
   }
@@ -317,6 +319,8 @@ export function oracleApp(ctx) {
       mount().replaceChildren(win);
       v.root.classList.add('plugin-ready');
       phase = 'ready';
+      // 窗口搬进 App 页了：让剧情引导浮窗立刻收起（方案条回到窗口里）
+      try { window.__soPlacePlanBar?.(); } catch { /* 忽略 */ }
     } catch (e) {
       phase = 'error'; error = e?.message || String(e || '启动失败');
       const m = mount(); if (m) m.innerHTML = stateHtml('oracle', 'error', error);
@@ -328,7 +332,12 @@ export function oracleApp(ctx) {
     if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
     const win = doc.getElementById('so-window');
     if (win && win.style.display === 'none') doc.getElementById('so-wand-button')?.click();
+    try { window.__soPlacePlanBar?.(); } catch { /* 忽略 */ }
   };
+  // 离开 App / 小手机收起 / 锁屏时窗口看不见了 → 剧情引导浮窗放回酒馆主页面
+  const refreshFloat = () => { setTimeout(() => { try { window.__soPlacePlanBar?.(); } catch { /* 忽略 */ } }, 0); };
+  v.leave = refreshFloat;
+  v.resume = refreshFloat;
   boot();
   return v;
 }
@@ -451,4 +460,8 @@ export function warmPlugins() {
   const top = TOP();
   if (!top) return;
   loadBaibai({}).catch(() => {});
+  // 故事神谕也在启动时就把脚本跑起来：不用先点开 App，剧情引导浮窗就会出现在酒馆主页面，
+  // 引导注入（setExtensionPrompt）也照常注册（和原来作为酒馆扩展时装机即生效一致）。
+  // 此时还没拿到 App 的 toast 通知器，先给个只有 doc 的最小上下文；打开 App 后会用真实上下文补上。
+  loadOracle({doc: document}).catch(() => {});
 }

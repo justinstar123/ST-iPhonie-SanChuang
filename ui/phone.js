@@ -41,10 +41,10 @@ const LOADERS = {
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
   wardrobe: () => import('./wardrobe.js').then(m => m.wardrobeApp),
   generator: () => import('./generator.js').then(m => m.generatorApp),
-  oracle: () => import('./plugin-host.js?v=20261225h').then(m => m.oracleApp),
-  baibai: () => import('./plugin-host.js?v=20261225h').then(m => m.baibaiApp),
-  wings: () => import('./plugin-host.js?v=20261225h').then(m => m.wingsApp),
-  gaga: () => import('./plugin-host.js?v=20261225h').then(m => m.gagaApp)
+  oracle: () => import('./plugin-host.js?v=20261225i').then(m => m.oracleApp),
+  baibai: () => import('./plugin-host.js?v=20261225i').then(m => m.baibaiApp),
+  wings: () => import('./plugin-host.js?v=20261225i').then(m => m.wingsApp),
+  gaga: () => import('./plugin-host.js?v=20261225i').then(m => m.gagaApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -1684,5 +1684,5 @@ if (typeof window !== 'undefined' && window.document.getElementById('root')) {
     if (el) { el.textContent = error.message; el.setAttribute('role', 'alert'); }
   }
   // 二创：小手机一启动，就把「要跟酒馆聊天长在一起」的插件（柏宝绘：划线生图等）先在酒馆主页面里加载好
-  try { import('./plugin-host.js?v=20261225h').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
+  try { import('./plugin-host.js?v=20261225i').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
 }

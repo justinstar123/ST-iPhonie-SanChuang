@@ -77423,6 +77423,69 @@ function renderArcLiveNow() {
 }
 
 // Lazy-build the floating home for the strip.
+/* ==== 小手机内置（二创）：剧情引导浮窗放到酒馆主页面 ====
+ * 故事神谕在小手机里运行时，脚本跑在小手机 iframe 里；但「剧情引导」浮窗是给主聊天时看的，
+ * 应该像原来一样浮在酒馆主页面右上角。所以：
+ *   · 浮窗元素挂到父页面（酒馆主页面）的 body，样式表也注入父页面；
+ *   · 小手机面板收起 / 切到别的 App / 锁屏 / 关窗 时窗口看不见 → 浮窗显示在酒馆页面；
+ *   · 打开小手机里的故事神谕 App（窗口真看得见）→ 浮窗收起，方案条回到窗口里；
+ *   · 浮窗的拖动 / 边界夹取都按它所在那个窗口（父页面）的视口算。
+ * 不在小手机里（直接跑在酒馆页面）时，全部退回原来的行为。 */
+function soPhoneParentDoc() {
+    try {
+        if (window.parent && window.parent !== window && window.parent.document) return window.parent.document;
+    } catch (e) { /* 跨域就不当小手机 */ }
+    return null;
+}
+function soFloatHostDoc() {
+    const pd = soPhoneParentDoc();
+    return (pd && pd.body) ? pd : document;
+}
+function soFloatHostWindow() {
+    try { return soFloatHostDoc().defaultView || window; } catch (e) { return window; }
+}
+function soFloatWindowOf(el) {
+    try { return (el && el.ownerDocument && el.ownerDocument.defaultView) || window; } catch (e) { return window; }
+}
+function soEnsureFloatStyles() {
+    const pd = soPhoneParentDoc();
+    if (!pd || !pd.head || pd.getElementById('so-plan-float-host-style')) return;
+    try {
+        const link = pd.createElement('link');
+        link.id = 'so-plan-float-host-style';
+        link.rel = 'stylesheet';
+        link.href = new URL('../plugins/so/style.css?v=20261225c', location.href).href;
+        pd.head.appendChild(link);
+    } catch (e) {}
+}
+function soFloatView() {
+    try {
+        const fw = soFloatWindowOf(planFloat);
+        const vv = fw.visualViewport;
+        return { w: (vv && vv.width) || fw.innerWidth, h: (vv && vv.height) || fw.innerHeight, offX: (vv && vv.offsetLeft) || 0, offY: (vv && vv.offsetTop) || 0 };
+    } catch (e) { return currentView(); }
+}
+// 故事神谕窗口此刻真的「看得见」吗？（小手机面板开着 + 正停在故事神谕 App + 没锁屏）
+function soWindowOnScreen() {
+    if (!win || win.style.display === 'none') return false;
+    const pd = soPhoneParentDoc();
+    if (!pd) return true;                        // 不在小手机里：照旧
+    const view = win.closest ? win.closest('.view') : null;
+    if (!view) return true;                      // 窗口不在小手机 App 页里：照旧按 display 判
+    try {
+        const panel = pd.getElementById('sttts-panel');
+        if (!panel || !panel.open) return false; // 小手机面板收起 → 窗口看不见
+        if (document.hidden) return false;
+        const screenEl = document.querySelector('.screen');
+        if (screenEl && screenEl.dataset.view !== 'app') return false;   // 在桌面页 / 锁屏
+        const frameEl = document.querySelector('.app-frame');
+        if (frameEl && frameEl.hidden) return false;
+        if (view.hidden) return false;           // 面板开着，但停在别的 App
+        const lock = document.querySelector('.lockscreen');
+        if (lock && !lock.hidden) return false;
+    } catch (e) { return true; }
+    return true;
+}
 function ensurePlanFloat() {
     if (planFloat) return;
     planFloat = document.createElement('div');
@@ -77438,9 +77501,16 @@ function ensurePlanFloat() {
             <div class="so-iconbtn" id="so-plan-float-open" title="打开故事神谕"><i class="fa-solid fa-moon"></i></div>
         </div>
         <div id="so-plan-float-slot"></div>`;
-    document.body.appendChild(planFloat);
+    soEnsureFloatStyles();
+    soFloatHostDoc().body.appendChild(planFloat);
     planFloatSlot = planFloat.querySelector('#so-plan-float-slot');
-    planFloat.querySelector('#so-plan-float-open').addEventListener('click', () => toggleWindow(true));
+    planFloat.querySelector('#so-plan-float-open').addEventListener('click', () => {
+        // 小手机内置：浮窗在酒馆主页面时，点「打开故事神谕」→ 打开小手机的故事神谕 App（窗口会跟着显示）
+        if (soPhoneParentDoc() && typeof window.stTtsOpenApp === 'function') {
+            try { window.stTtsOpenApp('oracle'); } catch (e) {}
+        }
+        toggleWindow(true);
+    });
     planFloat.querySelector('#so-plan-float-collapse').addEventListener('click', () => {
         const s2 = getSettings();
         s2.planFloatCollapsed = !s2.planFloatCollapsed;
@@ -77454,8 +77524,9 @@ function ensurePlanFloat() {
     // Restore the saved position, clamped to the current viewport.
     const s = getSettings();
     if (Number.isFinite(s.planFloatLeft) && Number.isFinite(s.planFloatTop)) {
-        planFloat.style.left = Math.max(0, Math.min(window.innerWidth - 60, s.planFloatLeft)) + 'px';
-        planFloat.style.top = Math.max(0, Math.min(window.innerHeight - 40, s.planFloatTop)) + 'px';
+        const fw0 = soFloatHostWindow();
+        planFloat.style.left = Math.max(0, Math.min((fw0.innerWidth || window.innerWidth) - 60, s.planFloatLeft)) + 'px';
+        planFloat.style.top = Math.max(0, Math.min((fw0.innerHeight || window.innerHeight) - 40, s.planFloatTop)) + 'px';
         planFloat.style.right = 'auto';
     }
     applyPlanFloatCollapsed(); // restore persisted collapsed state
@@ -77489,7 +77560,7 @@ function applyPlanFloatCollapsed() {
 function placePlanBar() {
     if (!planBarEl || !win) return;
     const active = getActiveConstruct();
-    const winVisible = win.style.display !== 'none';
+    const winVisible = soWindowOnScreen();
     if (active && !winVisible) {
         ensurePlanFloat();
         if (planBarEl.parentElement !== planFloatSlot) planFloatSlot.appendChild(planBarEl);
@@ -77502,6 +77573,21 @@ function placePlanBar() {
             win.insertBefore(planBarEl, win.querySelector('#so-messages'));
         }
     }
+}
+
+// 小手机内置：窗口「真看得见 / 看不见」会随小手机面板开关、切 App、锁屏而变 —— 每 400ms 对一次，
+// 变了就把方案条收回窗口 / 放回酒馆页面的浮窗。另给宿主留一个立即刷新的口子（打开 App 时调）。
+try { window.__soPlacePlanBar = () => { try { placePlanBar(); } catch (e) {} }; } catch (e) {}
+if (!window.__soPlanFloatWatch) {
+    window.__soPlanFloatWatch = setInterval(() => {
+        if (!win) return;
+        let nowOn = false;
+        try { nowOn = soWindowOnScreen(); } catch (e) { nowOn = true; }
+        if (nowOn !== window.__soPlanFloatLastOn) {
+            window.__soPlanFloatLastOn = nowOn;
+            try { placePlanBar(); } catch (e) {}
+        }
+    }, 400);
 }
 
 // Fill the book checklist: every known book as a checkbox (active ones marked ★).
@@ -92287,7 +92373,7 @@ function ensurePlanFloatInView() {
     const box = { left: r.left, top: r.top, width: r.width, height: r.height };
     // 判与夹用同一个坐标系（clampDragPos 不认 visualViewport 偏移）：否则 iOS 键盘把页面顶上去时，
     // 一颗好好的浮窗会被判「够不着」、再被写成同一位置的内联坐标（丢掉 CSS 默认的 right:12px 锚定）。
-    const cv = currentView();
+    const cv = soFloatView();
     const view = { w: cv.w, h: cv.h };
     if (boxIsReachable(box, view)) return;
     const p = clampDragPos(box, view);
@@ -92395,7 +92481,7 @@ function makeDraggable(panel, handle, keys = { left: 'winLeft', top: 'winTop' },
         sx = e.clientX; sy = e.clientY; sl = r.left; st = r.top;
         sw = r.width; sh = r.height;      // 起拖时的面板尺寸 → 决定「至少留多少在屏内」（见 keepFor）
         panel.style.right = 'auto';
-        document.body.style.userSelect = 'none';
+        (panel.ownerDocument || document).body.style.userSelect = 'none';
         // 指针捕获【推迟】到真正起拖那一刻（见 pointermove）。若在此处 pointerdown 就捕获，桌面鼠标
         // 会把补发的 click 重定向到被捕获的 handle、绕过折叠药丸下方的展开按钮 → 「🧭 小罗盘点了不展开」
         // （只影响鼠标，触屏的 click 不被重定向、一直正常）。纯轻点永不捕获 = click 照常落到按钮上。
@@ -92407,9 +92493,10 @@ function makeDraggable(panel, handle, keys = { left: 'winLeft', top: 'winTop' },
             moved = true;
             try { handle.setPointerCapture(pid); } catch (_) { /* ignore */ }
         }
+        const pw = soFloatWindowOf(panel);
         const p = clampDragPos(
             { left: sl + e.clientX - sx, top: st + e.clientY - sy, width: sw, height: sh },
-            { w: window.innerWidth, h: window.innerHeight },
+            { w: pw.innerWidth || window.innerWidth, h: pw.innerHeight || window.innerHeight },
         );
         panel.style.left = `${p.left}px`;
         panel.style.top = `${p.top}px`;
@@ -92418,7 +92505,7 @@ function makeDraggable(panel, handle, keys = { left: 'winLeft', top: 'winTop' },
         if (pid == null || (e && e.pointerId !== pid)) return;
         try { handle.releasePointerCapture(pid); } catch (_) { /* ignore */ }
         pid = null;
-        document.body.style.userSelect = '';
+        (panel.ownerDocument || document).body.style.userSelect = '';
         if (!moved) { fromButton = false; return; }  // 只是轻点：放行 click（如展开），位置没变就不保存
         if (fromButton) { suppressNextClick(handle); fromButton = false; } // 拖动起于按钮 → 吞掉补发的 click
         const s = getSettings();
