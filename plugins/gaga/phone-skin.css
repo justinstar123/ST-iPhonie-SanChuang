@@ -1,0 +1,508 @@
+/* 小手机 · 嘎嘎人设生成器「原生皮肤」（二创）
+ * 目的：让它不再像一个黑色的外来弹窗，而是小手机里的一个普通 App。
+ * 做法：
+ *   1) 把嘎嘎用的颜色变量(--pf-*)全部换成小手机的主题变量（--bg/--card/--ink/--accent-*），深色模式自动跟着变；
+ *   2) 把「整屏弹窗 + 半透明黑底 + 圆角卡片」摊平到 App 页里：标题区 = 手机原生大标题，卡片 = 手机原生 .group 卡片，
+ *      按钮/输入框/分段 = 手机原生样式，底部的生成按钮条 = 手机原生固定底栏。
+ * 只改样子，不动插件逻辑和元素 id。
+ */
+
+.view[data-app=gaga] {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  --pf-bg: var(--bg);
+  --pf-card: var(--card);
+  --pf-card-strong: var(--card);
+  --pf-border: var(--line);
+  --pf-text: var(--ink);
+  --pf-muted: var(--ink2);
+  --pf-accent: var(--accent-ink);
+  --pf-accent-text: #fff;
+  --pf-danger: var(--danger);
+  --pf-shadow: var(--shadow);
+}
+
+.view[data-app=gaga] .gaga-mount {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.view[data-app=gaga] .gaga-state {
+  margin: 10px 0 0;
+}
+
+/* ---------- 外壳：原来是整屏弹窗 ---------- */
+.view[data-app=gaga] .pf-overlay {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: flex !important;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.view[data-app=gaga] .pf-modal {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  isolation: auto;
+}
+
+/* ---------- 顶部大标题（对齐手机原生 .page-heading） ---------- */
+.view[data-app=gaga] .pf-header {
+  flex: 0 0 auto;
+  padding: 14px 18px 8px;
+  border-bottom: 0;
+  background: transparent;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.view[data-app=gaga] .pf-kicker {
+  margin-bottom: 2px;
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.view[data-app=gaga] .pf-version {
+  opacity: .7;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.view[data-app=gaga] .pf-header h2 {
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 900;
+  letter-spacing: .02em;
+  line-height: 1.2;
+}
+
+.view[data-app=gaga] .pf-context-line {
+  margin-top: 5px;
+  color: var(--ink2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 手机自带的左上角返回键已经能退出，这里不需要它自己的 ✕ */
+.view[data-app=gaga] .pf-header #pf-close {
+  display: none;
+}
+
+/* ---------- 分区胶囊：资料 / 创作 / 模板 / 栏目 / 结果 / 历史 ---------- */
+.view[data-app=gaga] .pf-section-nav {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 4px 16px 10px;
+  border-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.view[data-app=gaga] .pf-section-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.view[data-app=gaga] .pf-section-nav button {
+  flex: 1 0 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.view[data-app=gaga] .pf-section-nav button:hover,
+.view[data-app=gaga] .pf-section-nav button:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+/* ---------- 内容滚动区 ---------- */
+.view[data-app=gaga] .pf-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 16px 18px;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.view[data-app=gaga] .pf-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- 卡片：对齐手机原生 .group ---------- */
+.view[data-app=gaga] .pf-card,
+.view[data-app=gaga] .pf-status-card {
+  padding: 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.view[data-app=gaga] .pf-card h3,
+.view[data-app=gaga] .pf-section-head h3 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.view[data-app=gaga] .pf-section-head p,
+.view[data-app=gaga] .pf-muted {
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.view[data-app=gaga] .pf-label-mini {
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.view[data-app=gaga] .pf-status-grid strong {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+/* ---------- 小标签 ---------- */
+.view[data-app=gaga] .pf-chip {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.view[data-app=gaga] .pf-chip-muted {
+  background: var(--card2);
+  color: var(--ink2);
+}
+
+/* ---------- 分段选择：对齐手机原生 .segmented ---------- */
+.view[data-app=gaga] .pf-segmented {
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.view[data-app=gaga] .pf-segment {
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.view[data-app=gaga] .pf-segment.is-active {
+  border: 0;
+  background: var(--accent-btn);
+  color: var(--on-accent);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent-btn) 70%, #000);
+}
+
+/* ---------- 表单：对齐手机原生输入框 ---------- */
+.view[data-app=gaga] .pf-field {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.view[data-app=gaga] .pf-field small {
+  color: var(--ink2);
+  font-weight: 600;
+}
+
+.view[data-app=gaga] .pf-field input,
+.view[data-app=gaga] .pf-field select,
+.view[data-app=gaga] .pf-field textarea,
+.view[data-app=gaga] .pf-compact-control {
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card2);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.view[data-app=gaga] .pf-field input:focus,
+.view[data-app=gaga] .pf-field select:focus,
+.view[data-app=gaga] .pf-field textarea:focus,
+.view[data-app=gaga] .pf-compact-control:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* ---------- 小按钮 / 复制 / 跳转：手机原生小胶囊 ---------- */
+.view[data-app=gaga] .pf-mini-button,
+.view[data-app=gaga] .pf-copy-button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card2);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.view[data-app=gaga] .pf-mini-button.is-active,
+.view[data-app=gaga] .pf-copy-button.is-copied {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+.view[data-app=gaga] .pf-content-jump {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.view[data-app=gaga] .pf-name-button,
+.view[data-app=gaga] .pf-format-button,
+.view[data-app=gaga] .pf-view-button {
+  border: 0;
+  background: var(--card2);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.view[data-app=gaga] .pf-name-button.is-active,
+.view[data-app=gaga] .pf-format-button.is-active,
+.view[data-app=gaga] .pf-view-button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+/* ---------- 选项块 / 提示条 / 世界书条 ---------- */
+.view[data-app=gaga] .pf-option-toggle,
+.view[data-app=gaga] .pf-option-item,
+.view[data-app=gaga] .pf-inline-note,
+.view[data-app=gaga] .pf-custom-preset-manager,
+.view[data-app=gaga] .pf-entry-selection-bar,
+.view[data-app=gaga] .pf-entry-item,
+.view[data-app=gaga] .pf-book-row,
+.view[data-app=gaga] .pf-entry-source {
+  border: 0;
+  border-radius: 14px;
+  background: var(--card2);
+  color: var(--ink);
+}
+
+.view[data-app=gaga] .pf-option-toggle small,
+.view[data-app=gaga] .pf-custom-preset-help,
+.view[data-app=gaga] .pf-entry-selection-bar small {
+  color: var(--ink2);
+}
+
+.view[data-app=gaga] .pf-option-item:has(input:checked),
+.view[data-app=gaga] .pf-entry-item:has(input:checked),
+.view[data-app=gaga] .pf-book-row:has(input:checked) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.view[data-app=gaga] .pf-inline-note[data-state="success"] {
+  background: color-mix(in srgb, #3eaa70 14%, var(--card));
+  color: color-mix(in srgb, #2c8a58 85%, var(--ink));
+}
+
+.view[data-app=gaga] .pf-inline-note[data-state="error"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.view[data-app=gaga] .pf-entry-selection-bar strong,
+.view[data-app=gaga] .pf-option-group h4,
+.view[data-app=gaga] .pf-entry-item-body > strong {
+  color: inherit;
+}
+
+/* ---------- 结果区 ---------- */
+.view[data-app=gaga] .pf-empty {
+  color: var(--ink2);
+}
+
+.view[data-app=gaga] .pf-result {
+  max-height: min(48vh, 480px);
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card2);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.72;
+}
+
+.view[data-app=gaga] .pf-persona-save {
+  border-color: var(--line);
+}
+
+.view[data-app=gaga] .pf-persona-save small {
+  color: var(--ink2);
+}
+
+/* ---------- 底部生成条：手机原生固定底栏 ---------- */
+.view[data-app=gaga] .pf-footer {
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.view[data-app=gaga] .pf-primary-button {
+  min-height: 50px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-btn);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent-btn) 70%, #000), 0 10px 18px -6px color-mix(in srgb, var(--accent-btn) 60%, transparent);
+}
+
+.view[data-app=gaga] .pf-primary-button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent-btn) 70%, #000);
+}
+
+.view[data-app=gaga] .pf-secondary-button {
+  min-height: 50px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--accent-soft), 0 4px 0 var(--accent-soft);
+}
+
+.view[data-app=gaga] .pf-secondary-button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+
+/* ---------- 历史记录 / 世界书选择：手机全屏页也换成浅色皮肤 ---------- */
+.view[data-app=gaga] #pf-history {
+  border: 0;
+  border-radius: 22px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.view[data-app=gaga] #pf-history::backdrop {
+  background: rgb(0 0 0 / .38);
+  backdrop-filter: blur(4px);
+}
+
+.view[data-app=gaga] .pf-history-head,
+.view[data-app=gaga] .pf-history-footer {
+  border-color: var(--line);
+}
+
+.view[data-app=gaga] .pf-history-row {
+  border-color: var(--line);
+}
+
+.view[data-app=gaga] .pf-history-load:hover,
+.view[data-app=gaga] .pf-history-load[aria-current="true"] {
+  background: var(--card);
+  border-color: var(--accent);
+}
+
+.view[data-app=gaga] .pf-entry-picker {
+  background: rgb(0 0 0 / .38);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.view[data-app=gaga] .pf-entry-picker-panel {
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.view[data-app=gaga] .pf-entry-picker-head,
+.view[data-app=gaga] .pf-entry-picker-controls,
+.view[data-app=gaga] .pf-entry-picker-footer,
+.view[data-app=gaga] .pf-entry-source-head {
+  border-color: var(--line);
+  background: transparent;
+}
+
+.view[data-app=gaga] .pf-entry-picker-head p,
+.view[data-app=gaga] .pf-entry-picker-empty,
+.view[data-app=gaga] .pf-entry-source-head small,
+.view[data-app=gaga] .pf-entry-preview {
+  color: var(--ink2);
+}
+
+.view[data-app=gaga] .pf-entry-picker .pf-icon-button {
+  display: grid;
+  border: 0;
+  background: var(--card2);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}

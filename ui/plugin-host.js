@@ -1,13 +1,13 @@
 // 小手机内置插件宿主（二创版）
-// 把酒馆插件原样搬到小手机（嵌在酒馆页面里的同源 iframe）里当 App 用：
+// 把酒馆插件搬进小手机（嵌在酒馆页面里的同源 iframe）里当 App 用：
 //   · 插件要的 SillyTavern 上下文 / 事件 / 设置 —— 直接接父页面（window.SillyTavern 指向 top.SillyTavern）；
-//   · 插件要挂的界面（弹窗、悬浮球）—— 就长在小手机自己的 document 上，屏幕里看得到；
-//   · 插件文件放在小手机扩展的 plugins/<名字>/ 下（原样拷过来，不改插件代码）；
+//   · 插件要挂的界面（面板、弹窗）—— 搬进小手机自己的 App 页里，再套一层「原生皮肤」（plugins/gaga/phone-skin.css），
+//     看起来就和手机里别的 App 一样：同一个背景、同一种卡片和按钮；
+//   · 插件文件放在小手机扩展的 plugins/<名字>/ 下（只改了必要的适配，见 plugins/gaga/来源说明.md）；
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
-import {createView, esc, heading} from './common.js';
+import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
 import {APPS} from './apps.js';
-import {bookAvailable, bookVersion, bookSnapshot} from './baibaoku.js';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -63,12 +63,12 @@ function waitFor(fn, timeout = 8000) {
 // ---------------- 嘎嘎人设生成器（plugins/gaga/） ----------------
 let gagaLoading = null;
 
-/** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的弹层建出来）。 */
+/** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=20261225e').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261225f').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -78,82 +78,73 @@ export async function loadGagaPlugin(ctx) {
   return true;
 }
 
-/** 柏宝书数据链路的连接状态（给 app 页面显示一行字）。 */
-function bookLine() {
-  if (!bookAvailable()) return '柏宝书：没检测到（酒馆里装了柏宝书后自动接上）';
-  const snap = bookSnapshot(), who = snap?.chat?.characterName || '';
-  return `柏宝书：已接上${bookVersion() ? ' v' + bookVersion() : ''}${who ? ' · ' + who : ''}${snap?.coverage?.complete === false ? ' · 有缺档楼层' : ''}`;
-}
-
-/** 嘎嘎人设生成器的小手机 App：打开就把它的面板叫出来（面板关掉后露出这页，可以再打开）。 */
+/**
+ * 嘎嘎人设生成器的小手机 App：
+ * 打开就直接是它自己的界面（不是弹窗盖在手机上，而是长在 App 页里），
+ * 标题、卡片、按钮、输入框都按小手机原生的样子排（phone-skin.css）。
+ */
 export function gagaApp(ctx) {
   const v = createView(ctx, 'gaga'), meta = APPS.gaga, doc = ctx.doc;
-  let phase = 'loading', error = '', observing = null;
+  let phase = 'loading', error = '';
   const overlay = () => doc.getElementById('pf-overlay');
+  const mount = () => v.root.querySelector('[data-gaga-mount]');
   const tile = () => `<span class="mini-tile" style="--t1:${meta.colors[0]};--t2:${meta.colors[1]};--tac:${meta.colors[2]}">${glyph('gaga')}</span>`;
 
-  function watchOverlay() {
-    const el = overlay();
-    if (!el || observing) return;
-    observing = new MutationObserver(() => { if (!v.disposed) paint(); });
-    observing.observe(el, {attributes: true, attributeFilter: ['class']});
+  v.root.classList.add('gaga-native-view');
+  v.draw('<div class="gaga-mount" data-gaga-mount></div>');
+
+  function renderState() {
+    const m = mount();
+    if (!m || phase === 'ready') return;
+    if (phase === 'loading') {
+      m.innerHTML = `<div class="group pad gaga-state">
+        <div class="list-row">${tile()}<span><strong>嘎嘎人设生成器</strong><small>正在启动…</small></span></div>
+      </div>`;
+      return;
+    }
+    m.innerHTML = `<div class="group pad gaga-state">
+      <div class="list-row">${tile()}<span><strong>嘎嘎人设生成器</strong><small>没启动起来</small></span></div>
+      <p class="hint error-copy" style="padding:0 0 4px">${esc(error)}</p>
+      <div class="actions"><button type="button" class="secondary" data-action="retry">再试一次</button></div>
+    </div>`;
   }
 
-  /** 离开这个 App（回桌面 / 切到别的 App）时，把还开着的嘎嘎面板收掉，别让它盖住手机。 */
-  function closeOverlay() {
-    const el = overlay();
-    if (el?.classList.contains('is-open')) doc.getElementById('pf-close')?.click();
-  }
-
-  function paint() {
-    if (v.disposed) return;
-    const ready = phase === 'ready', openNow = !!overlay()?.classList.contains('is-open');
-    v.draw(heading('嘎嘎人设', '', meta.eyebrow) + `
-      <div class="group pad">
-        <div class="list-row">
-          ${tile()}
-          <span><strong>嘎嘎人设生成器</strong><small>${ready ? '内置版 · 已经装在小手机里' : phase === 'error' ? '没启动起来' : '正在启动…'}</small></span>
-        </div>
-        <p class="hint" style="padding:0 0 4px">读当前角色卡和世界书，生成 / 优化适合这个世界观的你的人设。现在它住在小手机里，酒馆的扩展列表里不用再单独装它了。</p>
-        <div class="actions">${phase === 'error'
-          ? '<button type="button" class="secondary" data-action="retry">再试一次</button>'
-          : `<button type="button" class="primary" data-action="open">${ready && openNow ? '生成器开着' : '打开人设生成器'}</button>`}</div>
-        ${phase === 'error' ? `<p class="hint error-copy">${esc(error)}</p>` : ''}
-      </div>
-      <div class="group-title">数据链路</div>
-      <div class="group pad">
-        <p class="hint">· ${esc(bookLine())}</p>
-      </div>
-    `);
-  }
-
-  async function openGaga() {
+  /** 把嘎嘎的面板从「整屏弹窗」搬进 App 页里，顺便点一下它的打开按钮把数据刷新起来。 */
+  async function boot() {
+    phase = 'loading'; error = '';
+    const m = mount();
+    if (m) renderState();
     try {
-      if (phase !== 'ready') { phase = 'loading'; error = ''; paint(); await loadGagaPlugin(ctx); phase = 'ready'; watchOverlay(); }
-      const el = overlay();
-      if (el?.classList.contains('is-open')) { paint(); return; }
-      // 优先点它设置面板里那个自带的「打开嘎嘎人设生成器」按钮（不依赖悬浮球——用户可能把悬浮球关了）
-      const opener = doc.getElementById('pf-open-settings') || doc.getElementById('pf-fab');
-      if (!opener) throw Error('没找到嘎嘎的打开入口（它的设置面板没挂上）');
-      opener.click();
-      await waitFor(() => overlay()?.classList.contains('is-open'), 8000).catch(() => {
-        throw Error('嘎嘎面板没能打开（可能卡在读当前角色/世界书）');
+      await loadGagaPlugin(ctx);
+      const ov = overlay();
+      if (!ov) throw Error('嘎嘎的界面没建出来');
+      const holder = mount();
+      if (!holder) return;
+      holder.replaceChildren(ov);
+      v.root.classList.add('gaga-ready');
+      if (!ov.classList.contains('is-open')) {
+        // 它设置面板里那个自带的「打开」按钮（不依赖悬浮球——用户可能把悬浮球关了）
+        const opener = doc.getElementById('pf-open-settings') || doc.getElementById('pf-fab');
+        if (opener) opener.click(); else ov.classList.add('is-open');
+      }
+      await waitFor(() => ov.classList.contains('is-open'), 10000).catch(() => {
+        throw Error('嘎嘎的界面没能打开（可能卡在读当前角色/世界书）');
       });
-      paint();
+      phase = 'ready';
     } catch (e) {
       phase = 'error';
       error = e?.message || String(e || '启动失败');
-      paint();
+      const holder = mount();
+      if (holder) { holder.replaceChildren(); renderState(); }
     }
   }
 
-  v.on('click', '[data-action=open]', openGaga);
-  v.on('click', '[data-action=retry]', () => { phase = 'loading'; paint(); openGaga(); });
-  v.refresh = () => { paint(); if (!overlay()?.classList.contains('is-open')) openGaga(); };
-  v.leave = closeOverlay;
-  const origDispose = v.dispose;
-  v.dispose = () => { observing?.disconnect(); observing = null; origDispose(); };
-  paint();
-  openGaga();   // 点开图标就直接把它的面板叫出来
+  v.on('click', '[data-action=retry]', () => boot());
+  v.refresh = () => {
+    if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
+    const ov = overlay();
+    if (ov && !ov.classList.contains('is-open')) doc.getElementById('pf-open-settings')?.click();
+  };
+  boot();
   return v;
 }
