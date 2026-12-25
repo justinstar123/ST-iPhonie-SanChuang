@@ -1,3 +1,4 @@
+import { hostImport } from './host-modules.js';
 export const MINIMUM_SILLYTAVERN_VERSION = '1.14.0';
 
 let contextFactory = null;
@@ -17,7 +18,7 @@ export async function initializeHostCompatibility() {
     let lastError;
     for (const path of candidates) {
         try {
-            const runtime = await import(path);
+            const runtime = await hostImport(path);
             const factory = runtime.getContext ?? runtime.default;
             if (typeof factory === 'function') {
                 contextFactory = factory;
