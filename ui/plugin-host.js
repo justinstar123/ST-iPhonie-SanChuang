@@ -126,7 +126,7 @@ export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=20261225h').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261225i').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -223,7 +223,7 @@ let bcwLoading = null;
 async function loadBcw(ctx) {
   installPluginShims(ctx);
   if (!bcwLoading) {
-    bcwLoading = loadClassicScript(document, '../plugins/bcw/index.js?v=20261225a')
+    bcwLoading = loadClassicScript(document, '../plugins/bcw/index.js?v=20261225b')
       .then(() => waitFor(() => window.__presetAtelier?.open, 20000, '焦香鸡翅没能启动起来'))
       .catch(error => { bcwLoading = null; throw error; });
   }
@@ -288,7 +288,7 @@ async function loadOracle(ctx) {
   ensureStyle('/css/fontawesome.min.css');
   ensureStyle('/css/solid.min.css');
   if (!soLoading) {
-    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225d')
+    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261225e')
       .then(() => waitFor(() => document.getElementById('so-window') || document.getElementById('so-wand-button'), 20000, '故事神谕没能启动起来'))
       .catch(error => { soLoading = null; throw error; });
   }
@@ -369,7 +369,7 @@ function loadBaibai(ctx) {
   const top = TOP();
   if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js?v=20261225c', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20261225d', import.meta.url).href;
     r3Loading = Promise.resolve()
       .then(() => top.eval(`import(${JSON.stringify(url)})`))
       .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))

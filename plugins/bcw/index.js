@@ -3544,7 +3544,7 @@ function buildDiagReport({ version, kind, measure, presets, extData, charCount, 
       transfer: "transferSize：实际经过网络的字节（含响应头）；缓存命中时为 0",
       encoded: "encodedBodySize：压缩后的正文字节",
       decoded: "decodedBodySize：解压后的正文字节",
-      ttfb: "requestStart 到 responseStart：等待首字节，包含网络往返，不等于服务器处理时间",
+      ttfb: "requestStart→responseStart：等待首字节（含网络往返）",
       busy: "同类请求时间段的并集长度，不是各笔耗时之和",
       presetsInMemory: "内存中预设序列化后的大小，不是网络传输量"
     },
@@ -3567,7 +3567,7 @@ function diagGaps(m) {
   if (!m.readyAt) g.push(m.readySource === "late" ? "本扩展加载时酒馆已经启动完成，没有记到启动完成（APP_READY）的时间。" : "没有记到酒馆启动完成（APP_READY）的时间。");
   g.push("「聊天可操作」的时间目前无法可靠测量，没有记录。");
   if (m.reqs.some((r) => r.cache === "unknown")) g.push("部分请求受跨域限制，拿不到体积和分段耗时。");
-  if (m.reqs.some((r) => r.sw)) g.push("部分请求经过 Service Worker 处理；页面上看到的是原地址，无法确认实际由哪个提供者处理。");
+  if (m.reqs.some((r) => r.sw)) g.push("部分请求经 Service Worker 处理，无法确认实际提供者。");
   g.push("请求是哪个扩展发起的无法可靠判断，报告中不标注发起者。");
   return g;
 }
@@ -6029,7 +6029,7 @@ function variableRepairPlan(d, key, manual = d.cotManual || {}) {
     .filter((o) => d.isActive(o.identifier))
     .filter((o) => listVarMacros(d.prompt(o.identifier)?.content).some((m) => same(m) && WRITE.includes(m.op)));
   if (!touches.length) throw new Error("没有开启的条目写入该变量");
-  if (/cot$/i.test(name)) throw new Error("该变量保存的是思维链片段，要由思维链读取，不能当普通内容输出。请在「可能未被读取的内容」里点这一条的「加入思维链读取」");
+  if (/cot$/i.test(name)) throw new Error("该变量是思维链片段，请在「可能未被读取的内容」里点「加入思维链读取」");
   const checker = d.order.find((o) => d.isActive(o.identifier) && listVarMacros(d.prompt(o.identifier)?.content).some((m) => same(m) && m.op === "has"));
   if (checker) throw new Error(`「${d.prompt(checker.identifier)?.name || checker.identifier}」用 hasvar 判断该变量是否存在，它更像内部开关，不需要把值输出给模型，未添加通用读取`);
   for (const o of touches) {
@@ -8076,7 +8076,7 @@ async function balFetch(url, key, live = null) {
     } catch {
       throw new Error("请求被浏览器拦截（站点不允许跨域）");
     }
-    if (r.status === 404) throw new Error("请求被浏览器拦截（站点不允许跨域）；可在酒馆 config.yaml 打开 enableCorsProxy 后重试");
+    if (r.status === 404) throw new Error("请求被浏览器拦截（跨域）；在 config.yaml 打开 enableCorsProxy 后重试");
   }
   if (r.status === 401 || r.status === 403) throw new Error("密钥无效或无权查询余额");
   if (!r.ok) throw new Error(`站点返回 ${r.status}`);
@@ -10027,7 +10027,7 @@ async function presetRegexDialog(sourceDraft, targetDraft, options = {}) {
   const activationText = () => {
     const state = presetRegexActivationInfo(targetDraft.name);
     if (state.extensionDisabled) return `正则功能已全局停用，当前不会生效。请在酒馆开启正则功能${state.allowed ? "" : "，再到「正则」面板允许目标预设"}；此处保留现有启用状态。`;
-    if (!state.allowed) return "目标预设尚未允许使用内置正则。缝入后请到酒馆「正则」面板允许该预设，才能生效；此处保留现有启用状态。";
+    if (!state.allowed) return "目标预设未允许内置正则；缝入后请到酒馆「正则」面板允许。";
     return `目标预设已允许使用内置正则，保留现有启用状态。${state.current ? "保存后" : "切换到该预设后"}，由酒馆按各条规则的开关和作用范围处理。`;
   };
   const body = el(`<div class="pa-regex-transfer">
@@ -10037,7 +10037,7 @@ async function presetRegexDialog(sourceDraft, targetDraft, options = {}) {
       <p class="pa-hint">确认后自动将本次新增或替换的正则归入该组，同名组继续使用，保留各条正则的开关。</p>
       <p class="pa-hint">分组保存在目标预设中，由柏宝箱的正则分组面板显示；酒馆原生正则面板仍按平铺列表显示。</p>
       <p class="pa-hint" data-rx-activation>${esc(activationText())}</p>
-      ${tip("<p>状态栏仍需配套提示词或世界书输出相应的标签和格式，正则才能匹配并显示美化。搬运正则后，请同时核对这些配套内容。</p>", "状态栏美化的使用条件")}
+      ${tip("<p>状态栏需要配套提示词或世界书输出对应标签，正则才能匹配。</p>", "状态栏美化的使用条件")}
       <p class="pa-warn" data-rx-stale hidden>来源或目标已变化，请关闭后重新预览。</p></div>
     <input class="pa-input" data-rx-search style="${FIELD_STYLE}" type="text" inputmode="search" enterkeyhint="search" autocorrect="off" spellcheck="false" placeholder="搜索正则名称、ID 或查找表达式" aria-label="搜索来源正则">
     <div class="pa-card-act" role="group" aria-label="选择来源正则">
@@ -10231,11 +10231,11 @@ function dupBannerHtml(d, dups) {
   if (!fixed) return `<div class="pa-card pa-card-warn pa-dupgroups"><p><b>这个预设的分组存了两份，所以每个分组里又套了一层同名分组。</b></p><small>预设里同时有柏宝箱分组和另一种分组格式（entryGrouping），两个扩展各显示一层。共 ${dups.length} 个分组重复：${names}。去掉重复的一层后，条目和分组都不变。</small><div class="pa-card-act"><button class="pa-btn pa-btn-primary pa-btn-s" data-dup="fix">去掉重复的一层</button></div></div>`;
   const who = w && w.at > fixed
     ? `${when(w.at)} 在这台设备上，是${w.by ? `「${esc(w.by)}」` : "酒馆的「保存预设」"}把旧分组写回了预设。`
-    : "这台设备上没看到谁写回来的，多半是另一台设备或另一个浏览器标签页里开着的酒馆：它内存里还是旧版本，一保存就把旧分组写回去了。";
+    : "多半是另一台设备或标签页里的旧版酒馆把旧分组写回来了。";
   const known = w && w.at > fixed && w.by;
   const todo = known
     ? `「${esc(w.by)}」会把它自己记着的分组写进预设（entryGrouping），关掉它的条目分组功能也照写，去掉多少次都会回来。<br>只要酒馆里分组显示正常（没有套两层），这份数据留着不影响使用，点「保留，不再提示」即可；之后焦香鸡翅保存时也不再动它，不会和它来回改。`
-    : "先把其他设备、其他标签页里的酒馆刷新一下（或关掉），再点「再去掉一次」。如果分组显示已经正常，也可以点「保留，不再提示」。";
+    : "刷新或关掉其他设备 / 标签页里的酒馆，再点「再去掉一次」；正常了就点「保留，不再提示」。";
   return `<div class="pa-card pa-card-warn pa-dupgroups"><p><b>重复的一层去掉过（${when(fixed)}），又被写回来了。</b></p><small>${who}<br>${todo}<br>共 ${dups.length} 个分组重复：${names}。</small><div class="pa-card-act"><button class="pa-btn pa-btn-primary pa-btn-s" data-dup="keep">保留，不再提示</button><button class="pa-btn pa-btn-s" data-dup="fix">再去掉一次</button></div></div>`;
 }
 // 编辑条目弹窗（整理页、缝合页共用）。打开时不把光标放进输入框：手机上点了正文才弹键盘。
@@ -10250,7 +10250,7 @@ function entryForm(p, { marker = false, promptOnly = false, hint = "", searchQue
           ${hint ? `<p class="pa-hint pa-edit-where">${esc(hint)}</p>` : ""}
           ${sq ? `<div class="pa-edit-hits" data-eh="bar"><div class="pa-eh-top"><span class="pa-eh-summary" data-eh="sum"></span><div class="pa-eh-nav" data-eh="nav" hidden><span class="pa-eh-idx" data-eh="idx"></span><button type="button" class="pa-eh-btn" data-eh="prev" aria-label="上一处匹配" title="上一处">‹</button><button type="button" class="pa-eh-btn" data-eh="next" aria-label="下一处匹配" title="下一处">›</button><button type="button" class="pa-eh-btn pa-eh-go" data-eh="jump">定位</button></div></div><div class="pa-eh-snip" data-eh="snip" hidden></div></div>` : ""}
           <label class="pa-field"><span>名称</span><input class="pa-input" data-f="name" autocomplete="off" value="${esc(p.name || "")}"></label>
-          ${marker ? '<p class="pa-hint">系统位置条目，正文由酒馆填入，这里只能改名称。</p>' : `
+          ${marker ? '<p class="pa-hint">系统位置条目，只能改名称。</p>' : `
           ${promptOnly ? "" : `<div class="pa-item-ctl">
             <label class="pa-field"><span>角色</span><select class="pa-select" data-f="role">${[["system", "系统"], ["user", "用户"], ["assistant", "AI"]].map(([k, l]) => `<option value="${k}" ${(p.role || "system") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             <label class="pa-field"><span>位置</span><select class="pa-select" data-f="pos"><option value="0" ${depthPos ? "" : "selected"}>按条目顺序</option><option value="1" ${depthPos ? "selected" : ""}>插入聊天记录（按深度）</option></select></label>
@@ -12312,7 +12312,7 @@ function planHookIndexed(draft, where, gid, item, { taken = /* @__PURE__ */ new 
   if (late) warns.push(late);
   // 用变量接入时没有初始化条目就新建一条（放在最前面），否则关掉这条以后问句还留在思维链里
   const createInit = viaVar && !findInitEntry(draft);
-  if (!findInitEntry(draft) && !createInit) warns.push("预设里没有每轮清空变量的初始化条目，问句变量不会被清空：之后关掉这条，思维链里仍会一直出现它的问句");
+  if (!findInitEntry(draft) && !createInit) warns.push("预设没有每轮清空变量的初始化条目，问句会一直留在思维链里");
   const selfName = item.name || item.label || "此条目";
   return {
     ...common, on: common.on && !late, warns, clash, mode: "own", cotIds: cotList, scope: pick.anchorVar ? pick.scope : "local", cotId: pick.cotId, anchorVar: pick.anchorVar, varName, question: ownMim != null ? ownMim.trim() : question,
@@ -16109,7 +16109,7 @@ function replyForm(name, { onSaved } = {}) {
       <div class="pa-rpreview" data-rm="latest" data-r="preview-wrap"><button type="button" class="pa-rpreview-head" data-r="preview-toggle" aria-expanded="false"><span class="pa-rpreview-meta" data-r="preview-meta">正在读取楼层…</span>${CARET_SVG}</button><div class="pa-rpreview-body"><div class="pa-rpreview-inner"><pre class="pa-pre pa-rpreview-text" data-r="preview-text"></pre></div></div></div>
       <div class="pa-rcheck pa-racts" data-rm="latest"><button class="pa-btn pa-btn-primary" data-r="latest">检查格式</button><button class="pa-btn" data-r="ai-latest" ${aiOff}>AI 语义审查</button><button class="pa-btn pa-btn-soft pa-rfix-quick" data-r="fixquick" hidden>一键修复</button></div>
       <div class="pa-rpaste" data-rm="paste" hidden>
-        <textarea class="pa-input" data-r="sample" rows="3" aria-label="粘贴一条 AI 回复" placeholder="粘贴一条 AI 回复检查格式；粘贴格式正确的回复，点「按范本校准」（只在本页检测，不保存）"></textarea>
+        <textarea class="pa-input" data-r="sample" rows="3" aria-label="粘贴一条 AI 回复" placeholder="粘贴一条 AI 回复检查格式；点「按范本校准」只在本页检测。"></textarea>
         <div class="pa-rcheck pa-racts pa-racts-paste"><button class="pa-btn pa-btn-primary" data-r="paste">检查格式</button><button class="pa-btn" data-r="diagnose">按范本校准</button><button class="pa-btn" data-r="ai-paste" ${aiOff}>AI 语义审查</button></div>
       </div>
       <button class="pa-btn pa-btn-s" data-r="ai-cancel" hidden>取消审查</button>
@@ -16138,7 +16138,7 @@ function replyForm(name, { onSaved } = {}) {
       <div class="pa-rmore-cat">格式与范本规则</div>
       ${srow("outside", "正文标签外允许有文字", "", saved.allowOutside)}
       <div class="pa-rt-row pa-whyrow-check">${`<span class="pa-rt-t"><b>提醒时照范本的标签顺序写</b><small class="pa-rsample" data-r="sampleinfo" hidden></small></span>`}${whyBtn("bysample")}${sw("bysample", saved.skeleton?.length && saved.remindBySample !== false, !saved.skeleton?.length, "提醒时照范本的标签顺序写")}</div>
-      ${whyNote("bysample", "先粘贴一份格式正确的回复，点「按范本校准」，再点「记为范本」。只保存标签名和顺序。")}
+      ${whyNote("bysample", "粘贴格式正确的回复，点「按范本校准」，再点「记为范本」。")}
       <div class="pa-rmore-cat">语义审查</div>
       <div class="pa-rt-row pa-rai"><span class="pa-rt-t"><b>AI 语义审查</b><small>把这一条回复发给模型，检查是否夹带任务规划、自我指令等内部分析。每次增加一次请求和费用，不改动正文。</small></span><button class="pa-btn pa-btn-s" data-r="ai-result" type="button">最近结果</button></div>
       <div class="pa-rmore-cat">检测范围</div>
@@ -16463,7 +16463,7 @@ function replyForm(name, { onSaved } = {}) {
     if (e.target.closest('[data-r="ai-result"]')) {
       const report = semanticReviewResults.get(semanticReplyIdentity());
       if (report) showSemantic(report);
-      else semanticResult.innerHTML = '<p class="pa-hint">最近回复暂无有效审查结果，可手动审查或按预设开启自动审查。</p>';
+      else semanticResult.innerHTML = '<p class="pa-hint">最近回复暂无审查结果，可手动审查或开启自动审查。</p>';
       return;
     }
     const button = e.target.closest('[data-r="ai-latest"], [data-r="ai-paste"]');
@@ -18562,7 +18562,7 @@ function mountApi(liveBox, sitesBox, optsBox = sitesBox) {
     }
     const html = `
         <div class="pa-row-head"><h3 class="pa-h">站点${n ? whyBtn("sites") : ""}</h3><div class="pa-head-btns">${headBtns}</div></div>
-        ${n ? `${whyNote("sites", sitesEditing ? "按住左侧把手拖动调整顺序，点垃圾桶删除站点。" : `点站点名修改详情、填余额。${balAll ? "点钱包查询全部站点的余额。" : ""}点 ⋯ 排序、删除站点，或导入、导出站点文件。导出的文件可在重装、换设备后导入。`)}<div class="pa-site-list">${sites().map(siteRow).join("")}</div>` : '<p class="pa-empty">暂无站点。可点 ＋ 添加、<span class="pa-nobr"><button class="pa-link" data-a="importsites" type="button">从文件导入</button>，</span>或保存上方的当前连接。</p>'}
+        ${n ? `${whyNote("sites", sitesEditing ? "按住左侧把手拖动调整顺序，点垃圾桶删除站点。" : `点站点名修改详情、填余额。${balAll ? "点钱包查询全部站点的余额。" : ""}点 ⋯ 排序或删除站点；可导入、导出站点文件。`)}<div class="pa-site-list">${sites().map(siteRow).join("")}</div>` : '<p class="pa-empty">暂无站点。可点 ＋ 添加、<span class="pa-nobr"><button class="pa-link" data-a="importsites" type="button">从文件导入</button>，</span>或保存上方的当前连接。</p>'}
         <input type="file" accept=".json,application/json,text/plain" data-import-sites hidden>`;
     // 站点顺序、个数不变时原地补丁；增删、导入、排序后整块重画
     const sig = `${sites().map((x) => x.id).join(",")}|${n}`;
@@ -18657,10 +18657,10 @@ function mountApi(liveBox, sitesBox, optsBox = sitesBox) {
             <button class="pa-btn pa-btn-soft" data-f="fetch" type="button" data-show="custom">获取模型列表</button>
             ${balShown() ? `<div class="pa-field pa-acct" data-show="custom"><span class="pa-keyhead">账户余额查询${s.acct ? '<button class="pa-link pa-acct-off" data-f="acctoff" type="button">停用</button>' : ""}</span>
               <div class="pa-acct-row"><input class="pa-input pa-num pa-acct-uid" data-f="uid" value="${esc(s.acct?.uid || "")}" placeholder="用户 ID" aria-label="用户 ID" inputmode="numeric" autocomplete="off"><input class="pa-input pa-acct-tok" data-f="token" type="password" style="${KEY_INPUT_STYLE}" placeholder="${s.acct ? "系统访问令牌已保存，留空不改" : "系统访问令牌"}" aria-label="系统访问令牌" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-              <small class="pa-hint" data-f="accthint">${s.acct ? "已开启：查的是整个账户的余额，各个密钥共用。" : "NewAPI、OneAPI 类中转站：在站点网页「个人设置」生成系统访问令牌，用户 ID 在同一页。填好后查整个账户的余额，密钥不限额度时也能查到。"}</small></div>` : ""}
+              <small class="pa-hint" data-f="accthint">${s.acct ? "已开启：查的是整个账户的余额，各个密钥共用。" : "NewAPI / OneAPI 中转站：在站点「个人设置」生成系统访问令牌，用户 ID 在同一页。"}</small></div>` : ""}
             <label class="pa-field"${balShown() ? "" : " hidden"}><span>手填余额</span><input class="pa-input pa-num" data-f="bal" value="${esc(s.manualBalance ? fmtMoney(s.manualBalance.amount, s.manualBalance.cur) : "")}" placeholder="接口查不到余额时填，如 50、¥300" inputmode="decimal" autocomplete="off"><small class="pa-hint">按每次查到的用量自动扣减；充值后改成新的余额。</small></label>
             <label class="pa-field"><span>备注</span><textarea class="pa-input pa-note" data-f="note" rows="1" placeholder="例如：月卡至 11 月">${esc(s.note || "")}</textarea></label>
-            <p class="pa-hint">${multiKeySupported() ? "密钥存入酒馆密钥库，本扩展只记录编号。" : "酒馆版本较旧，没有密钥库。密钥只保存在这个浏览器里，不写进酒馆设置文件；换设备、换浏览器需要重新填写。"}</p>
+            <p class="pa-hint">${multiKeySupported() ? "密钥存入酒馆密钥库，本扩展只记录编号。" : "酒馆版本较旧，密钥只存在本浏览器，换设备需重填。"}</p>
         </div>`);
     const keysBox = body.querySelector("[data-f=keys]");
     const hasKey = (k) => !!(k.secretId || k.localKey || k.legacyKey);
@@ -18810,7 +18810,7 @@ function mountApi(liveBox, sitesBox, optsBox = sitesBox) {
               if (got.value) revealed.set(id, got.value);
               else {
                 shown.delete(id);
-                keyNote.set(id, got.blocked ? "这把密钥是更新前或在别的浏览器里存的，这里没留底。重新粘贴一次保存，以后就能看；或在酒馆的 config.yaml 里把 allowKeysExposure 改成 true，重启酒馆。" : k.secretId ? "没取到这个密钥，可能已从酒馆密钥库删除。重新粘贴一次就行。" : "这个密钥只存在这个浏览器里，看不了全文；要确认就重新粘贴一次。");
+                keyNote.set(id, got.blocked ? "这把密钥是之前存的，这里没留底。重新粘贴保存即可查看。" : k.secretId ? "没取到这个密钥，可能已从酒馆密钥库删除。重新粘贴一次就行。" : "这个密钥只存在这个浏览器里，看不了全文；要确认就重新粘贴一次。");
               }
             }
           }
@@ -19054,7 +19054,7 @@ function mountApi(liveBox, sitesBox, optsBox = sitesBox) {
       <p class="pa-hint">在「${esc(site.name || "站点")}」网页的「个人设置」中生成「系统访问令牌」，复制到下面；用户 ID 在同一页。查到的是整个账户的余额，不受密钥额度限制。</p>
       <label class="pa-field"><span>用户 ID</span><input class="pa-input pa-num" data-f="uid" value="${esc(site.acct?.uid || "")}" placeholder="例如：1024" inputmode="numeric" autocomplete="off"></label>
       <label class="pa-field"><span>系统访问令牌</span><input class="pa-input" data-f="token" type="password" value="" placeholder="${had ? "已保存；留空则不改" : "粘贴令牌"}" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore autocapitalize="off" spellcheck="false"></label>
-      <p class="pa-hint">${multiKeySupported() ? "令牌存入酒馆密钥库，换设备、换浏览器也能用。" : "酒馆版本较旧，没有密钥库。令牌只保存在这个浏览器里，换设备、换浏览器需要重新填写。"}</p>
+      <p class="pa-hint">${multiKeySupported() ? "令牌存入酒馆密钥库，换设备、换浏览器也能用。" : "酒馆版本较旧，令牌只存在本浏览器，换设备需重填。"}</p>
     </div>`);
     const v = await sheet({
       title: "查询账户余额",
@@ -19817,10 +19817,10 @@ function mountAux(page) {
       : `<button class="pa-head-ico pa-head-add" data-a="add" type="button" aria-label="添加渠道" title="添加渠道">${ICON.plus}</button>${chs.length ? `<button class="pa-head-ico pa-head-more" data-a="chmore" type="button" aria-label="排序与删除渠道" title="排序与删除">${ICON.pencil}</button>` : ""}`;
     const html = `
       <div class="pa-row-head"><h3 class="pa-h">内部 AI 分流${whyBtn("aux")}</h3></div>
-      ${whyNote("aux", "<p>焦香鸡翅自己的 AI 功能用哪个 API。用渠道时不切换酒馆的连接，聊天照常用主 API。</p><p>推荐便宜、快的模型，如 DeepSeek Flash、豆包。</p>")}
+      ${whyNote("aux", "<p>焦香鸡翅自己的 AI 用哪个 API；不切换酒馆连接。</p><p>推荐便宜、快的模型，如 DeepSeek Flash、豆包。</p>")}
       <div class="pa-aux-fns">${AUX_USES.map(fnCard).join("")}</div>
       <div class="pa-row-head"><h3 class="pa-h">渠道${whyBtn("auxch")}</h3><div class="pa-head-btns">${head}</div></div>
-      ${whyNote("auxch", editing ? "<p>按住左侧把手拖动调整顺序（也决定选渠道时的先后），点垃圾桶删除。</p>" : "<p>新建的渠道只在副 API 里用，不进主 API 的站点列表；硅基流动、火山方舟等填 OpenAI 兼容的网址。也可以从主 API 的站点添加，网址和密钥跟着站点。</p><p>点右边的胶囊把渠道指派给上面的功能。</p>")}
+      ${whyNote("auxch", editing ? "<p>按住左侧把手拖动调整顺序（也决定选渠道时的先后），点垃圾桶删除。</p>" : "<p>渠道只在副 API 用，不进主 API 站点列表。硅基流动、火山方舟等填 OpenAI 兼容地址。</p><p>点右侧胶囊指派给上面的功能。</p>")}
       ${chs.length ? `<div class="pa-aux-chs">${us.map((u) => u.ch ? chCard(u.ch) : grpCard(u.site, u.chs)).join("")}</div>` : '<p class="pa-empty">还没有渠道。点 ＋ 新建，或从主 API 的站点添加。</p>'}`;
     box.classList.toggle("is-curating", editing);
     const sig = us.map((u) => u.ch ? u.ch.id : `g:${u.site.id}`).join(",");
@@ -21381,7 +21381,7 @@ function mountHealth(sec, { goClean } = {}) {
     const j = jankSummary();
     const r = lastReport;
     const modeDesc = {
-      loaf: "使用浏览器「长动画帧（LoAF）」接口：单帧超过 50 ms 记为一次卡顿，并记录各脚本耗时。",
+      loaf: "用浏览器 LoAF 接口：单帧超过 50ms 记为一次卡顿。",
       longtask: "使用浏览器「长任务」接口：主线程被连续占住超过 50 ms 记为一次卡顿。",
       timer: "当前浏览器未开放长帧接口，按每秒计时器延迟超过 120 ms 估算。",
       none: "当前浏览器未提供页面卡顿监测接口。"
@@ -22871,7 +22871,7 @@ function mountCleanKind(kind, box, hooks = {}) {
         const leftOff = left.filter((w) => !S.sel.has(w.name));
         html += left.length ? `<div class="pa-hrow"><h3 class="pa-h">已删除角色卡留下的（${left.length}）</h3>${leftOff.length ? `<button type="button" class="pa-golink" data-x="pickleft">勾选 ${leftOff.length} 本</button>` : ""}</div><div class="pa-clist pa-ck-left">${left.map((w) => row(w, leftTag(w))).join("")}</div>` : '<p class="pa-empty">没有已删除角色卡留下的世界书。</p>';
       } else {
-        html += '<p class="pa-empty">点击「检查全部世界书」分析重复、空书和已删角色残留。</p>';
+        html += '<p class="pa-empty">点「检查全部世界书」分析重复、空书和残留。</p>';
       }
       html += actBar(pickN, pickSize, '<button type="button" class="pa-btn pa-btn-danger-soft pa-hdel" data-x="del" data-hdel="soft">删除</button>');
       box.innerHTML = html;
@@ -23639,7 +23639,7 @@ function mountBooks(page) {
     const top = list.scrollTop;
     if (!mods.wi) {
       lastListHtml = "";
-      list.innerHTML = '<p class="pa-empty">读不到酒馆的世界书模块，酒馆版本可能过旧。</p>';
+      list.innerHTML = '<p class="pa-empty">读不到酒馆的世界书模块，版本可能过旧。</p>';
       return;
     }
     if (!names.length) {

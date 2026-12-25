@@ -584,7 +584,7 @@ async function loadIndependentApiModels() {
         }
         const secret = state.independentApiKey;
         if (!secret) {
-            throw new Error('酒馆默认禁止扩展读取已保存 Key。请在 API Key 框临时输入一次，再点击“获取模型列表”；不会再次保存到插件设置。');
+            throw new Error('酒馆默认禁止读取已保存的 Key：请在框里临时输入一次再获取模型。');
         }
         const url = buildIndependentApiModelsUrl(config.endpoint);
         setIndependentApiStatus('正在从独立 API 获取模型列表…');
@@ -924,7 +924,7 @@ function createStaticUi() {
                         </label>
                         <label class="pf-field">
                             <span>补充说明</span>
-                            <textarea id="pf-extra" rows="3" placeholder="想要怎样的家庭背景、关系张力、生活习惯等，都可以写在这里"></textarea>
+                            <textarea id="pf-extra" rows="3" placeholder="例：家庭背景、关系张力、生活习惯"></textarea>
                         </label>
                     </div>
                 </section>
@@ -947,7 +947,7 @@ function createStaticUi() {
                     <div class="pf-section-head pf-content-head">
                         <div>
                             <h3 id="pf-content-title">生成内容（可勾选）</h3>
-                            <p id="pf-content-description">下面的栏目会直接决定人设里生成哪些内容；不需要的项目可以取消勾选。</p>
+                            <p id="pf-content-description">勾选要生成的栏目。</p>
                         </div>
                         <small id="pf-section-count">0 项已选</small>
                     </div>
@@ -2163,7 +2163,7 @@ function updateModeUi(mode = currentMode()) {
         : '当前 U 尚未命名';
     root.querySelector('#pf-refine-source-status').textContent = persona.description
         ? `已读取 ${persona.description.length} 字原文。结果只显示在下方，不会自动覆盖当前人设。`
-        : '当前 U 的 Persona Description 为空，请先在 SillyTavern 中填写人设后再优化。';
+        : '当前人设原文为空，请先在酒馆填写后再优化。';
 
     const extraLabel = root.querySelector('#pf-extra-short-label');
     const extraInput = root.querySelector('#pf-extra-short');
@@ -2171,13 +2171,13 @@ function updateModeUi(mode = currentMode()) {
         extraLabel.innerHTML = '优化要求 <small>可选</small>';
         extraInput.placeholder = '例如：保留全部设定，减少机械感，加强与当前角色的关系逻辑';
         root.querySelector('#pf-content-title').textContent = '优化后栏目（可勾选）';
-        root.querySelector('#pf-content-description').textContent = '原文内容会被整理到这些栏目中；新增栏目会在不改变核心设定的前提下适度补全。';
+        root.querySelector('#pf-content-description').textContent = '原文会整理到这些栏目，缺失的会适度补全。';
         root.querySelector('#pf-jump-content').textContent = '↓ 选择优化后的栏目（可勾选）';
     } else {
         extraLabel.innerHTML = '附加要求 <small>随机模式也可填写</small>';
         extraInput.placeholder = '例如：不要贵族、偏日常、年龄30岁左右';
         root.querySelector('#pf-content-title').textContent = '生成内容（可勾选）';
-        root.querySelector('#pf-content-description').textContent = '下面的栏目会直接决定人设里生成哪些内容；不需要的项目可以取消勾选。';
+        root.querySelector('#pf-content-description').textContent = '勾选要生成的栏目。';
         root.querySelector('#pf-jump-content').textContent = '↓ 选择生成内容（可勾选）';
     }
 
@@ -2185,7 +2185,7 @@ function updateModeUi(mode = currentMode()) {
     if (personaBookNote) {
         personaBookNote.textContent = refining
             ? '检测到当前 Persona 绑定的世界书，优化模式已自动勾选。'
-            : '检测到当前 Persona 绑定的世界书，默认不勾选，避免沿用当前 User 身份。';
+            : '检测到当前 Persona 绑定的世界书，默认不勾选。';
     }
     const selectActive = root.querySelector('#pf-select-active');
     if (selectActive) selectActive.textContent = refining ? '选择当前相关' : '只选当前启用';
@@ -3181,7 +3181,7 @@ function updateGreetingReferenceUi(character = getCurrentCharacter(getContext())
     toggle.checked = Boolean(greeting && ensureSettings().referenceGreeting);
     status.textContent = greeting
         ? `已识别${source}（${greeting.length} 字）。开启后只提取与 U 有关的信息，不读取后续聊天。`
-        : '当前聊天和角色卡都没有可读取的开场白。切换到包含开场白的角色后即可启用。';
+        : '当前聊天与角色卡都没有开场白，换个有开场白的角色即可。';
 }
 
 function collectOpeningGreeting() {
@@ -3806,7 +3806,7 @@ async function generatePersona() {
         const openingGreeting = options.referenceGreeting ? collectOpeningGreeting() : '';
         const currentPersonaText = options.mode === 'refine' ? collectCurrentPersonaText() : '';
         if (options.mode === 'refine' && !currentPersonaText) {
-            throw new Error('当前 U 的 Persona Description 为空，请先填写人设后再使用优化模式。');
+            throw new Error('当前人设原文为空，请先填写后再用优化模式。');
         }
         const lore = await collectWorldLore();
         const prompt = options.mode === 'refine'
@@ -4036,7 +4036,7 @@ function bindHistoryUi(root) {
     function remove(record) {
         const message = record
             ? '删除「' + historyName(record) + '」这条生成记录？'
-            : '清空全部生成历史（包括未显示的记录）？此操作无法撤销，已保存到酒馆的 U 不受影响。';
+            : '清空全部生成历史？无法撤销，已保存到酒馆的人设不受影响。';
         if (!window.confirm(message)) return;
         const settings = ensureSettings();
         const active = currentHistoryRecord(settings);
@@ -4057,7 +4057,7 @@ function bindHistoryUi(root) {
         if (!matches.length) {
             const empty = document.createElement('p');
             empty.className = 'pf-muted';
-            empty.textContent = history.length ? '没有匹配的记录，试试其他名字。' : '成功生成或优化人设后，记录会自动保存在这里。';
+            empty.textContent = history.length ? '没有匹配的记录，试试其他名字。' : '生成的人设记录会自动保存在这里。';
             list.append(empty);
         }
         for (const record of matches) {
@@ -4283,7 +4283,7 @@ function renderRefinementComparison() {
 
     const note = document.createElement('p');
     note.className = 'pf-comparison-note';
-    note.textContent = '模型没有返回结构化修改记录，以下是本地文本差异。栏目重排可能被识别为修改。';
+    note.textContent = '没有结构化修改记录，以下是本地文本差异。';
     container.appendChild(note);
     const fallback = document.createElement('div');
     fallback.className = 'pf-local-diff';
@@ -4513,7 +4513,7 @@ function setResultError(message) {
 function generationErrorHint(message) {
     const text = String(message || '');
     if (/思考内容|reasoning|thinking/i.test(text)) {
-        return '模型只返回了思考，没有返回最终正文。可降低思考强度、关闭思考显示或提高回复上限。';
+        return '模型只返回了思考，没有正文。可降低思考强度或提高回复上限。';
     }
     if (/空内容|No message generated|empty/i.test(text)) {
         return '模型没有返回可用正文。请检查回复上限、内容过滤和当前模型设置。';

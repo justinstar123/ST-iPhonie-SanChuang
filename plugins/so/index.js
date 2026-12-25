@@ -5479,7 +5479,7 @@ const THEATER_TAB_SCENES = '小场景';
 const THEATER_IF_HINT = '在下方输入框写下「如果……」，小剧场会按这条平行线接着演；主线不受影响。';
 const THEATER_PRESET_LABEL = '用 ST 当前预设';
 // DRAFT（Prince 2026-11-16 要的：同别的模式「用预设」选项旁那句 ⚠ 提醒，接在原说明后面成一句提示）
-const THEATER_PRESET_HINT = '按你在主聊天里设置好的预设生成（含其正则与脚本）。⚠ 仅在确实需要预设里的越狱时才勾选：预设的额外内容会分散模型注意力。';
+const THEATER_PRESET_HINT = '用主聊天当前的预设生成（含正则与脚本）。⚠ 仅需越狱时勾。';
 const THEATER_PRESET_NEED_CC = '需要 ST 使用聊天补全（Chat Completion）接口';
 const THEATER_TABS = ['if', 'scenes'];
 
@@ -47053,13 +47053,13 @@ async function soThrHostOpen(sceneId) {
 // DRAFT 文案（待 Prince 选）。
 const THEATER_SET_TITLE = '🎭 小剧场';
 const THEATER_SET_MAXTOK = '场景输出上限';
-const THEATER_SET_MAXTOK_HINT = '小剧场场景（首轮和「更多」）每次最多写多少 token（4096–65536）。只管场景；平行线照预设或神谕自己的输出上限走。';
+const THEATER_SET_MAXTOK_HINT = '小剧场场景每次最多写多少 token（4096–65536）';
 const THEATER_SET_SCRIPTS = '允许场景里的脚本';
 const THEATER_SET_SCRIPTS_HINT = '关掉后 AI 写的小部件不再运行脚本（动画仍可用 CSS）';
 // 🎬 自动重试次数（ENABLE_THR_RETRIES）——DRAFT（待 Prince 过目；docs/agent/combined-release-wording.md）。下拉的值 = 次数（0–3）。
 const THEATER_SET_RETRIES = '自动重试次数';
 const THEATER_SET_RETRIES_OPTS = ['不重试', '1 次（默认）', '2 次', '3 次'];
-const THEATER_SET_RETRIES_HINT = '小剧场的一次生成（平行线、场景、「更多」、自动场景、微谕）没拿到能用的回复时——空的、被模型的内容过滤拦下、半路断了——自动再试几次。每试一次就多花一次调用。';
+const THEATER_SET_RETRIES_HINT = '小剧场生成失败时自动重试几次，每次多花一次调用。';
 // 两个模板共用的那一行（旗关 = ''）。hint = 灰字（旧模板用 THEATER_SET_RETRIES_HINT，V2 用 SET_V2_COPY.t7）；pad = 行首缩进（只为两份模板各自的排版）。
 function soThrRetriesRowHtml(hint, pad) {
     if (!soThrRetriesOn()) return '';
@@ -47213,9 +47213,9 @@ const SYSPROMPT_MODES = [
     // OPUS / DEEPSEEK 两版——这里的 builtin 只是编辑器展示用的默认侧重版；真正的选版在 buildFixPrompt
     // （覆盖为空才走 resolveFixAutoPrompt）。手动校正与选段校正（冻结契约）不开放。
     { id: 'fixlight',    label: '自动校正 · 轻校 ✨', key: 'fixLightSystemPrompt',    builtin: FIX_SYSTEM_PROMPT_TIGHTEN,
-      note: '轻校是自动校正的默认档。注意保留输出格式要求（<FixedReply> / <problems> 区块）——丢了它们，校正结果将无法被解析应用。' },
+      note: '轻校是默认档。注意保留 <FixedReply> / <problems> 输出格式。' },
     { id: 'fixthorough', label: '自动校正 · 精校 ✨', key: 'fixThoroughSystemPrompt', builtin: FIX_PROMPT_JINGXIAO_DEEPSEEK,
-      note: '内置精校按「侧重」分 DeepSeek / Opus 两版，此处显示默认（DeepSeek 克制版）；一旦自定义，两种侧重都改用你这份。注意保留输出格式要求（<FixedReply> / <工序记录> 区块）。' },
+      note: '默认显示 DeepSeek 克制版；自定义后两种侧重都用你这份。保留 <FixedReply> / <工序记录> 格式。' },
     // ✨ 校正目标 chip 文本（1.47.0 开放编辑）：五项都打 sub 标记 —— 主下拉只出一颗「校正目标 ✨」入口，
     // 选中后由二级下拉挑具体哪一个。builtin 从 FIX_TARGET_MODULES 现取（单一真相源，没改过的人随版本吃改进），
     // 且【不含】那行【标签】头 —— 头由 compileFixTargets 程序加，用户只写内容。
@@ -53468,7 +53468,7 @@ function buildFixShareCard() {
         '<label class="so-fixshare-label">测试过的模型<input id="so-fixshare-model" type="text"></label>' +
         '<label class="so-check so-lb-check" id="so-fixshare-isupdate-row"><input id="so-fixshare-isupdate" type="checkbox"><span>这是对已分享模板的更新</span></label>' +
         '<select id="so-fixshare-updateof" hidden></select>' +
-        '<div class="so-hint">分享后模板公开，任何人都能下载使用；审核通过后才会出现在广场里。</div>' +
+        '<div class="so-hint">提交后公开，审核通过会出现在广场。</div>' +
         '<div id="so-fixshare-errors" class="so-hint so-fixshare-errors" hidden></div>' +
         '<textarea id="so-fixshare-copybox" rows="4" readonly hidden></textarea>' +
         '</div>' +
@@ -57144,7 +57144,7 @@ function beatViolatesRedlines(beat, redlines) {
 //（判空 / 判解析失败）。纯函数（只读 e.name + 文本）→ 可单测。
 function arcFailureReason(e, text) {
     if (e) {
-        if (arcAborted(e)) return '调用被中止（到了 180s 超时，或你点了「取消」）。长 RP + 思考型模型一拍可能很慢；可关掉「流式」、调高超时容忍，或换更快的模型 / 连接。';
+        if (arcAborted(e)) return '调用被中止（180 秒超时或点了取消）。可关掉「流式」、调高超时，或换更快的模型。';
         const m = String((e && e.message) || e || '').trim();
         if (/Failed to fetch|NetworkError|ERR_NETWORK|ERR_CONNECTION|CORS|Access-Control/i.test(m)) {
             return 'direct（直连）模式下浏览器把请求拦了（跨域 CORS 或连不上端点）：' + m.slice(0, 160) +
@@ -57153,7 +57153,7 @@ function arcFailureReason(e, text) {
         return '调用报错：' + m.slice(0, 240);
     }
     if (!text || !text.trim()) {
-        return '收到【空回复】（端点返回成功但没有正文）。常见三因：①中转 / 代理无视了「流式」、②思考型模型（Gemini / 反重力等）把额度全用在思考上、正文为空、③额度或风控拦截。可在设置里【关掉「流式」】或【调高「最大生成」】再试。';
+        return '收到空回复。常见原因：中转不支持流式、思考型模型用光额度、或被风控拦截。可关掉「流式」或调高「最大生成」再试。';
     }
     return '收到回复，但【解析不出 <ArcBeat>】（模型没按要求的格式输出）。原文开头：' + text.replace(/\s+/g, ' ').trim().slice(0, 200) + '…';
 }
@@ -63790,7 +63790,7 @@ async function openMvuEditor(opts) {
                 <button type="button" class="so-lb-mini" id="so-mvued-scan">🔍 分析取值规则</button>
                 <div class="so-iconbtn so-warn-x" id="so-mvued-close" title="关闭"><i class="fa-solid fa-xmark"></i></div>
             </div>
-            <div id="so-mvued-scan-hint" class="so-hint">🔍 AI 读一遍卡的规则后：该选的变下拉菜单、有范围的数字加滑杆——只问一次，本聊天记住。</div>
+            <div id="so-mvued-scan-hint" class="so-hint">AI 读一遍卡的规则：该选的变菜单、数字加滑杆，本聊天记住。</div>
             <input type="text" id="so-mvued-search" placeholder="搜索字段名…">
             <div id="so-mvued-tabs"></div>
             <div id="so-mvued-body"></div>
@@ -64399,7 +64399,7 @@ async function runMvuedScan() {
         // 说成笼统的「解析失败」他只会一遍遍重试同一个思考模型。判据见 mvuedScanLooksTruncated。
         if (!schema) {
             say(mvuedScanLooksTruncated(text)
-                ? '扫描回复不完整（<MvuSchema> 块没收尾，多半是被截断）——思考型模型容易吃光输出预算，可重试或换个非思考模型。'
+                ? '回复不完整（<MvuSchema> 没收尾，可能被截断），可重试或换非思考模型。'
                 : '扫描回复解析失败（没有合法的 <MvuSchema> 块）——可重试。', true);
             return;
         }
@@ -64517,7 +64517,7 @@ function renderMvuedBody() {
     tabsEl.innerHTML = ''; bodyEl.innerHTML = '';
 
     if (!model.tabs.length) {
-        bodyEl.innerHTML = '<div class="so-hint">当前没有可编辑的变量（stat_data 为空）。</div>';
+        bodyEl.innerHTML = '<div class="so-hint">当前没有变量（stat_data 为空）。</div>';
         updateMvuedFoot(); return;
     }
     // 搜索时自动跳到第一个有命中的页（否则用户在 A 页搜 B 页的字段会看到一片空白，以为搜不到）。
@@ -69184,7 +69184,7 @@ function buildWindow() {
                     <div class="so-row so-upd-row"><span>当前版本 v${SO_VERSION}</span><span id="so-upd-status"></span></div>
                     <button type="button" id="so-upd-go" class="so-fix-run-btn" style="display:none"><i class="fa-solid fa-download"></i> 立即更新</button>
                     <label class="so-check"><input id="so-upd-auto" type="checkbox"><span>自动检查更新（打开神谕窗口时）</span></label>
-                    <div class="so-hint">检查仅读取 GitHub 上的公开版本号文件，不发送任何数据；更新通过酒馆自带的扩展更新机制完成。手动更新：<a href="https://github.com/namelessone88/story-oracle" target="_blank" rel="noopener">GitHub 仓库</a></div>
+                    <div class="so-hint">只读 GitHub 版本号，不发送数据；更新走酒馆扩展更新。手动更新：<a href="https://github.com/namelessone88/story-oracle" target="_blank" rel="noopener">GitHub 仓库</a></div>
                 </div>
             </details>` : ''}
             <details class="so-set-group" open>
@@ -69204,7 +69204,7 @@ function buildWindow() {
                             <option value="strict">严格（强制对话角色交替、用户最先）</option>
                         </select>
                     </label>
-                    <div class="so-hint" id="so-postproc-hint">有些中转站只读第一段设定、把故事内容丢掉，AI 就会像没看过前文。遇到这种情况选「严格」。</div>
+                    <div class="so-hint" id="so-postproc-hint">有些中转站会丢掉后续设定，遇到就选「严格」。</div>
 
                     <div id="so-direct-fields">
                         <label class="so-field"><span>端点 URL</span>
@@ -69221,16 +69221,16 @@ function buildWindow() {
                             <select id="so-model-list" style="display:none"></select>
                             <div class="so-hint" id="so-model-hint"></div>
                         </label>
-                        <label class="so-row" title="打开后，直连请求改由酒馆服务器代发——避免浏览器跨域(CORS)，用的还是上面这个端点和密钥（无需连接配置文件）。">
+                        <label class="so-row" title="改由酒馆服务器代发，避免跨域；仍用上面端点和密钥。">
                             <span>经酒馆后端转发（避免跨域 CORS）</span>
                             <input id="so-direct-backend" type="checkbox">
                         </label>
-                        <div class="so-hint">端点直连若报 <b>CORS / failed to fetch</b>，勾选此项即可（由酒馆服务器代发，仍用上面的端点 + 密钥）。勾选后“获取模型”也经酒馆服务器代发。</div>
-                        <label class="so-row" title="打开后，填什么地址就用什么地址：不再自动补 /v1，请求直接打到 地址/chat/completions（获取模型打到 地址/models）。路径特殊的中转站用。">
+                        <div class="so-hint">跨域（CORS）报错时勾选，由酒馆服务器代发。</div>
+                        <label class="so-row" title="按填的地址原样请求，不自动补 /v1。">
                             <span>地址原样使用（不自动补 /v1）</span>
                             <input id="so-raw-url" type="checkbox">
                         </label>
-                        <div class="so-hint">地址明明填对了却 404 / 拉不到模型？多半是被自动补了 <b>/v1</b>——勾选此项按你填的地址原样请求，常与上面的转发开关配合使用。</div>
+                        <div class="so-hint">地址填对却 404？勾选后不自动补 <b>/v1</b>。</div>
                         <label class="so-field"><span>连接存档</span>
                             <div class="so-conn-preset-row">
                                 <select id="so-conn-preset-select"><option value="">（选择存档加载）</option></select>
@@ -69251,9 +69251,9 @@ function buildWindow() {
                                 <div class="so-iconbtn" id="so-profile-refresh" title="刷新配置文件列表"><i class="fa-solid fa-rotate-right"></i></div>
                             </div>
                         </label>
-                        <div class="so-hint" id="so-profile-hint">使用已保存的连接配置文件，通过 ST 服务器转发（无 CORS 问题）。</div>
+                        <div class="so-hint" id="so-profile-hint">用已存的连接配置，经 ST 服务器转发。</div>
                     </div>
-                    <label class="so-row" title="像 ST「自定义（兼容 OpenAI）」接口的「附加参数」面板：给每次请求附加 / 剔除自定义参数、附加请求头（YAML 或 JSON）——例如给 DeepSeek 类中转关掉思维链。">
+                    <label class="so-row" title="给请求附加 / 剔除参数或请求头（YAML / JSON）。">
                         <span>附加参数</span>
                         <div class="so-iconbtn" id="so-extraparams-btn" title="打开附加参数设置"><i class="fa-solid fa-sliders"></i></div>
                     </label>
@@ -69286,8 +69286,8 @@ function buildWindow() {
                     <label class="so-check"><input id="so-card" type="checkbox"><span>包含角色卡（描述 / 性格 / 场景）</span></label>
                     <label class="so-check"><input id="so-stat" type="checkbox"><span>附带变量状态（MVU stat_data，普通模式）—— 数值问题的权威来源；关掉则如实拒答数值</span></label>
                     <label class="so-check"><input id="so-world" type="checkbox"><span>附带「世界引擎」后台世界状态（普通 / 参谋模式）—— 目前仅适配世界引擎（World Engine，含本机改版）的当前版本；其它世界状态类扩展需日后单独适配。喂完整数据较吃 token，未识别到相关扩展时无开销</span></label>
-                    ${ENABLE_BBS_BRIDGE ? '<label class="so-check"><input id="so-bbs" type="checkbox"><span>附带「柏宝书」的剧情总结，让神谕也记得住早期剧情 —— 需已安装柏宝书（ST-BaiBai-Book）。</span></label>' : ''}
-                    ${ENABLE_LWB_BRIDGE ? '<label class="so-check"><input id="so-lwb" type="checkbox"><span>附带「小白X」的剧情总结，让神谕也记得住早期剧情 —— 需已安装小白X（LittleWhiteBox）并开启其「剧情总结」。</span></label>' : ''}
+                    ${ENABLE_BBS_BRIDGE ? '<label class="so-check"><input id="so-bbs" type="checkbox"><span>附带「柏宝书」的剧情总结（需已安装）</span></label>' : ''}
+                    ${ENABLE_LWB_BRIDGE ? '<label class="so-check"><input id="so-lwb" type="checkbox"><span>附带「小白X」的剧情总结（需已安装并开启）</span></label>' : ''}
                     <label class="so-check"><input id="so-hidden" type="checkbox"><span>读取隐藏楼层（被 /hide 隐藏的消息）—— 默认关；开启后神谕读对话时也会看到隐藏楼层（不影响世界书关键词扫描与弧线节奏）</span></label>
                     <label class="so-check"><input id="so-regex" type="checkbox"><span>应用剧情正则（剥离思维链 / 状态栏、使用总结）—— 与主聊天保持一致</span></label>
 
@@ -69336,7 +69336,7 @@ function buildWindow() {
                         </div>
                         <div class="so-hint" id="so-wic-hint"></div>
                     </div>` : ''}
-                    ${ENABLE_WI_EJS_RENDER ? '<label class="so-check"><input id="so-wi-ejs" type="checkbox"><span>支持读取 EJS 世界书条目；⚠ 含「写变量」的条目会被额外执行、可能影响卡内变量，遇异常请关闭。</span></label>' : ''}
+                    ${ENABLE_WI_EJS_RENDER ? '<label class="so-check"><input id="so-wi-ejs" type="checkbox"><span>支持 EJS 条目；含写变量的会执行，异常请关。</span></label>' : ''}
                 </div>
             </details>
 
@@ -69349,7 +69349,7 @@ function buildWindow() {
                             ${ENABLE_CUSTOM_PERSONAS ? '<div class="so-iconbtn" id="so-persona-edit" title="管理自定义人格"><i class="fa-solid fa-pen"></i></div>' : ''}
                         </div>
                     </label>
-                    <div class="so-hint">给神谕套一层“说话腔调”，只改变语气与文采，不改变其分析职责。选「普通」即关闭人格（默认）。使用预设时，人格默认关闭、以免与预设自带的角色声线冲突；若选择某个人格，它会叠加在预设之上。参谋 / 世界书模式下同样叠加（人格只改语气，方案与条目正文的格式不受影响）。诊断模式下不生效。</div>
+                    <div class="so-hint">只改说话语气，不改分析内容；选「普通」即关闭。用预设时默认关闭，诊断模式不生效。</div>
                     ${ENABLE_CUSTOM_PERSONAS ? `
                     <div id="so-persona-editor" style="display:none">
                         <label class="so-row"><span>选择</span>
@@ -69359,7 +69359,7 @@ function buildWindow() {
                             <input type="text" id="so-pe-name" maxlength="30" placeholder="如：嘻嘻哈哈的损友">
                         </label>
                         <div class="so-pe-field"><span>人格描述</span>
-                            <textarea id="so-pe-voice" rows="5" placeholder="只写性格、态度与说话腔调（例：一个嘻嘻哈哈爱起哄的损友）。职责规则（准确、知无不言）由神谕自带，不用写。"></textarea>
+                            <textarea id="so-pe-voice" rows="5" placeholder="只写性格、态度和说话腔调，例：爱起哄的损友。"></textarea>
                         </div>
                         <div class="so-pe-field"><span>示例对话（可选）</span>
                             <textarea id="so-pe-example" rows="3" placeholder="示例问：……　示例答：……"></textarea>
@@ -69371,7 +69371,7 @@ function buildWindow() {
                             <button type="button" id="so-pe-save" class="so-fix-run-btn">保存</button>
                             <button type="button" id="so-pe-del" class="so-fix-run-btn">删除</button>
                         </div>
-                        <div class="so-hint">改动只在点「保存」时生效；切换人格或收起编辑器会丢弃未保存的修改。「✨ AI 帮我完善」用当前连接的模型把你的点子扩写成完整描述。</div>
+                        <div class="so-hint">点「保存」才生效；「✨ AI 帮我完善」用当前模型扩写。</div>
                     </div>` : ''}
 
                     <label class="so-row"><span>系统提示词（选择要查看 / 修改的模式）</span>
@@ -69421,7 +69421,7 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                     <label class="so-check"><input id="so-clickout-toggle" type="checkbox"><span>点击窗外自动收起（点击酒馆页面其他区域时收起本窗口）</span></label>
                     <label class="so-check"><input id="so-tools-header-toggle" type="checkbox"><span>把 ⋯ 里的工具按钮移到标题栏（关闭后刷新页面恢复）</span></label>${ENABLE_RENDER_CAP ? `
                     <div class="so-check so-rcap-row"><label class="so-rcap-label"><input id="so-rcap-toggle" type="checkbox"><span>只显示最近</span></label><input id="so-rcap-n" class="text_pole so-rcap-n" type="number" min="10" max="5000" step="1"><span>条</span></div>
-                    <div class="so-hint">对话很长时开窗更快；更早的消息点「加载更多」再显示。只影响显示，不影响发送。</div>` : ''}
+                    <div class="so-hint">消息多时开窗更快，更早的点「加载更多」显示。</div>` : ''}
                 </div>
             </details>${(ENABLE_THEME_LIBRARY || ENABLE_APPEARANCE_MEDIA || ENABLE_READING_COMFORT) ? `
             <details class="so-set-group" id="so-set-beauty">
@@ -69467,7 +69467,7 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                         <div class="so-range-row"><span>阅读字号</span><input id="so-reading-font" type="range" min="12" max="28" step="1"><output id="so-reading-font-value"></output></div>
                         <div class="so-range-row"><span>窗口亮度</span><input id="so-brightness" type="range" min="60" max="120" step="1"><output id="so-brightness-value"></output></div>
                         <label class="so-check"><input id="so-eye-comfort" type="checkbox"><span>护眼（偏暖色调）</span></label>
-                        <div class="so-hint">只调神谕窗口里的文字和面板，不影响酒馆主界面。</div>
+                        <div class="so-hint">只影响神谕窗口。</div>
                     </div>` : ''}
                 </div>
             </details>` : ''}
@@ -69477,16 +69477,16 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
             <details class="so-mode-collapse" id="so-diag-collapse" open>
                 <summary class="so-mode-collapse-sum"><i class="fa-solid fa-stethoscope"></i><span>诊断设置</span></summary>
                 <div class="so-mode-collapse-body">
-            ${ENABLE_AUTO_DIAGNOSE ? '<label class="so-check so-lb-check"><input id="so-diag-auto" type="checkbox"><span>自动诊断每条新回复（后台自动检查并修复 MVU）</span></label>\n            <div class="so-hint">每收到一条新的 AI 回复就在后台检查其中的变量更新，发现问题自动修复，并在诊断记录里留一条可撤销的记录。窗口关着也照常工作——诊断按钮变红就表示它在后台跑着。每条回复会多发一次模型请求。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-mvu-compat" type="checkbox"><span>⏳ 兼容 MVU「额外模型解析」</span></label>\n            <div class="so-hint">只有同时使用自动诊断与 TavernHelper / MVU 的「额外模型解析」时才勾选。每条 AI 回复先观察 4 秒启动窗；一旦外部解析启动，会等完整重试批次结束。成功写出更新块就核验；失败或没有有效更新块，就由自动诊断照常推导。最多等 10 分钟，仍未收尾则本轮安全跳过、不抢写。若自动校正也开启，它会在落新 swipe 前共享这次等待并合并更新块。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-cowrite" type="checkbox"><span>🧩 允许与其他脚本并写 MVU</span></label>\n            <div class="so-hint">某些卡脚本 / 扩展会在诊断期间改写 MVU。勾选后自动诊断仍会执行，但只写入未被改动的值，被改动的值跳过不写。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-retry" type="checkbox"><span>🔁 失败自动重试</span></label>\n            <div class="so-hint">自动诊断这一轮没跑成时自动再试（每次重试都会重新读取当前状态、再发一次模型请求）。在下方勾选哪些失败情形需要重试；成功、无需改动、以及安全跳过（切聊天 / 状态已变 / 手动中断）永不重试。</div>\n            <div id="so-diag-retry-opts">\n            <label class="so-field"><span>最多重试次数</span><input id="so-diag-retry-count" type="number" step="1" min="1" max="99"></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-empty" type="checkbox"><span>空白回复（模型没返回内容）</span></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-format" type="checkbox"><span>格式错误（没能读懂 / 拒收模型给的更新）</span></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-error" type="checkbox"><span>调用失败（网络错误 / 超时等）</span></label>\n            </div>' : ''}
-            ${ENABLE_DIAG_BODY_INJECT ? '<label class="so-check so-lb-check"><input id="so-diag-inject" type="checkbox"><span>把诊断修正写进正文 —— 开启后，诊断的修正（自动与手动）会写进这条回复的更新区块——撤销时一并移除。</span></label>' : ''}
+            ${ENABLE_AUTO_DIAGNOSE ? '<label class="so-check so-lb-check"><input id="so-diag-auto" type="checkbox"><span>自动诊断每条新回复（后台修复 MVU）</span></label>\n            <div class="so-hint">每条新回复自动检查并修复变量，留可撤销记录；窗口关着也照常工作，多花一次模型请求。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-mvu-compat" type="checkbox"><span>⏳ 兼容 MVU「额外模型解析」</span></label>\n            <div class="so-hint">同时开了 MVU「额外模型解析」再勾：等它解析完，成功就核验、失败就接手，最多等 10 分钟。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-cowrite" type="checkbox"><span>🧩 允许与其他脚本并写 MVU</span></label>\n            <div class="so-hint">只写入未被其他脚本改动的值。</div>\n            <label class="so-check so-lb-check"><input id="so-diag-retry" type="checkbox"><span>🔁 失败自动重试</span></label>\n            <div class="so-hint">失败时自动再试（会重新读取状态再发一次）。下方勾选要重试的情况；成功与安全跳过不重试。</div>\n            <div id="so-diag-retry-opts">\n            <label class="so-field"><span>最多重试次数</span><input id="so-diag-retry-count" type="number" step="1" min="1" max="99"></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-empty" type="checkbox"><span>空白回复（模型没返回内容）</span></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-format" type="checkbox"><span>格式错误（没能读懂 / 拒收模型给的更新）</span></label>\n            <label class="so-check so-lb-check"><input id="so-diag-retry-error" type="checkbox"><span>调用失败（网络错误 / 超时等）</span></label>\n            </div>' : ''}
+            ${ENABLE_DIAG_BODY_INJECT ? '<label class="so-check so-lb-check"><input id="so-diag-inject" type="checkbox"><span>把诊断修正写进正文（撤销时一并移除）</span></label>' : ''}
             <label class="so-check so-lb-check"><input id="so-diag-preset" type="checkbox"><span>套用我的补全预设（诊断指令叠加其上）</span></label>
-            <div class="so-hint so-diag-preset-warn">⚠ 仅在诊断确实被模型拒绝时才勾选：预设的额外内容会分散模型注意力、影响诊断精度。</div>${ENABLE_SCHEMA_DIAG ? '\n            <label class="so-check so-lb-check"><input id="so-diag-schema-retry" type="checkbox"><span>被拒时让模型自动重写一次（多花一次调用）</span></label>' : ''}
+            <div class="so-hint so-diag-preset-warn">⚠ 仅诊断被模型拒绝时才勾。</div>${ENABLE_SCHEMA_DIAG ? '\n            <label class="so-check so-lb-check"><input id="so-diag-schema-retry" type="checkbox"><span>被拒时让模型自动重写一次（多花一次调用）</span></label>' : ''}
             ${ENABLE_MVU_EDITOR ? '<div class="so-mvued-row"><button type="button" class="so-lb-mini" id="so-mvued-btn">🎛 变量编辑器 —— 直接查看 / 修改当前变量</button></div>' : ''}${ENABLE_SCHEMA_DIAG ? '\n            <div class="so-mvued-row"><button type="button" class="so-lb-mini" id="so-diag-health-btn">🩺 检查存档</button></div>' : ''}
             <div id="so-diag-wisel">
-            <label class="so-check so-lb-check"><input id="so-diag-usesel" type="checkbox"><span>诊断使用精选世界书条目（关闭则用默认扫描）</span></label>
-            <div class="so-hint">开启后可【按本聊天】挑选要喂给诊断的世界书条目，无视其在 ST 里的启用 / 禁用状态——解决「禁用了变量规则条目后诊断就看不到」与「全量太吵」的两难。首次开启会按当前激活情况预选一份，之后随你增删、按聊天记忆。</div>
+            <label class="so-check so-lb-check"><input id="so-diag-usesel" type="checkbox"><span>诊断使用精选世界书条目</span></label>
+            <div class="so-hint">按本聊天挑选喂给诊断的条目，无视启用状态；首次按当前激活预选。</div>
             <div id="so-diag-picker">
-                <label class="so-check so-lb-check"><input id="so-diag-hybrid" type="checkbox"><span>混合模式：精选条目 + 主聊天当前触发的绿灯条目</span></label>
+                <label class="so-check so-lb-check"><input id="so-diag-hybrid" type="checkbox"><span>混合：精选条目 + 当前绿灯条目</span></label>
                 <div class="so-lb-row">
                     <i class="fa-solid fa-book so-lb-icon"></i>
                     <select id="so-diag-book" title="选择要从哪本世界书里挑条目"></select>
@@ -69527,19 +69527,19 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                     <!-- 手动模式：在下方输入框直接说要改什么。默认带上丰富上下文（一次性精修、质量优先）。单稿、无目标。 -->
                     <div id="so-fix-manual">
                         <label class="so-check so-lb-check"><input id="so-fixm-preset" type="checkbox"><span>经自定义补全预设发送（破限 / 越狱用）</span></label>
-                        <div class="so-hint">仅当模型拒绝校正请求时才开（需先在【设置】里精选一个补全预设）。</div>
-                        <div class="so-hint so-fixm-warn">⚠ 部分模型（如 DeepSeek、Gemini）在高上下文下会认不准要改哪一条回复、把前文内容混进结果——下面几项默认关闭，仅在确有需要（对齐设定 / 前情）时再逐项开启。若确要带前文，更建议改用 ✂️ 选段校正：只把你划选的一段发给模型，高上下文下更稳，也绝不动没划到的部分。</div>
+                        <div class="so-hint">仅当模型拒绝校正时开（需先精选补全预设）。</div>
+                        <div class="so-hint so-fixm-warn">⚠ 带前文容易改错，默认关闭；需要时再逐项开启，或改用 ✂️ 选段校正。</div>
                         <label class="so-check so-lb-check"><span>加载前文条数（-1 = 全部）</span>&nbsp;<input id="so-fixm-depth" type="number" min="-1" max="100" style="width:64px;"></label>
                         <label class="so-check so-lb-check"><input id="so-fixm-card" type="checkbox"><span>带上角色卡（描述 / 性格 / 场景）</span></label>
                         <label class="so-check so-lb-check"><input id="so-fixm-world" type="checkbox"><span>带上当前激活世界书</span></label>
                         <label class="so-check so-lb-check"><input id="so-fixm-summary" type="checkbox"><span>带上 📜剧情概要</span></label>
                         <!-- ✨ 思考块保护（W1 2026-08-16 §3.1 修复）。文案待 Prince 过目（行文案 + title 候选见 REPORT-FIXROUND） -->
                         <label class="so-check so-lb-check"><input id="so-fixm-protectthink" type="checkbox"><span>保护思考区块（&lt;think&gt; 思维链等，校正时原样保留）</span></label>
-                        <div class="so-hint">部分模型改整条回复时会顺手把卡片的思考区块整块删掉——开着时系统先把它收走、校正后原样接回（校正卡会注明）。想让校正连思考块一起改时再关。</div>
-                        <label class="so-check so-lb-check"><span>校正回复上限</span>&nbsp;<input id="so-fix-maxtok" type="number" min="0" step="1024" style="width:6em" placeholder="自动·4096" title="校正调用的 max_tokens 下限自动为 4096；长楼层（约 3000 字以上）改写被截断、校正总失败时可调高（如 8192/12288）。对手动与自动校正都生效。注意：超过服务商单次输出上限会被直接拒绝——报错就调回来。留空 = 自动。"></label>
-                        <div class="so-hint">手动：在下方输入框直接说要改哪里（如「换种写法重写这段」「她这里不该笑」），只改最新这一条回复，单稿、更快。</div>
+                        <div class="so-hint">校正前收走思考区块、校正后原样接回；想让模型连思考一起改就关。</div>
+                        <label class="so-check so-lb-check"><span>校正回复上限</span>&nbsp;<input id="so-fix-maxtok" type="number" min="0" step="1024" style="width:6em" placeholder="自动·4096" title="校正的最大输出，留空自动；被截断时可调高（如 8192）。"></label>
+                        <div class="so-hint">在下方输入框说要改哪里，只改最新一条回复。</div>
                         ${ENABLE_FIX_SELECT ? '<button type="button" id="so-fixsel-open" class="so-fix-run-btn" title="划选回复里的一段，只把这段发给模型改——弱模型 / 长聊天下更稳，绝不动你没选的部分（状态栏 / 面板等）"><i class="fa-solid fa-scissors"></i> 选段校正（只改划选的一段）</button>' : ''}
-                        ${ENABLE_FIXSEL_CHAT_ENTRY && ENABLE_FIX_SELECT ? '<label class="so-check so-lb-check"><input id="so-fixsel-barbtn" type="checkbox"><span>在聊天输入框上方放一个「✂️ 选段校正」快捷按钮</span></label><div class="so-hint">免去每次开窗切模式：在主聊天里划选一段，点它即可直接打开选段卡（不划选 = 直接开卡）。</div><label class="so-check so-lb-check"><input id="so-fixsel-rowbtn" type="checkbox"><span>在最新一条 AI 回复的右上角放「✂️」选段按钮</span></label><div class="so-hint">不想看到回复上的小剪刀就取消勾选；输入框上方的快捷按钮不受影响。</div>' : ''}
+                        ${ENABLE_FIXSEL_CHAT_ENTRY && ENABLE_FIX_SELECT ? '<label class="so-check so-lb-check"><input id="so-fixsel-barbtn" type="checkbox"><span>在聊天输入框上方放一个「✂️ 选段校正」快捷按钮</span></label><div class="so-hint">在主聊天划选一段再点它打开选段卡（不划选＝直接开卡）。</div><label class="so-check so-lb-check"><input id="so-fixsel-rowbtn" type="checkbox"><span>在最新一条 AI 回复的右上角放「✂️」选段按钮</span></label><div class="so-hint">取消勾选可隐藏回复上的小剪刀。</div>' : ''}
                     </div>
 
                     <!-- 自动模式（1.18.3 新手优先重排）：判定行 → 跑一次 / 每条 → 目标 → 强度 → 警告盒 → 进阶折叠 → 恢复推荐。 -->
@@ -69555,30 +69555,30 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                             <label class="so-check so-lb-check"><input id="so-fix-tgt-pacing" type="checkbox"><span>描写拖沓 / 流水账</span></label>
                         </div>
                         <label class="so-check so-lb-check"><span>强度</span>&nbsp;<select id="so-fix-prompt-version" title="轻校＝现行提示词（较克制）；精校＝更彻底的三道工序校正"><option value="light">轻校（默认）</option><option value="thorough">精校（更彻底）</option></select></label>
-                        <label class="so-check so-lb-check" id="so-fix-prompt-flavor-row"><span>精校侧重</span>&nbsp;<select id="so-fix-prompt-flavor" title="按你用的模型选侧重：DeepSeek / 国产模型选 DeepSeek 类；Claude / Opus 选 Opus 类；Gemini 选 Gemini 类"><option value="deepseek">DeepSeek 类（默认）</option><option value="opus">Opus 类</option><option value="gemini">Gemini 类</option></select></label>
-                        <div class="so-hint">轻校 = 克制（默认）。精校 = 更彻底的三道工序；按你用的模型选侧重：DeepSeek / 国产模型选「DeepSeek 类」，Claude / Opus 选「Opus 类」，Gemini 选「Gemini 类」。</div>
+                        <label class="so-check so-lb-check" id="so-fix-prompt-flavor-row"><span>精校侧重</span>&nbsp;<select id="so-fix-prompt-flavor" title="按模型选：DeepSeek 类 / Opus 类 / Gemini 类"><option value="deepseek">DeepSeek 类（默认）</option><option value="opus">Opus 类</option><option value="gemini">Gemini 类</option></select></label>
+                        <div class="so-hint">轻校＝克制（默认），精校＝更彻底。按模型选侧重：DeepSeek / Opus / Gemini 类。</div>
                         <div id="so-fix-warnings" class="so-hint" hidden></div>
                         <details class="so-mode-collapse" id="so-fix-adv">
                             <summary class="so-fix-targets-head" style="cursor:pointer;">进阶设置（一般不用动）</summary>
                             <label class="so-check so-lb-check"><span>只校正此标签内的正文</span>&nbsp;<input id="so-fix-scope" type="text" style="width:110px;"></label>
-                            <div class="so-hint">通常不用动：会自动识别卡片的正文标签（默认 <code>content</code>），认不准时会请你确认一次。识别错了才在这里改（<strong>手填后自动识别会停用</strong>，交还给你）；<strong>留空</strong> = 校正整条回复。</div>
+                            <div class="so-hint">通常不用动：自动识别正文标签（默认 <code>content</code>）。改了会停用自动识别；<strong>留空</strong>＝校正整条回复。</div>
                             <button type="button" id="so-fix-scan" class="so-fix-run-btn"><i class="fa-solid fa-magnifying-glass"></i> 重新扫描正文标签（识别不对时用）</button>
                             <div id="so-fix-scan-panel" class="so-fix-scan-panel" hidden></div>
-                            <div class="so-fix-targets-head">保留区 / 丢弃区：结构块会自动识别并原样保留——下面是<strong>本条回复</strong>实际识别到的。没认出的块，点它加进保留区（或手动填，每行一个<strong>起始</strong>标记；支持嵌套同名标签与 <code>[IMG_GEN]</code> 方括号块）；丢弃区 = 直接删掉、不放回。识别不对的格式欢迎在 Discord 私信 <strong>@Prince</strong>，会加进测试集修复。标签写法：&lt;thinking&gt; 或 thinking 都行，不用写闭合标签；方括号块写 [IMG_GEN]；同一标签两边都填按保留处理。</div>
+                            <div class="so-fix-targets-head">保留区 / 丢弃区：结构块会自动识别并原样保留——下面是<strong>本条回复</strong>实际识别到的。没认出的块，点它加进保留区（或手动填，每行一个<strong>起始</strong>标记；支持嵌套同名标签与 <code>[IMG_GEN]</code> 方括号块）；丢弃区 = 直接删掉、不放回。识别不对的格式欢迎在 Discord 私信 <strong>@Prince</strong>，会加进测试集修复。标签写 &lt;thinking&gt; 或 thinking 即可，不用闭合；方括号写 [IMG_GEN]。</div>
                             <div id="so-fix-receipts" class="so-hint" hidden></div>
-                            <textarea id="so-fix-keep" rows="3" placeholder="保留区标签：每行一个，只写开标签或名字即可——例如 <status> 或 status（不用写 </status>）；方括号块写 [IMG_GEN]"></textarea>
-                            <textarea id="so-fix-drop" rows="3" placeholder="丢弃区标签：每行一个，只写开标签或名字即可——例如 <thinking>（不用写 </thinking>）；方括号块写 [IMG_GEN]。命中的块直接删掉、不放回"></textarea>
-                            <label class="so-check so-lb-check"><input id="so-fix-join" type="checkbox"><span>整体校正（默认开）：正文合并为 1 次调用，结构块用锚点原位保留</span></label>
-                            <div class="so-hint">开 = 省调用、整篇更连贯；结构块位置靠锚点标记保留（模型极偶尔挪动锚点时内容不丢、位置兜底接到正文末尾，记录里会如实说明）。关 = 每段正文各发一次调用（位置由代码百分百把控、单段失败只损失那一段，调用更多）。</div>
-                            <label class="so-check so-lb-check"><input id="so-fix-wait-mvu" type="checkbox"><span>⏳ 与 MVU「额外模型更新」并用（避免抢写冲突）</span></label>
-                            <div class="so-hint">仅当你开了 MVU 的「额外模型更新」（用另一个模型异步解析变量）时才勾。勾上后：校正<strong>照常立刻开跑</strong>（与 MVU 并行、几乎不多等），只在<strong>生成新回复稿之前</strong>等 MVU 把变量写完再合并进来——两者不再抢写同一条消息、数据不错乱。没开额外模型更新就<strong>保持不勾</strong>。</div>
+                            <textarea id="so-fix-keep" rows="3" placeholder="保留区标签，每行一个：如 status 或 <status>；方括号写 [IMG_GEN]"></textarea>
+                            <textarea id="so-fix-drop" rows="3" placeholder="丢弃区标签，每行一个：如 thinking；命中的块直接删掉"></textarea>
+                            <label class="so-check so-lb-check"><input id="so-fix-join" type="checkbox"><span>整体校正（默认开）：正文合并为一次调用</span></label>
+                            <div class="so-hint">开：省调用、更连贯；关：分段校正、位置更稳。</div>
+                            <label class="so-check so-lb-check"><input id="so-fix-wait-mvu" type="checkbox"><span>⏳ 与 MVU「额外模型更新」并用</span></label>
+                            <div class="so-hint">同时开了 MVU「额外模型更新」再勾：等它写完变量再合并，避免抢写。</div>
                             <label class="so-check so-lb-check"><input id="so-fixa-preset" type="checkbox"><span>经自定义补全预设发送（破限 / 越狱用）</span></label>
-                            <div class="so-hint">⚠ 仅在你的模型 / 中转会【拒绝】校正请求、需要破限 / 越狱时才开。需先在【设置】里选好并「精选」一个补全预设。手动与自动【各自独立】开关；开启的那一套会套上该预设的文本块与角色（跳过角色卡 / 世界书等 RP 内容标记），可能更慢 / 更贵。不需要破限就别开。</div>
+                            <div class="so-hint">⚠ 仅当模型拒绝校正时才开（需先精选补全预设），更慢更贵。</div>
                             <textarea id="so-fix-know" rows="2" placeholder="角色知识边界（可空）：例如「主角不知道自己的真实身世」"></textarea>
                             <textarea id="so-fix-guard" rows="2" placeholder="剧情护栏 / 自定义（可空）：例如「保持慢热，不要时间跳跃」"></textarea>
                             <details class="so-mode-collapse" id="so-fix-ctx-adv">
                                 <summary class="so-fix-targets-head" style="cursor:pointer;">上下文（默认关，点开）</summary>
-                                <div class="so-hint">⚠ 默认关闭以省时间。仅当你的「知识边界 / 剧情护栏」需要参考前文 / 角色卡 / 世界书才能判断时，才勾选。</div>
+                                <div class="so-hint">⚠ 默认关闭以省时间；需要参考前文或设定时再勾。</div>
                                 <label class="so-check so-lb-check"><input id="so-fix-card" type="checkbox"><span>带上角色卡（描述 / 性格 / 场景）</span></label>
                                 <label class="so-check so-lb-check"><input id="so-fix-ctx" type="checkbox"><span>带上前文上下文（最近若干条主聊天）</span></label>
                                 <label class="so-check so-lb-check" style="margin-left:18px;"><span>条数（-1=全部）</span>&nbsp;<input id="so-fix-ctx-depth" type="number" min="-1" max="100" style="width:64px;"></label>
@@ -69591,10 +69591,10 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                                 <button type="button" id="so-fix-bundle-save" class="so-fix-run-btn">保存为…</button>
                                 <button type="button" id="so-fix-bundle-del" class="so-fix-run-btn">删除</button>
                             </div>
-                            <div class="so-hint">套餐＝把当前这套自动校正配置（目标 / 约束 / 上下文）存成一个名字（如「硬核西幻」），换聊天后一键加载回来。</div>
+                            <div class="so-hint">把当前校正配置存成套餐，换聊天一键加载。</div>
                         </details>
                         <button type="button" id="so-fix-reset" class="so-fix-run-btn"><i class="fa-solid fa-rotate-left"></i> 恢复推荐设置</button>
-                        <div class="so-hint">把本聊天的自动校正设置一键还原成推荐值：作用域 = <code>content</code>、默认校正目标、排除区清空、自动关、任务切回校正（也会清掉已确认的正文形态，回到自动识别）。</div>
+                        <div class="so-hint">把本聊天自动校正设置还原为推荐值。</div>
                     </div>
 
                     ${ENABLE_FIX_CUSTOM_TASK ? ''
@@ -69620,15 +69620,15 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                     // 「未保存」标记：fixTplDirty 的唯一可视化（updateFixTplDirtyMarker 是唯一写它的地方）。
                     // 默认 hidden——旗关时这一整段本就不渲染，旗开而不脏时它也不占视觉。
                     + '<span id="so-fixc-dirty" class="so-hint" hidden>未保存</span>'
-                    + '<textarea id="so-fixc-prompt" rows="6" placeholder="只写你要它做的事（例：把正文完整翻译成日文）。输出格式与保留标记由神谕自动附上。"></textarea>'
+                    + '<textarea id="so-fixc-prompt" rows="6" placeholder="只写要做的事（例：把正文翻译成日文），格式由神谕自动附上。"></textarea>'
                     + '<label class="so-check so-lb-check"><input id="so-fixc-mech" type="checkbox"><span>沿用校正的正文识别</span></label>'
-                    + '<div class="so-hint">开：只处理剧情正文，状态栏、变量块等原样保留。关：整条回复交给模板，输出原样替换。</div>'
+                    + '<div class="so-hint">开：只改正文，结构块保留。关：整条回复交给模板替换。</div>'
                     + '<div class="so-fix-targets-head">保留区 / 丢弃区（本档自己的）</div>'
                     // 标签写法提示（1.77.0 UI 二波）：自动面板把同一句追加在它那段长说明末尾，这里因为没有那段
                     // 说明，单独起一行 so-hint 放在两个 textarea 之上。
-                    + '<div class="so-hint">标签写法：&lt;thinking&gt; 或 thinking 都行，不用写闭合标签；方括号块写 [IMG_GEN]；同一标签两边都填按保留处理。</div>'
-                    + '<textarea id="so-fixc-keep" rows="3" placeholder="保留区标签：每行一个，只写开标签或名字即可——例如 <status> 或 status（不用写 </status>）；方括号块写 [IMG_GEN]"></textarea>'
-                    + '<textarea id="so-fixc-drop" rows="3" placeholder="丢弃区标签：每行一个，只写开标签或名字即可——例如 <thinking>（不用写 </thinking>）；方括号块写 [IMG_GEN]。命中的块直接删掉、不放回"></textarea>'
+                    + '<div class="so-hint">标签写 &lt;thinking&gt; 或 thinking 即可，不用闭合；方括号写 [IMG_GEN]。</div>'
+                    + '<textarea id="so-fixc-keep" rows="3" placeholder="保留区标签，每行一个：如 status 或 <status>；方括号写 [IMG_GEN]"></textarea>'
+                    + '<textarea id="so-fixc-drop" rows="3" placeholder="丢弃区标签，每行一个：如 thinking；命中的块直接删掉"></textarea>'
                     + '<div id="so-fixc-warnings" class="so-hint" hidden></div>'
                     + '<label class="so-check so-lb-check"><input id="so-fixc-preset" type="checkbox"><span>经自定义补全预设发送（破限 / 越狱用）</span></label>'
                     + '<label class="so-check so-lb-check"><span>最少字数（更短的回复不处理）</span>&nbsp;<input id="so-fixc-minchars" type="number" min="50" max="2000" style="width:72px;"></label>'
@@ -69641,7 +69641,7 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
             <details class="so-mode-collapse" id="so-bld-collapse" open>
                 <summary class="so-mode-collapse-sum"><i class="fa-solid fa-masks-theater"></i><span>角色工坊</span></summary>
                 <div class="so-mode-collapse-body">
-                    <label class="so-check so-lb-check"><span>打造目标</span>&nbsp;<select id="so-bld-target" title="用户角色 = 写进 Persona（抢话:AI 也扮演你 / 不抢话:AI 只回应你）；NPC = 写进世界书条目"></select></label>
+                    <label class="so-check so-lb-check"><span>打造目标</span>&nbsp;<select id="so-bld-target" title="用户角色写进 Persona，NPC 写进世界书条目"></select></label>
                     <div class="so-bld-chips-row"><span class="so-bld-chips-label">草稿包含：<button type="button" id="so-bld-chips-help" title="每个部分是什么？点开看说明">?</button></span><div id="so-bld-chips"></div></div>
                     <div id="so-bld-chips-legend" style="display:none"></div>
                     <details class="so-lb-books"><summary id="so-bld-bookpick-sum">世界书：当前激活的</summary><div class="so-lb-bookpick-tools"><button type="button" class="so-lb-mini" id="so-bld-books-active" title="清空选择、回到「跟随当前所有激活的世界书」">用当前激活的</button></div><input type="text" id="so-bld-book-filter" class="so-lb-book-filter" placeholder="筛选世界书（名称）…"><div id="so-bld-book-list"></div><div id="so-bld-book-empty" class="so-lb-book-empty" hidden>（没有匹配的世界书）</div></details>
@@ -69653,11 +69653,11 @@ ${ENABLE_THEATER ? soThrSettingsHtml() + '\n' : ''}            <details class="s
                     <label class="so-check so-lb-check"><input id="so-bld-summary" type="checkbox"><span>带上 📜剧情概要</span></label>
                     <label class="so-check so-lb-check"><input id="so-bld-stat" type="checkbox"><span>带上状态栏数据（stat_data）</span></label>
                     <label class="so-check so-lb-check"><input id="so-bld-scanwi" type="checkbox"><span>关键词触发世界书（把聊天与访谈里提到的设定条目作参考补充）</span></label>
-                    <label class="so-check so-lb-check" title="锻造时把台词写得更丰满自然——每句都是当面说出口的完整人话，保留角色个性与说话习惯（话少的角色照旧话少，但开口的句子完整）。各家模型都验证过；不改条数与结构。"><input id="so-bld-dlgrich" type="checkbox"><span>台词丰满（锻造台词写成完整人话）</span></label>
-                    <label class="so-check so-lb-check"><span>锻造回复上限</span>&nbsp;<input id="so-bld-maxtok" type="number" min="0" step="1024" style="width:6em" placeholder="自动·16384" title="锻造调用的 max_tokens 下限自动为 16384；超大世界书导致思考+成稿被截断时可调高。注意：超过服务商单次输出上限会被直接拒绝——报错就调回来。留空 = 自动。"></label>
-                    <label class="so-check so-lb-check" title="勾选后，访谈对话走你在设置面板策展的预设（文本块保留、RP标记去除，工坊指令注入历史位）。锻造调用不受影响——始终使用内置锻造工序。"><input id="so-bld-preset" type="checkbox"><span>用自定义预设（设置面板所选）</span></label>
-                    <label class="so-check so-lb-check" id="so-bld-autocond-row" title="锻造成功后自动跑一遍「✂️ 精简」（拆长句、删跨节重复；守卫不过=原稿原样保留）。只在 NPC 草稿、且原稿明显冗长时触发——本就精炼的稿子不会白花调用。强输出模型（如 Claude）建议开。"><input id="so-bld-autocond" type="checkbox"><span>锻造后自动精简</span></label>
-                    <div class="so-hint" id="so-bld-condinfo" style="margin:4px 0">✂️✂️ 深度精简仅适合 <b>Opus 类</b>模型（DeepSeek / Gemini 的锻造稿本就精炼，收益不大）；会分多次流式调用，通常要等上几分钟才跑完。</div>
+                    <label class="so-check so-lb-check" title="台词写得更丰满自然，保留角色个性；不改条数与结构。"><input id="so-bld-dlgrich" type="checkbox"><span>台词丰满（锻造台词写成完整人话）</span></label>
+                    <label class="so-check so-lb-check"><span>锻造回复上限</span>&nbsp;<input id="so-bld-maxtok" type="number" min="0" step="1024" style="width:6em" placeholder="自动·16384" title="锻造的最大输出，留空自动；被截断时可调高。"></label>
+                    <label class="so-check so-lb-check" title="访谈对话使用设置里精选的预设；锻造始终用内置工序。"><input id="so-bld-preset" type="checkbox"><span>用自定义预设（设置面板所选）</span></label>
+                    <label class="so-check so-lb-check" id="so-bld-autocond-row" title="锻造成功后自动精简 NPC 草稿；只在原稿明显冗长时触发。"><input id="so-bld-autocond" type="checkbox"><span>锻造后自动精简</span></label>
+                    <div class="so-hint" id="so-bld-condinfo" style="margin:4px 0">✂️✂️ 深度精简仅适合 <b>Opus 类</b>模型，耗时几分钟，DeepSeek / Gemini 收益不大。</div>
                     <div id="so-bld-card" style="display:none"></div>
                 </div>
             </details>
@@ -69706,7 +69706,7 @@ ${ENABLE_THEATER ? `
             </div>
             <label class="so-check so-lb-check"><input id="so-lb-story" type="checkbox"><span>同时带上最近剧情对话</span></label>
             <label class="so-check so-lb-check"><input id="so-lb-preset" type="checkbox"><span>套用我的补全预设（指令叠加其上）</span></label>
-            <div class="so-hint so-lb-preset-warn">⚠ 勾选后，世界书管家指令会叠加在你选定的补全预设之上（用于越狱）。预设内容会分散模型注意力、可能影响编辑精度——仅在确实需要越狱时才勾选。</div>
+            <div class="so-hint so-lb-preset-warn">⚠ 仅需越狱时勾：预设会分散注意力、可能影响精度。</div>
             <div id="so-lb-entries" class="so-lb-entries">
                 <div class="so-lb-entries-head">
                     <span id="so-lb-entries-summary">条目：全部</span>
@@ -69734,23 +69734,23 @@ ${ENABLE_THEATER ? `
                 <summary class="so-mode-collapse-sum"><i class="fa-solid fa-compass"></i><span>参谋设置</span></summary>
                 <div class="so-mode-collapse-body">
             <label class="so-check so-adv-check"><input id="so-adv-preset" type="checkbox"><span>套用我的补全预设（参谋指令叠加其上）</span></label>
-            <div class="so-hint so-adv-preset-warn">⚠ 仅在确实需要预设里的越狱时才勾选：预设的额外内容会分散模型注意力。未整理过预设时勾它不报错，会自动退回内置参谋提示词。</div>
-            <label class="so-field so-adv-field"><span>剧情引导注入深度（方案指令插入主聊天的深度）——模型不听引导时调低，最低 0</span>
+            <div class="so-hint so-adv-preset-warn">⚠ 仅需越狱时勾；未整理预设会自动用内置提示词。</div>
+            <label class="so-field so-adv-field"><span>剧情引导注入深度（模型不听引导时调低）</span>
                 <input id="so-adv-depth" type="number" step="1" min="0">
             </label>
             ${ENABLE_SEQ_PULSE ? '<label class="so-check so-adv-check"><input id="so-seq-pulse" type="checkbox"><span>落拍感应（自动提示当前拍可能已完成）</span></label>' : ''}
-            ${ENABLE_DB_BRIDGE ? '<label class="so-check so-adv-check"><input id="so-adv-dbbridge" type="checkbox"><span>数据库联动（实验）——装了 SP·数据库 且开着「剧情推进」时勾上，让它的规划也听当前引导</span></label><div class="so-hint" id="so-adv-dbbridge-hint"></div>' : ''}${ENABLE_DB_BRIDGE && ENABLE_DB_BRIDGE_KEEP ? '<label class="so-check so-adv-check" id="so-adv-dbbridge-strip-row"><input id="so-adv-dbbridge-strip" type="checkbox"><span>发给主模型前剥掉引导块（取消勾选 = 引导留在玩家消息里，主模型也能看到）</span></label>' : ''}${ENABLE_NEXT_BEAT ? '<label class="so-check so-adv-check"><input id="so-adv-nbeat" type="checkbox"><span>下一拍建议——在主聊天最新回复下方给出几条你接下来可以发的话，点一下填进输入框</span></label><div class="so-hint" id="so-adv-nbeat-hint"></div><details class="so-adv-nbeat-more" id="so-adv-nbeat-more"><summary>下一拍建议 · 更多设置</summary><div class="so-adv-nbeat-body"><label class="so-check so-adv-check"><input id="so-adv-nbeat-auto" type="checkbox"><span>每条新回复自动生成（每条回复多花一次 API 调用；不勾 = 点卡片上的「生成建议」才生成）</span></label><label class="so-field so-adv-field"><span>喂给它的最新回复最多截取多少字（100–20000，默认 4000）</span><input id="so-adv-nbeat-chars" type="number" step="100" min="100" max="20000"></label><label class="so-field so-adv-field"><span>选项写法（附在请求里的额外要求；清空 = 不附）</span><textarea id="so-adv-nbeat-tpl" rows="8"></textarea></label><div class="so-adv-nbeat-btns"><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-reset">↺ 恢复默认</button><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-clear">✕ 清空</button></div></div></details>' : ''}
+            ${ENABLE_DB_BRIDGE ? '<label class="so-check so-adv-check"><input id="so-adv-dbbridge" type="checkbox"><span>数据库联动（实验）——装了 SP·数据库 并开「剧情推进」时勾</span></label><div class="so-hint" id="so-adv-dbbridge-hint"></div>' : ''}${ENABLE_DB_BRIDGE && ENABLE_DB_BRIDGE_KEEP ? '<label class="so-check so-adv-check" id="so-adv-dbbridge-strip-row"><input id="so-adv-dbbridge-strip" type="checkbox"><span>发给主模型前剥掉引导块</span></label>' : ''}${ENABLE_NEXT_BEAT ? '<label class="so-check so-adv-check"><input id="so-adv-nbeat" type="checkbox"><span>下一拍建议：最新回复下方给出几条可点击发送的话</span></label><div class="so-hint" id="so-adv-nbeat-hint"></div><details class="so-adv-nbeat-more" id="so-adv-nbeat-more"><summary>下一拍建议 · 更多设置</summary><div class="so-adv-nbeat-body"><label class="so-check so-adv-check"><input id="so-adv-nbeat-auto" type="checkbox"><span>每条新回复自动生成（多花一次调用）</span></label><label class="so-field so-adv-field"><span>最新回复最多截取字数（100–20000）</span><input id="so-adv-nbeat-chars" type="number" step="100" min="100" max="20000"></label><label class="so-field so-adv-field"><span>选项写法（额外要求，可空）</span><textarea id="so-adv-nbeat-tpl" rows="8"></textarea></label><div class="so-adv-nbeat-btns"><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-reset">↺ 恢复默认</button><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-clear">✕ 清空</button></div></div></details>' : ''}
             <button type="button" class="so-plan-mini" id="so-arc-new" title="实验性功能：把整条剧情弧线交给神谕做长程引导（仍在打磨）" style="display:none"><i class="fa-solid fa-route"></i> 新建弧线（手动·实验性）</button>
             <div id="so-arc-form" style="display:none">
-                <div class="so-hint so-arc-exp-warn">⚠ 弧线系统是实验性功能：长程引导（多拍 / 盲盒 / 自动起草骨架）仍在打磨，行为可能随版本调整。上面的单拍「开始引导」已稳定，不受影响。</div>
+                <div class="so-hint so-arc-exp-warn">⚠ 弧线为实验功能，行为可能调整；单拍引导不受影响。</div>
                 <label class="so-field"><span>引导方式</span>
                     <select id="so-arc-mode">
-                        <option value="transparent" selected>全透明 —— 我看得到每拍指令，逐拍选强度</option>
-                        <option value="blind">盲盒 —— 我只看任务，幕后指令保密（可揭开偷看）</option>
+                        <option value="transparent" selected>全透明：每拍指令可见、可选强度</option>
+                        <option value="blind">盲盒：只看任务，指令可偷看</option>
                     </select>
                 </label>
                 <label class="so-field"><span>贯穿线（一句话脊柱）</span><input id="so-arc-throughline" type="text" placeholder="例如：青璃与旧门派的恩怨了结"></label>
-                <label class="so-field"><span id="so-arc-waypoints-label">路标（每行一个，意图级——透明弧你看得到每一拍，需自己填写）</span><textarea id="so-arc-waypoints" rows="4" placeholder="师父的背叛浮出水面&#10;幸存者开始跟踪青璃&#10;最终对峙"></textarea></label>
+                <label class="so-field"><span id="so-arc-waypoints-label">路标（每行一个）</span><textarea id="so-arc-waypoints" rows="4" placeholder="师父的背叛浮出水面&#10;幸存者开始跟踪青璃&#10;最终对峙"></textarea></label>
                 <label class="so-field"><span>篇幅感（路标起草软范围）</span>
                     <select id="so-arc-span">
                         <option value="short">短篇（3-5 拍）</option>
@@ -69763,9 +69763,9 @@ ${ENABLE_THEATER ? `
                     <label class="so-field"><span>难度 / 赌注层级</span>
                         <select id="so-arc-difficulty"></select>
                     </label>
-                    <label class="so-field"><span>红线（每行一条，编译器绝不触碰；凛冽强烈建议至少一条）</span><textarea id="so-arc-redlines" rows="2" placeholder="导师不可死&#10;不可背叛挚友"></textarea></label>
+                    <label class="so-field"><span>红线（每行一条，绝不触碰）</span><textarea id="so-arc-redlines" rows="2" placeholder="导师不可死&#10;不可背叛挚友"></textarea></label>
                     <label class="so-field"><span>风格偏好（可选）</span><input id="so-arc-style" type="text" placeholder="悬疑 / 治愈 / 西幻…"></label>
-                    <label class="so-field"><span>大致方向（关于什么，而非发生什么；可选）</span><input id="so-arc-direction" type="text" placeholder="例如：关于背叛与原谅"></label>
+                    <label class="so-field"><span>大致方向（可选）</span><input id="so-arc-direction" type="text" placeholder="例如：关于背叛与原谅"></label>
                 </div>
                 <div class="so-arc-form-actions">
                     <button type="button" class="so-plan-mini" id="so-arc-cancel">取消</button>
@@ -69851,7 +69851,7 @@ ${soThrLongOn() ? `        <div id="so-thr-meter" hidden>
                     <div class="so-iconbtn" id="so-summary-close" title="关闭"><i class="fa-solid fa-xmark"></i></div>
                 </div>
             </div>
-            <div id="so-summary-sub">粘贴你的运行总结 / 前情提要（比如存在补全预设或别处、神谕本来读不到的剧情梗概）。它随【本聊天】保存，并在【普通聊天】与【剧情参谋】模式下插入到最近对话记录的正前方。留空即不启用。</div>
+            <div id="so-summary-sub">运行总结 / 前情提要（随本聊天保存，插在对话记录最前）。留空不启用。</div>
             <textarea id="so-summary-text" placeholder="在此粘贴剧情概要 / 前情提要…"></textarea>
             <div id="so-summary-foot"><span id="so-summary-count"></span></div>
         </div>
@@ -69860,11 +69860,11 @@ ${soThrLongOn() ? `        <div id="so-thr-meter" hidden>
             <div id="so-autowarn-card">
                 <div id="so-autowarn-head"><span class="so-warn-title"><i class="fa-solid fa-triangle-exclamation"></i> 开启自动诊断模式？</span><div class="so-iconbtn so-warn-x" title="关闭"><i class="fa-solid fa-xmark"></i></div></div>
                 <div id="so-autowarn-body">
-                    <p>开启后，每当主聊天收到一条新的 AI 回复，故事神谕都会在后台自动处理它的 MVU 变量，并<strong>自动应用</strong>（无需点击确认，每次都会弹出可撤销提示；窗口关着也照常工作）：</p>
-                    <p>· 回复里<strong>带有</strong> &lt;UpdateVariable&gt; 更新 → 核验并修正它；<br>· 回复里<strong>没有</strong>更新区块 → 直接据剧情<strong>推导</strong>出本回合应有的变量更新并补上。</p>
-                    <p>因此它既能<strong>替代</strong> MVU 的「额外模型解析」，也能在需要时与它配合：外部解析成功后做核验，外部解析失败 / 没有写出有效更新块时接手推导。</p>
-                    <p class="so-autowarn-danger">⚠ 若要与「额外模型解析」<strong>同时</strong>使用，请在诊断设置里勾选「⏳ 兼容 MVU『额外模型解析』」。兼容开关会识别完整重试批次并在写入前协调自动校正；不勾时仍按普通自动诊断时序运行，可能与外部解析抢写。</p>
-                    <p class="so-autowarn-note">自动模式每条回复都会多发一次模型请求，会额外消耗 token。</p>
+                    <p>开启后，每条新 AI 回复都会在后台检查 MVU 变量并<strong>自动应用</strong>（可撤销，关窗也运行）：</p>
+                    <p>· <strong>带有</strong> &lt;UpdateVariable&gt; → 核验并修正；<br>· <strong>没有</strong>更新区块 → 按剧情<strong>推导</strong>并补上。</p>
+                    <p></p>
+                    <p class="so-autowarn-danger">⚠ 要与「额外模型解析」<strong>同时</strong>使用，请勾选「⏳ 兼容 MVU『额外模型解析』」，否则可能抢写。</p>
+                    <p class="so-autowarn-note">自动模式每条回复多花一次模型请求。</p>
                 </div>
                 <label class="so-autowarn-check"><input type="checkbox" id="so-autowarn-never"><span>不再提示</span></label>
                 <div id="so-autowarn-btns">
@@ -69878,12 +69878,12 @@ ${soThrLongOn() ? `        <div id="so-thr-meter" hidden>
             <div id="so-fixwarn-card">
                 <div id="so-fixwarn-head"><span class="so-warn-title"><i class="fa-solid fa-circle-info"></i> ✨ 自动校正：一键去 AI 味</span><div class="so-iconbtn so-warn-x" title="关闭"><i class="fa-solid fa-xmark"></i></div></div>
                 <div id="so-fixwarn-body">
-                    <p>「自动校正」会把回复里的<strong>故事正文</strong>重写得更像人写的——去 AI 八股 / 套话、让对白自然、收紧读感——并作为<strong>新的一条 swipe</strong> 放进来：原回复永远留在左滑，随时能滑回去，<strong>不破坏存档</strong>。</p>
-                    <p class="so-autowarn-danger"><strong>常见的卡片格式会自动识别</strong>：正文在哪、状态栏 / 选项菜单 / 面板 / 图生指令这些结构块该原样保留，通常不用你设置；认不准时它会<strong>问你一次</strong>（面板出现「✋ 需要确认」点一下就好）。</p>
-                    <p>格式特别的卡可能有漏网。遇到识别不对：打开「进阶设置」可以看到<strong>这条回复实际识别到了哪些结构块</strong>，没认出的块点一下（或手动填）加进保留区就行；也欢迎<strong>把那条回复原文在 Discord 私信发给作者 @Prince</strong>——这种格式会加进测试集，之后的版本就能自动认出。</p>
-                    <p>面板顶部的<strong>判定行</strong>随时告诉你：最新这条回复会被怎么处理（校正哪几段、保留多少块、还是跳过）。</p>
-                    <p>校正只改文字表达：<strong>不</strong>翻译、<strong>不</strong>改设定、<strong>不</strong>算数值、<strong>不</strong>修卡片本身的问题。</p>
-                    <p class="so-autowarn-note">成本：开「每条新回复自动去 AI 味」后每条回复多发一次模型请求；很短 / 很干净的回复自动跳过。只想偶尔用，就用「按目标给最新回复去 AI 味」，点一次跑一次。</p>
+                    <p>「自动校正」会把回复正文重写得更像人写的，并作为<strong>新 swipe</strong> 放入：原回复留在左滑，随时可切回。</p>
+                    <p class="so-autowarn-danger"><strong>正文与结构块会自动识别</strong>（状态栏、选项、面板等原样保留）；认不准时会问你一次。</p>
+                    <p>识别不对可到「进阶设置」把漏掉的块加进保留区，或在 Discord 私信 @Prince 反馈。</p>
+                    <p>面板顶部的<strong>判定行</strong>会提示最新回复将如何处理。</p>
+                    <p>只改文字表达：不翻译、不改设定、不算数值。</p>
+                    <p class="so-autowarn-note">成本：开「每条新回复自动去 AI 味」后每条回复多花一次调用，很短或很干净的回复自动跳过。</p>
                 </div>
                 <label class="so-autowarn-check"><input type="checkbox" id="so-fixwarn-never"><span>不再提示</span></label>
                 <div id="so-fixwarn-btns">
@@ -69943,7 +69943,7 @@ const SET_V2_COPY = {
     c4: '从服务商拉取模型列表',
     c4Cors: '多半是跨域挡了：勾上下面的「经酒馆服务器转发」再拉一次。',   // DRAFT（2026-11-25 获取模型失败的提示；名字须与 c5Label 一致）
     c5Label: '经酒馆服务器转发',
-    c5Help: '直连报 CORS 或 failed to fetch 时勾上：改由酒馆服务器代发，地址和密钥不变，「获取模型」也一样。',
+    c5Help: '跨域报错时勾选：由酒馆服务器代发。',
     c6Label: '地址原样使用（不补 /v1）',
     c6Help: '地址没填错却 404、拉不到模型时勾上。常和上一项一起用。',
     c7Off: '不处理', c7Merge: '合并同一角色的连续发言', c7Semi: '半严格（强制轮流发言）', c7Strict: '严格（强制轮流、你先说）',
@@ -69997,11 +69997,11 @@ const SET_V2_COPY = {
     p5: '酒馆里还没有存过预设。先在酒馆「预设」里存一个，再点刷新。',
     p6: '内置破限包在神谕自己的提示词外面，不是替换。默认只管普通聊天；其他模式要在各自的设置栏里选它。',
     p7: '在用「{name}」：{texts} 个文本块 + {slots} 个插槽。下方文本框已停用。',
-    p7Other: '在用「{name}」：{texts} 个文本块 + {slots} 个插槽。它只管普通聊天；下方文本框现在改的是你选的那个模式的提示词。',
+    p7Other: '「{name}」：{texts} 个文本块 + {slots} 个插槽（只管普通聊天）。',
     p8: '「{name}」还没精选内容。点「重新精选」开始。',
     // P9 / P10（实时预设的两段切换和说明）在屏上来自 LIVE_COPY（switchCurated / switchLive / explain3）——那边是唯一来源，这里不再重复一份。
     p11Label: '只换说话语气，不改内容和格式。用预设时默认不叠加；诊断里不生效。',
-    p11Help: '选「普通」= 不加人格。选了某个人格，它会叠在预设之上；参谋 / 世界书模式也叠加，但方案卡和条目正文的格式不受影响。',
+    p11Help: '选「普通」＝不加人格；其他人格会叠在预设之上。',
     p12: '点「保存」才生效；换人格或收起会丢掉没保存的改动。「✨ AI 帮我完善」会用当前模型把你的点子写完整。',
     p13Label: '改哪个',
     p13Fold: '改各模式的系统提示词（进阶）',
@@ -70022,7 +70022,7 @@ const SET_V2_COPY = {
     t5: '每勾一个，每条回复多一次调用。贴进主聊天的是快照，要「更多」就点「在小剧场中打开」。',
     t6: '📱 微谕 —— 手机里的聊天。它的设置都在手机里。',
     // 🎬 自动重试次数（ENABLE_THR_RETRIES，DRAFT）：下拉下面的灰字
-    t7: '小剧场的一次生成（平行线、场景、「更多」、自动场景、微谕）没拿到能用的回复时——空的、被模型的内容过滤拦下、半路断了——自动再试几次。每试一次就多花一次调用。',
+    t7: '小剧场生成失败时自动重试几次，每次多花一次调用。',
     // 外观 / 窗口与按钮 / 关于（L1–L13）
     l1: '背景虚化',
     l2Adapt: '背景图配合主题色', l2Tint: '配合强度',
@@ -70067,19 +70067,19 @@ const SET_V2_COPY = {
     // 一个名字：精选预设（plan Task 10）。面板外的静态标签由 SET_V2_RENAMES 在建窗后改（模板一字不动）；运行时的句子走 soSetV2T。
     n1: '套用我的精选预设（诊断指令叠加其上）',
     n2: '套用我的精选预设（指令叠加其上）',
-    n3: '⚠ 勾选后，世界书管家指令会叠加在你选定的精选预设之上（用于越狱）。预设内容会分散模型注意力、可能影响编辑精度——仅在确实需要越狱时才勾选。',
+    n3: '⚠ 仅需越狱时勾：预设会分散注意力、可能影响精度。',
     n4: '套用我的精选预设（参谋指令叠加其上）',
     n5: '经精选预设发送（破限 / 越狱用）',
     n6: '仅当模型拒绝校正请求时才开（需先在「设置 › 预设」里选好一份精选预设）。',
-    n7: '⚠ 仅在你的模型 / 中转会【拒绝】校正请求、需要破限 / 越狱时才开。需先在【设置】里选好一份精选预设。手动与自动【各自独立】开关；开启的那一套会套上该预设的文本块与角色（跳过角色卡 / 世界书等 RP 内容标记），可能更慢 / 更贵。不需要破限就别开。',
-    n8: '勾选后，访谈对话走你在设置面板选好的精选预设（文本块保留、RP标记去除，工坊指令注入历史位）。锻造调用不受影响——始终使用内置锻造工序。',
-    n9: '粘贴你的运行总结 / 前情提要（比如存在酒馆的预设或别处、神谕本来读不到的剧情梗概）。它随【本聊天】保存，并在【普通聊天】与【剧情参谋】模式下插入到最近对话记录的正前方。留空即不启用。',
-    n10: '已开启「套用精选预设」：剧情参谋指令会叠加在你的精选预设之上。注意预设可能分散模型注意力——仅在需要越狱时使用。',
-    n11: '已开启「套用精选预设」：世界书管家指令会叠加在你的精选预设之上。注意预设可能分散模型注意力、影响编辑精度——仅在需要越狱时使用。',
-    n12: '已开启「套用精选预设」：诊断指令会叠加在你的精选预设之上（手动诊断与自动诊断都生效）。注意预设可能分散模型注意力、影响诊断精度——仅在诊断被模型拒绝时使用。',
-    n13: '已勾选「套用精选预设」，但还没有选好的精选预设。先到「设置 › 预设」里选一份并精选；在此之前，参谋模式仍用内置提示词。',
-    n14: '已勾选「套用精选预设」，但还没有选好的精选预设。先到「设置 › 预设」里选一份并精选；在此之前，世界书模式仍用内置管家提示词。',
-    n15: '已勾选「套用精选预设」，但还没有选好的精选预设。先到「设置 › 预设」里选一份并精选；在此之前，诊断仍用内置提示词。',
+    n7: '⚠ 仅当模型拒绝校正时才开（需先精选预设），更慢更贵。',
+    n8: '访谈对话使用设置里精选的预设；锻造始终用内置工序。',
+    n9: '运行总结 / 前情提要（随本聊天保存，插在对话记录最前）。留空不启用。',
+    n10: '已开启「套用精选预设」：指令叠在精选预设上。',
+    n11: '已开启「套用精选预设」：指令叠在精选预设上。',
+    n12: '已开启「套用精选预设」：诊断指令叠在精选预设上。',
+    n13: '已勾选「套用精选预设」，但还没选好预设；参谋模式先用内置提示词。',
+    n14: '已勾选「套用精选预设」，但还没选好预设；世界书模式先用内置提示词。',
+    n15: '已勾选「套用精选预设」，但还没选好预设；诊断先用内置提示词。',
     n16: '不想要可在「设置 › 预设」里换回「神谕自带」。',
     n17: '精选预设：选要保留的块',
     // n18 是 HTML（策展窗口的一次性警告用 innerHTML 拼；表里的常量，不含外来字符串——主聊天预设名在后半句里照旧 escapeHtml）
@@ -70089,7 +70089,7 @@ const SET_V2_COPY = {
     n21: '模型像是拒绝了这次校正，可试试勾『经精选预设发送』破限',
     // 复审后 root 裁（slice C 顾虑 3）：两处剩下的旧说法各一行改名
     n22: '用我的精选预设（在「设置 › 预设」里选）',
-    n23: '⚠ 仅在确实需要预设里的越狱时才勾选：预设的额外内容会分散模型注意力。还没有精选预设时勾它不报错，会自动退回内置参谋提示词。',
+    n23: '⚠ 仅需越狱时勾；未精选预设会自动用内置提示词。',
 };
 // 面板外的静态标签（模式栏、摘要框）改名表：[选择器, 改什么, SET_V2_COPY 的键]。建窗后、任何绑定之前 soSetV2Rename 跑一次（只在旗开时）。
 // 改什么：'text' = 选中元素的 textContent；'labelTitle' = 选中控件所在 <label> 的 title；'labelNext' = 选中控件所在 <label> 紧后面那一行
@@ -70169,13 +70169,13 @@ const PRESET_TIDY_COPY = Object.freeze({
     fixLeadManual: '在下方输入框说要改哪里（比如「她这里不该笑」），只改最新一条回复。',   // DRAFT T-1
     fixLeadAuto: '按你勾的毛病改写最新回复；也可以每条新回复自动跑。',   // DRAFT T-1
     fixLeadCustom: '用你自己写的模板处理回复，比如翻译、改人称。',   // DRAFT T-1
-    fixmWarn: '⚠ 带得越多，有的模型（如 DeepSeek、Gemini）越容易改错条、把前文混进结果。要带前文，✂ 选段校正更稳。',   // DRAFT T-2
+    fixmWarn: '⚠ 带前文容易改错，用 ✂ 选段校正更稳。',   // DRAFT T-2
     fixmDepth: '前文带几楼（-1 = 全部，0 = 不带）',   // DRAFT T-3
     fixmCard: '角色卡（描述 / 性格 / 场景）',   // DRAFT T-4
     fixmWorld: '世界书（当前激活的）',   // DRAFT T-4
     fixmSummary: '📜 剧情概要',   // DRAFT T-4
     fixmThink: '思考块原样保留（<think> 等）',   // DRAFT T-5
-    fixmThinkHelp: '有的模型改回复时会把卡的思考块整块删掉。开着时先把它收起来，改完原样放回（校正卡会注明）。想连思考块一起改时再关。',   // DRAFT T-5
+    fixmThinkHelp: '先收起思考块、改完放回；想连思考块一起改就关。',   // DRAFT T-5
     fixMaxtok: '校正回复长度上限',   // DRAFT T-6
     fixMaxtokLine: '手动和去 AI 味共用。长回复改到一半被截断时调高（如 8192）；超过模型上限会报错，报错就调回来。',   // DRAFT T-6
     fixselOpen: '选段校正 · 只改你划选的一段',   // DRAFT T-7（按钮自带的剪刀图标就是 T-7 的「✂」：屏上读作「✂ 选段校正 · 只改你划选的一段」）
@@ -70197,7 +70197,7 @@ const PRESET_TIDY_COPY = Object.freeze({
     fixaCtxHint: '只在上面的「额外要求」需要参考前文 / 设定时才带；带了更慢。',   // DRAFT T-11
     fixScope: '正文所在标签',   // DRAFT T-12
     fixScan: '重新识别',   // DRAFT T-12
-    fixScopeHelp: '一般会自动认出卡的正文标签，认不准会问你一次。认错了才在这里改——手填之后就不再自动认。留空 = 整条回复都改。',   // DRAFT T-12
+    fixScopeHelp: '自动识别正文标签；手填后停用自动识别，留空＝整条回复都改。',   // DRAFT T-12
     fixKeepDrop: '保留 / 丢弃的块',   // DRAFT T-13（旧的长说明连 Discord 那句一起收进「?」）
     fixKeepPh: '保留：每行一个，如 status',   // DRAFT T-13
     fixDropPh: '丢弃：每行一个，如 thinking',   // DRAFT T-13
@@ -70224,7 +70224,7 @@ const PRESET_TIDY_COPY = Object.freeze({
     diagRetryFormat: '格式读不懂',   // DRAFT T-20
     diagRetryError: '连不上 / 超时',   // DRAFT T-20
     diagMvuCompat: '⏳ 我开了 MVU 的「额外模型解析」',   // DRAFT T-21
-    diagMvuCompatHelp: '先等 MVU 用另一个模型解析完（最多 10 分钟），它写对了就只核对，没写成就由诊断自己补；等太久就这一轮跳过、不抢写。自动去 AI 味也开着时，两边共用这次等待。',   // DRAFT T-21
+    diagMvuCompatHelp: '等 MVU「额外模型解析」最多 10 分钟：成功就核对，失败就接手。',   // DRAFT T-21
     diagCowrite: '🧩 卡里的脚本也在改变量',   // DRAFT T-22
     diagCowriteHelp: '有的卡脚本 / 扩展会在诊断的同时改变量。勾上后诊断照常跑，但只写它没动过的值，动过的跳过。',   // DRAFT T-22
     diagWiTitle: '喂给诊断的世界书条目',   // DRAFT T-23
@@ -70868,7 +70868,7 @@ function soSetV2PanePrompt() {
 <div id="so-persona-editor" style="display:none">
 <label class="so-row"><span>选择</span><select id="so-pe-sel"></select></label>
 <label class="so-row"><span>名称</span><input type="text" id="so-pe-name" maxlength="30" placeholder="如：嘻嘻哈哈的损友"></label>
-<div class="so-pe-field"><span>人格描述</span><textarea id="so-pe-voice" rows="5" placeholder="只写性格、态度与说话腔调（例：一个嘻嘻哈哈爱起哄的损友）。职责规则（准确、知无不言）由神谕自带，不用写。"></textarea></div>
+<div class="so-pe-field"><span>人格描述</span><textarea id="so-pe-voice" rows="5" placeholder="只写性格、态度和说话腔调，例：爱起哄的损友。"></textarea></div>
 <div class="so-pe-field"><span>示例对话（可选）</span><textarea id="so-pe-example" rows="3" placeholder="示例问：……　示例答：……"></textarea></div>
 <div class="so-pe-btns">
 <button type="button" id="so-pe-flesh" class="so-fix-run-btn">✨ AI 帮我完善</button>
@@ -71433,8 +71433,8 @@ function bindControls() {
         save();
         if (e.target.checked) {
             addSystemNote(presetCurationActive(s2)
-                ? soSetV2T('n10', '已开启「套用补全预设」：剧情参谋指令会叠加在你的补全预设之上。注意预设可能分散模型注意力——仅在需要越狱时使用。')
-                : soSetV2T('n13', '已勾选「套用补全预设」，但目前还没有整理好的补全预设。请先到设置（齿轮）里选定并整理一个补全预设；在此之前，参谋模式仍用内置提示词。'));
+                ? soSetV2T('n10', '已开启「套用补全预设」：指令叠在补全预设上。')
+                : soSetV2T('n13', '已勾选「套用补全预设」，但还没整理预设；参谋模式先用内置提示词。'));
         }
     });
     // Live depth change re-registers the active injection — wired AFTER the
@@ -71531,7 +71531,7 @@ function bindControls() {
         const wpLabel = win.querySelector('#so-arc-waypoints-label');
         if (wpLabel) wpLabel.textContent = blind
             ? '路标（每行一个，意图级——盲盒可留空＝由神谕按篇幅暗中拟定整条骨架）'
-            : '路标（每行一个，意图级——透明弧你看得到每一拍，需自己填写）';
+            : '路标（每行一个）';
     });
     win.querySelector('#so-lb-refresh').addEventListener('click', () => populateLorebookBooks(true));
     win.querySelector('#so-lb-book-list').addEventListener('change', (e) => {
@@ -71557,7 +71557,7 @@ function bindControls() {
         if (e.target.checked) {
             addSystemNote(presetCurationActive(s2)
                 ? soSetV2T('n11', '已开启「套用补全预设」：世界书管家指令会叠加在你的补全预设之上。注意预设可能分散模型注意力、影响编辑精度——仅在需要越狱时使用。')
-                : soSetV2T('n14', '已勾选「套用补全预设」，但目前还没有整理好的补全预设。请先到设置（齿轮）里选定并整理一个补全预设；在此之前，世界书模式仍用内置管家提示词。'));
+                : soSetV2T('n14', '已勾选「套用补全预设」，但还没整理预设；世界书模式先用内置提示词。'));
         }
     });
     win.querySelector('#so-lb-entries-toggle').addEventListener('click', () => {
@@ -71612,8 +71612,8 @@ function bindControls() {
         save();
         if (e.target.checked) {
             addSystemNote(presetCurationActive(s2)
-                ? soSetV2T('n12', '已开启「套用补全预设」：诊断指令会叠加在你的补全预设之上（手动诊断与自动诊断都生效）。注意预设可能分散模型注意力、影响诊断精度——仅在诊断被模型拒绝时使用。')
-                : soSetV2T('n15', '已勾选「套用补全预设」，但目前还没有整理好的补全预设。请先到设置（齿轮）里选定并整理一个补全预设；在此之前，诊断仍用内置提示词。'));
+                ? soSetV2T('n12', '已开启「套用补全预设」：诊断指令叠在补全预设上。')
+                : soSetV2T('n15', '已勾选「套用补全预设」，但还没整理预设；诊断先用内置提示词。'));
         }
     });
     // 🩺 1.89.0：「被拒时让模型自动重写一次」（全局开关，写 getSettings + save）。
@@ -72674,13 +72674,13 @@ function updateWiHint() {
     if (!hint) return;
     const mode = win.querySelector('#so-wi').value;
     if (mode === 'st') {
-        hint.textContent = soSetV2T('r13', '像主提示词一样扫描聊天：蓝色（常驻）条目始终注入，绿色（关键词）条目在其关键词匹配时注入。神谕侧聊最近几条问答（按世界书「扫描深度」）同样参与匹配。');
+        hint.textContent = soSetV2T('r13', '蓝灯常驻注入，绿灯关键词命中时注入；侧聊问答也参与匹配。');
     } else if (mode === 'all') {
         hint.textContent = soSetV2T('r15', '无视关键词，发送所有已启用的世界书条目。适合做规划，但可能会消耗大量 token。');
     } else if (mode === 'char') {
         hint.textContent = soSetV2T('r14', '只扫描角色相关世界书（角色卡内嵌 + 角色绑定 + 本对话绑定），排除全局与人设世界书；蓝灯常驻 + 绿灯关键词匹配照常（含神谕侧聊最近问答）。');
     } else if (mode === 'custom') {
-        hint.textContent = soSetV2T('r16', '神谕读世界书时只用你在下方勾选的条目——无视关键词与启用 / 禁用状态（开了混合模式会再加上已选书里当前触发的绿灯）。选择按【本聊天】记忆；一本书第一次进入范围时会按当前激活情况预选一份。变量规则条目（[mvu_update]）只喂诊断，这里不列出；token 估算不含混合模式追加与 EJS 展开。');
+        hint.textContent = soSetV2T('r16', '只用下方勾选的条目（混合模式另加当前绿灯），按本聊天记忆。');
     } else {
         hint.textContent = '';
     }
@@ -73108,7 +73108,7 @@ const LIVE_COPY = Object.freeze({
     switchLive: '跟酒馆实时走',
     pickBtn: '挑选条目',
     // Prince 2026-11-16：恒显示的这一行带上别的模式「用预设」选项旁那句提醒（同一句话，一字不改），没勾之前就看得到。
-    explain: '实时预设 = 按酒馆自己的方式发送，预设的正则和酒馆助手脚本都会生效；精选预设只用文字，不带脚本。破限预设在主聊天能过、在神谕里过不了时，试试这个。⚠ 仅在确实需要预设里的越狱时才勾选：预设的额外内容会分散模型注意力。',
+    explain: '实时预设会用预设的正则与脚本；精选预设只用文字。仅需越狱时勾。',
     explain2: '主聊天正在生成时要等一下；换了酒馆预设，这里跟着换。',
     // Prince 2026-11-15 改 A：温度 / 回复长度 / 流式 用神谕自己的设置（不是预设的）。
     explain3: '温度、回复长度和流式用的是神谕自己的设置。',
@@ -73508,13 +73508,13 @@ const PRESET_STD_COPY = Object.freeze({
     tick: '用自定义聊天预设',   // W1 CONFIRMED
     warn: '⚠ 不需要破限就别勾：预设越长，模型越容易分心、出错。',   // W2 CONFIRMED
     curatedText: '文字版：从任意一份预设里挑块发送。不带正则和脚本，靠脚本的破限不起作用。',   // W3 CONFIRMED
-    liveText: '按酒馆自己的方式发：预设 + 正则 + 脚本全上。主聊天能破限、神谕里不行时选这个。只能用你主聊天当前那份预设。',   // W4 CONFIRMED
+    liveText: '按酒馆方式发送：预设 + 正则 + 脚本，用主聊天当前预设。',   // W4 CONFIRMED
     cost: '代价：每条请求大约大 10 倍；预设若让模型先思考，回复会更慢、更贵。这个模式的自动功能也照这样发。',   // DRAFT W5 ①
     // DRAFT W6：块的小标题
     capNames: Object.freeze({ chat: '普通聊天', advisor: '参谋', lorebook: '世界书', diagnose: '诊断（手动 + 自动共用）', builder: '角色工坊（访谈）',
         fixManual: '手动校正', fixAuto: '去 AI 味', fixCustom: '自定义任务', theater: '小剧场' }),
     cap: (owner) => '预设 · ' + (Object.hasOwn(PRESET_STD_COPY.capNames, owner) ? PRESET_STD_COPY.capNames[owner] : ''),   // DRAFT W6
-    help: '预设 = 酒馆里一份写好的提示词合集，常带破限。神谕平时用自己的提示词；只有模型拒绝回答时，才需要借预设里的破限。',   // DRAFT W7
+    help: '预设是酒馆的提示词合集；只在模型拒绝回答时借用。',   // DRAFT W7
     // DRAFT W8：没勾时那一行灰字
     offNames: Object.freeze({ advisor: '参谋', lorebook: '世界书管家', diagnose: '诊断', builder: '访谈', fixManual: '校正', fixAuto: '去 AI 味', theater: '小剧场' }),
     offChat: '没勾：用神谕自带的提示词（下方「进阶」里可改）。',   // DRAFT W8
@@ -73549,7 +73549,7 @@ const PRESET_STD_COPY = Object.freeze({
         theaterNoSum: '平行线、小场景、「更多」、自动场景、📱 微谕、IF 的变量推导都用这一份。',
         chat: (list) => '跟着普通聊天的模式：' + list + '。取消勾选，它们这时也就没用预设；再勾上就恢复。',
     }),
-    carry: '小剧场以前没勾预设时，也会悄悄套用普通聊天的预设。现在它有了自己的设置：已替你勾上「跟随普通聊天的预设」，发出去的内容和以前一样。',   // DRAFT W14
+    carry: '已替你勾上「跟随普通聊天的预设」，与之前一致。',   // DRAFT W14
     rule: (feature, mode, before) => '更新后，' + feature + '也跟着这个模式的预设走了（以前它' + before + '）。不想要就在' + mode + '设置顶上取消勾选。',   // DRAFT W15
     beforeNone: '不套预设',   // DRAFT W15
     beforeJb: '只认内置破限',   // DRAFT W15
@@ -75205,7 +75205,7 @@ function applySysPromptPresetUiState() {
     if (!active) {
         const have = getCompletionPresetNames().length;
         hint.textContent = have
-            ? soSetV2T('p4', '选择一个补全预设并挑选要保留的块；故事神谕会按预设的原始结构（角色卡 / 世界书 / 上下文插槽 + 各块角色）忠实组装。选「自定义」则使用下方文本框。')
+            ? soSetV2T('p4', '选一个补全预设并挑要保留的块；选「自定义」用下方文本框。')
             : soSetV2T('p5', '未找到已保存的补全预设。请先在 ST 的“预设”里保存一个，然后点刷新。');
         return;
     }
@@ -75878,7 +75878,7 @@ const MODE_EMPTY = {
     // 用与校正按钮同款的 fa-wand-magic-sparkles（不是 emoji，emoji 拼进 class 会渲染空白）。
     fix: {
         icon: 'fa-wand-magic-sparkles',
-        lead: '手动：在下方输入框直接说要改哪里，只改这一条回复（快、单稿）。<br>自动：每条新回复后台自动清 AI 味——「校正设置」切到「去 AI 味」、开「每条新回复自动去 AI 味」。',
+        lead: '手动：在输入框说改哪里，只改这一条。<br>自动：开「每条新回复自动去 AI 味」。',
         sub: '校正只去 AI 腔 / 收紧读感——不翻译、不改设定、不算数值、不修卡片本身的问题。',
         chips: ['这个角色不该知道这件事，重写他的对话', '这个事件的日期不对，回看上下文改正', '这个角色的台词太机械，重写得更像真人', '扩写这一段，补充更多剧情细节'],
     },
@@ -75986,9 +75986,9 @@ async function toggleDiagnose() {
     // 退出＝顺手关掉自动，用户会带着旧预期点这颗按钮）。
     const autoOn = ENABLE_AUTO_DIAGNOSE && !!getSettings().autoDiagnoseEnabled;
     modeEntryNote(entering
-        ? '诊断模式已开启。我会把最新一条 AI 回复中的变量更新，对照本角色卡的 MVU 规则与当前状态进行检查，然后给出一份你可以一键应用的纠正补丁。可以让我检查它、指出哪里看起来不对，或者直接说“审计整个状态”。要让它每条回复都自动跑，在下方「诊断设置」里勾上「自动诊断每条新回复」。'
+        ? '诊断模式已开启：我会检查最新回复的 MVU 变量更新，并给出可一键应用的修正。要每条回复自动跑，在下方勾「自动诊断每条新回复」。'
         : (autoOn
-            ? '已返回普通聊天模式。⚠ 自动诊断仍在后台运行（诊断按钮保持红色）——要停掉它，回到诊断模式取消勾选「自动诊断每条新回复」。'
+            ? '已回到普通聊天。⚠ 自动诊断仍在后台运行，取消勾选「自动诊断每条新回复」可停止。'
             : '已返回普通聊天模式。'));
     updateDiagButtonVisual();
     focusOracleInput();
@@ -76004,7 +76004,7 @@ function setAutoDiagnose(on) {
     reflectAutoDiagCheckbox();
     updateDiagButtonVisual();
     modeEntryNote(on
-        ? '🔴 自动诊断已开启。此后每当主聊天收到新的 AI 回复，我都会在后台自动检查其中的 MVU 变量更新，发现问题就【自动应用修复】，并在这里留一条可撤销的记录。窗口关着也照常工作。'
+        ? '🔴 自动诊断已开启：每条新回复都会自动检查并修复 MVU，留可撤销记录。'
         : '自动诊断已关闭。手动诊断不受影响——你仍可以随时在这里让我检查最新一条回复。');
 }
 
@@ -76053,7 +76053,7 @@ function updateFixButtonVisual() {
     btn.classList.toggle('so-fix-auto', state === 'on');
     btn.classList.toggle('so-fix-pending', state === 'pending');
     btn.title = state === 'pending'
-        ? '校正模式 · 自动校正已开，但这张卡的正文形态还需你确认一次 —— 点下一条回复弹出的确认提示（或「校正设置」判定行的「确认」），之后每条回复才会自动校正'
+        ? '校正模式：还需确认一次正文形态，点下一条回复的提示或「校正设置」里的「确认」。'
         : state === 'on'
             ? '校正模式 · 自动校正已开启（金色）—— 每条新回复都会自动校正（在校正模式设置里关闭）'
             : '校正模式 —— 修一修最新这条回复（AI 味 / 对话 / 设定 / 详略…），应用后原文仍在';
@@ -76092,7 +76092,7 @@ async function toggleLorebook() {
     priorOracleMode = currentOracleMode();
     setOracleMode('lorebook');
     populateLorebookBooks();
-    modeEntryNote('世界书模式已开启。我已读取选定世界书的全部条目——你可以问里面写了什么、找矛盾、聊扩写思路；也可以让我改写、新增或删除条目，我会给出一份你能一键应用（并可撤销）的改动。上方可切换要处理哪一本。');
+    modeEntryNote('世界书模式已开启：可以提问、找矛盾、改写或增删条目；我会给出可一键应用（可撤销）的改动。');
     focusOracleInput();
 }
 
@@ -76117,7 +76117,7 @@ async function toggleFix() {
 function enterFixMode() {
     priorOracleMode = currentOracleMode();
     setOracleMode('fix');
-    modeEntryNote('校正模式已开启。我会读取最新一条 AI 回复，按你说的把它改一版——你想怎么改都行：重写某段、改语气、调节奏、删减、改掉某个设定或不合适的描写……任何要求都可以。直接说你想改什么，我给出一份可一键应用的校正稿（应用后原文仍在，左滑即可看回）。');
+    modeEntryNote('校正模式已开启：直接说你想怎么改最新回复，我会给出可一键应用的校正稿。');
     focusOracleInput();
 }
 
@@ -76138,7 +76138,7 @@ async function toggleBuilder() {
     setOracleMode('builder');   // 内部已 syncConvoStream → 切到当前打造目标的独立房间
     populateBuilderBooks();   // Task 4：填充选书 / 选条目器 + chips（定义在 populateLorebookBooks 附近）
     refreshDraftCard();       // Task 6 provides this; stub `function refreshDraftCard() {}` this task
-    modeEntryNote('角色工坊已开启。先在下方设置里选好打造目标（用户角色·抢话 / 用户角色·不抢话 / NPC 条目），告诉我你想打造谁——我会先问清楚，再一键锻造成稿。');
+    modeEntryNote('角色工坊已开启：先在下方选打造目标，再告诉我你想打造谁。');
     focusOracleInput();
 }
 // 草稿常驻卡：唯一事实源是 chat metadata；每次刷新整卡重建（含重载后恢复）。
@@ -76349,7 +76349,7 @@ async function runForge() {
         const viewing = (convoStreamKey === originKey);                            // 用户此刻是否正看着该房
         const forgeContentEl = viewing && aEntry._el && aEntry._el.isConnected ? aEntry._el.querySelector('.so-content') : null;
         if (!cleanText) {
-            aEntry.content = '(空回复) — 多半是「最大 token 数」太小、被工序的 <thinking> 思考占满了。到设置里调大它，再点一次「🔨 生成」。';
+            aEntry.content = '空回复：多半是最大 token 数太小，在设置里调大后重试。';
             if (forgeContentEl) { forgeContentEl.textContent = aEntry.content; forgeContentEl.classList.remove('so-streaming'); forgeContentEl.classList.add('so-error'); }
             routeForgeReply(originKey, aEntry, myForge);
             return;
@@ -76458,7 +76458,7 @@ async function runCondense(opts = {}) {
     }
     // 自动路径先自报家门（1.17.4 后台调用要可见可中断的老规矩）：不然锻造刚完又冒出第二个流式
     // 气泡，像「又在重新生成」。手动路径不用——按钮是用户自己点的。
-    if (opts.auto) modeEntryNote('✂️ 自动精简启动（设置里开着「锻造后自动精简」）——正在精简这份草稿；点 ⏹ 可中断，中断/失败都不影响原稿。');
+    if (opts.auto) modeEntryNote('✂️ 正在自动精简草稿，点 ⏹ 可中断。');
     const messages = [
         { role: 'system', content: CONDENSE_STAGE_PROMPTS.light },
         { role: 'user', content: `请按系统规则精简下面这张角色卡正文。\n【原稿开始】\n${rawC}\n【原稿结束】` },
@@ -76712,7 +76712,7 @@ async function applyBuilderDraft(btn) {
                 const [allNames, activeNames] = await Promise.all([getAllBookNames(), getActiveBookNames()]);
                 const r = resolveBuilderTargetBook(resolveLbTargetNames(getSettings().bldBooks, allNames, activeNames));
                 if (r.book) book = r.book;
-                else if (r.err === 'none') { modeEntryNote('草稿没写目标世界书，而当前没有勾选任何世界书——请在下方选书器勾选目标书（若书刚改过名，重新勾一次），或让访谈师在草稿里补上 book。'); return; }
+                else if (r.err === 'none') { modeEntryNote('草稿没写目标世界书，请在下方勾选目标书，或让访谈师补上 book。'); return; }
                 else { modeEntryNote('草稿没写目标世界书，且当前勾选了 ' + r.count + ' 本——只勾一本目标书，或让访谈师在草稿里补上 book。'); return; }
             }
             // 复审修复 1：npc-edit 草稿没带 uid 时，先按条目标题反查目标 uid（comment/name → brief.entry 兜底）。
@@ -76770,7 +76770,7 @@ async function toggleAdvisor() {
     // 序列同样在引导主聊天，进门提示与下面的「导入」chip 没有理由只认 plan。弧线不进这个
     // 判据（历史范围如此，弧线有自己的进门语境）。两处共用同一个 const，免得日后漂移。
     const hasGuidingConstruct = !!(getPlan() || (ENABLE_PLAN_SEQ && getSeq()));
-    modeEntryNote('剧情参谋模式已开启。我会通读整段对话，和你一起构思剧情接下来可以怎么走。讨论出具体方案后，我会把它列成卡片——点「开始引导」并选择强度（只铺垫 / 自然推进 / 尽快引爆），主聊天的 AI 就会被悄悄引导着把剧情推向那个方向。引导随时可在上方的方案条里查看、调整或停止。'
+    modeEntryNote('剧情参谋模式已开启：一起构思接下来的剧情，我会把方案列成卡片，点「开始引导」即可注入主聊天。'
         + (hasGuidingConstruct ? '\n当前已有一个方案在引导中——可以问我「检查进度」。' : ''));
     // 每模式独立房间：参谋房间现独立于普通聊天。普通聊天已有讨论、且参谋房间尚空（避免重复导入）→ 提供一键「导入」。
     // （此时 setOracleMode('advisor') 已 syncConvoStream，convo 即参谋房间。）
@@ -77317,7 +77317,7 @@ function resetArcForm() {
     win.querySelector('#so-arc-blind-fields').style.display = 'none';
     win.querySelector('#so-arc-create').textContent = '创建透明弧';
     const wpL = win.querySelector('#so-arc-waypoints-label');
-    if (wpL) wpL.textContent = '路标（每行一个，意图级——透明弧你看得到每一拍，需自己填写）';
+    if (wpL) wpL.textContent = '路标（每行一个）';
 }
 
 async function onArcCreate() {
@@ -77339,7 +77339,7 @@ async function onArcCreate() {
         };
         // 凛冽 = 不可逆赌注，红线是它唯一的安全护栏（设计 §0.5 / §5）。空着仍放行，但提醒一次。
         if (spec.consent.difficulty === 'stark' && !redlines.length) {
-            addSystemNote('提示：凛冽难度会推动不可逆的重大抉择，建议至少填一条红线（编译器绝不触碰的底线）。这次不填也行——「退出」始终一键可达。');
+            addSystemNote('提示：凛冽难度建议至少填一条红线；不填也行。');
         }
     }
     // 透明弧的路标用户看得到、需自己定，仍须手填；盲盒弧留空 = 由神谕按篇幅暗中拟定整条骨架。
@@ -79804,7 +79804,7 @@ function scanFixScope() {
     panel.hidden = false;
     const chat = getCtx().chat;
     const replies = recentAiReplies(chat, 8);
-    if (!replies.length) { panel.innerHTML = '<div class="so-hint">还没有 AI 回复可供扫描——先在主聊天里生成几条回复再来。</div>'; return; }
+    if (!replies.length) { panel.innerHTML = '<div class="so-hint">还没有 AI 回复，先在主聊天生成几条再来。</div>'; return; }
     const det = detectScopeTag(replies);
     if (det.noWrapper) {
         // ✨ 分段校正（1.18.0）：裸正文再分两种——① 夹着 own-line 结构块（bare-with-structure）→ 推荐
@@ -79813,14 +79813,14 @@ function scanFixScope() {
         const hasStruct = ENABLE_FIX_PIECEWISE && fixScanBlocks(replies[replies.length - 1] || '').length > 0;
         if (hasStruct) {
             panel.innerHTML = '<div class="so-scan-row">这几条回复的正文是【标签之外的散文】，中间夹着结构块。</div>'
-                + '<div class="so-hint">→ 点「确认散文正文」：之后每条回复只校正散文，own-line 结构块（状态栏 / 选项 / 注记…）原样保留。</div>'
+                + '<div class="so-hint">→ 点「确认散文正文」：以后只校正正文，结构块原样保留。</div>'
                 + '<button type="button" id="so-scan-bare" class="so-fix-run-btn">确认散文正文（结构块原样保留）</button> '
                 + '<button type="button" id="so-scan-clear" class="so-fix-run-btn">改成整条校正</button>';
             const bb = win.querySelector('#so-scan-bare');
             if (bb) bb.addEventListener('click', () => { confirmPieceBare(); panel.hidden = true; });
         } else {
             panel.innerHTML = '<div class="so-scan-row">这几条回复的正文是【裸的】——没有包裹标签。</div>'
-                + '<div class="so-hint">→ 把上面的「只校正此标签内」<strong>留空</strong>即可，会校正整条回复（简单卡的正常情况）。</div>'
+                + '<div class="so-hint">→ 把「只校正此标签内」<strong>留空</strong>即可校正整条回复。</div>'
                 + '<button type="button" id="so-scan-clear" class="so-fix-run-btn">留空作用域</button>';
         }
         const cb = win.querySelector('#so-scan-clear');
@@ -79833,7 +79833,7 @@ function scanFixScope() {
     if (conf === 'high') {
         html += '<button type="button" class="so-fix-run-btn" data-scan-adopt="' + det.tag + '">采纳 &lt;' + det.tag + '&gt; 作为作用域</button>';
     } else {
-        html += '<div class="so-hint">不太确定，从下面挑一个（点一下就填上），或直接手动填：</div><div class="so-scan-cands">';
+        html += '<div class="so-hint">不确定就从下面点一个，或手动填：</div><div class="so-scan-cands">';
         for (const c of det.candidates.slice(0, 5)) html += '<button type="button" class="so-scan-cand" data-scan-adopt="' + c.tag + '">&lt;' + c.tag + '&gt;</button>';
         html += '</div>';
     }
@@ -89465,7 +89465,7 @@ function soOpenFloorDialog(tab = 'keep') {
         + '<div class="so-local-pane so-floor-keep" data-pane="keep">'
         + '<label class="so-check"><input type="checkbox" class="so-floor-keep-on"><span>只保留最近 N 楼发送</span></label>'
         + '<label class="so-field"><span>N（楼）</span><input type="number" class="text_pole so-floor-keep-n" min="1" max="100000" step="1"></label>'
-        + '<div class="so-hint">更早的楼层不再发给神谕，但仍留在窗口里可以阅读。你在「楼层浏览器」里手动设的「隐藏 / 恢复发送」优先。</div>'
+        + '<div class="so-hint">更早的楼层不再发送，但仍可查看；手动设置优先。</div>'
         + '<div class="so-floor-keep-count"></div>'
         + '<div class="so-local-choices"><button type="button" class="so-local-btn so-local-primary so-floor-keep-save">保存</button></div>'
         + '</div>'
@@ -89479,7 +89479,7 @@ function soOpenFloorDialog(tab = 'keep') {
         + '<div class="so-floor-list" role="list"></div>'
         + '<div class="so-floor-pager"><button type="button" class="so-local-btn so-floor-prev" aria-label="上一页">‹</button>'
         + '<span class="so-floor-pageinfo"></span><button type="button" class="so-local-btn so-floor-next" aria-label="下一页">›</button></div>'
-        + '<div class="so-hint">点一行跳到那条消息。隐藏 / 恢复发送只决定是否发送，不删除任何内容。</div>'
+        + '<div class="so-hint">点一行跳到该消息；隐藏只影响发送，不删内容。</div>'
         + '</div>'
         + '<div class="so-local-browser-status" aria-live="polite"></div>'
         + '</div>';
@@ -90388,7 +90388,7 @@ function soOpenRegexEditor() {
     dlg.innerHTML = '<div class="so-local-box">'
         + '<div class="so-local-head"><span class="so-local-title">正则编辑</span>'
         + '<button type="button" class="so-local-x" title="关闭正则编辑" aria-label="关闭正则编辑"><i class="fa-solid fa-xmark"></i></button></div>'
-        + '<div class="so-hint">只作用于神谕各模式的聊天消息，所有聊天通用。按列表顺序执行，原文始终保留；「只改显示」不会减少发给 AI 的内容。</div>'
+        + '<div class="so-hint">只作用于神谕消息，按顺序执行；原文保留，「只改显示」不减发送内容。</div>'
         + '<div class="so-chat-files-tools">'
         + '<button type="button" class="so-local-btn so-local-primary so-regex-new">新建正则</button>'
         + '<button type="button" class="so-local-btn so-regex-fold-tpl">折叠思考模板</button>'
