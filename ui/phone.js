@@ -1,6 +1,7 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
+import {installHomeDrag} from './home-drag.js';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
@@ -888,16 +889,39 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     const badge = count ? `<span class="badge app-badge">${count > 99 ? '99+' : count}</span>` : dot ? '<span class="badge app-badge dot"></span>' : '';
     return `<button class="app-icon" data-app="${id}" aria-label="${esc(meta.name)}${count ? `，${count} 条未读` : dot ? '，有新动态' : ''}"><span class="icon-tile${image ? ' photo-tile' : ''}" style="--t1:${t1};--t2:${t2};--tac:${tac}">${art}</span>${badge}<span class="app-label">${esc(meta.name)}</span></button>`;
   }
+  /** 二创：桌面每一页的图标顺序。默认用 apps.js 的 HOME；长按拖动排过就按保存的 phone.home.pages 来，以后更新新增的 App 会补到最后一页。 */
+  function layoutPages() {
+    const defaults = HOME.pages.map(ids => ids.filter(id => id !== SLOT && APPS[id])).filter((ids, index) => index === 0 || ids.length);
+    const saved = preferences?.home?.pages;
+    if (!Array.isArray(saved) || !saved.length) return defaults;
+    const seen = new Set(), pages = [];
+    for (const page of saved) {
+      if (!Array.isArray(page)) continue;
+      const ids = [];
+      for (const id of page) {
+        if (typeof id !== 'string' || !APPS[id] || seen.has(id)) continue;
+        seen.add(id); ids.push(id);
+      }
+      pages.push(ids);
+    }
+    if (!pages.length) return defaults;
+    const missing = defaults.flat().filter(id => !seen.has(id));
+    if (missing.length) pages[pages.length - 1].push(...missing);
+    return pages.filter((ids, index) => index === 0 || ids.length);
+  }
   function renderHome() {
-    const shown = HOME.pages.map(ids => ids.filter(id => id !== SLOT)).filter((ids, index) => index === 0 || ids.length);
+    const shown = layoutPages();
     const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
       ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div><div class="widgets"><button class="widget live-wave" data-system="island" data-widget="playing"></button><div class="widget" data-widget="cast"></div></div>`
       : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
     // 今天 (ui/today.js) stays first and is not drawn again; the app pages after it are.
     const pagesEl = $('.home-pages'), made = doc.createElement('template'), coming = [...pagesEl.querySelectorAll('.home-page')].findIndex(p => p.hasAttribute('data-in'));
+    // 重画桌面时留在原来那一页（拖动排版保存后重画不会跳回今天页）。
+    const keepPage = pagesEl.children.length ? Math.round(pagesEl.scrollLeft / (pagesEl.clientWidth || 1)) : 0;
     made.innerHTML = pages;
     if (coming >= 0) made.content.children[coming]?.toggleAttribute('data-in', true);
     pagesEl.replaceChildren(...(today ? [today.root] : []), ...made.content.children);
+    if (keepPage > 0) pagesEl.scrollLeft = keepPage * (pagesEl.clientWidth || 1);
     placeHome();
     $('.dots').innerHTML = shown.length > 1 ? shown.map((_, i) => `<i${i === pageNow() ? ' data-on' : ''}></i>`).join('') : '';
     today?.paint();
@@ -979,7 +1003,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     applyThemeMode();
     const dark = isDark();
     const activeWall = (dark && phone.wallpaperNight) || phone.wallpaper || {kind: 'builtin', key: 'sky'};
-    const key = JSON.stringify([phone.wallpaper, phone.wallpaperNight || null, phone.icons, phone.iconStyle, phone.monoHue, phone.skin, phone.skin === 'custom' || activeWall.key === 'custom' ? phone.customTheme : null, dark, phone.look?.at]);
+    const key = JSON.stringify([phone.wallpaper, phone.wallpaperNight || null, phone.icons, phone.iconStyle, phone.monoHue, phone.skin, phone.skin === 'custom' || activeWall.key === 'custom' ? phone.customTheme : null, dark, phone.look?.at, phone.home || null]);
     const ticket = ++appearanceEpoch;
     if (key === appearanceKey) return;
     // The wallpaper is the photo itself; an icon, a few dozen pixels wide, the photo's small picture (ui/thumbs.js).
@@ -1367,12 +1391,21 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
         case 'size': b.textContent = api.panelSize?.() || b.textContent; break;
         case 'toggle': api.toggle(); break;
         case 'stop': api.stop(); break;
-        case 'help': help('桌面左右滑动翻页，图标打开对应应用；第一页再往右滑是「今天」小组件页，点「编辑」或长按小组件可以添加、移除、拖动换位置；底部横条或左上角返回键回到桌面。\n从屏幕顶端往下拉（或点右上角的信号和电量）打开控制中心，往上推收起。侧键可以看锁屏，锁屏随时可以跳过。\n\n信号和电量是你设备上的真实状态（有的浏览器不提供电量，比如 Safari、Firefox）。语音只在点击台词、播放或试听时生成。'); break;
+        case 'help': help('桌面左右滑动翻页，图标打开对应应用；长按图标可以拖动换位置，拖到屏幕左右边缘停一下会翻页（第二页的 App 可以拖到第一页）；第一页再往右滑是「今天」小组件页，点「编辑」或长按小组件可以添加、移除、拖动换位置；底部横条或左上角返回键回到桌面。\n从屏幕顶端往下拉（或点右上角的信号和电量）打开控制中心，往上推收起。侧键可以看锁屏，锁屏随时可以跳过。\n\n信号和电量是你设备上的真实状态（有的浏览器不提供电量，比如 Safari、Firefox）。语音只在点击台词、播放或试听时生成。'); break;
       }
     });
   }, {signal});
   // A drag pages the desktop without selecting its labels or dragging images.
   installHomeSwipe($('.home-pages'),{signal});
+  // 二创：桌面图标长按拖动排序（可以跨页：拖到屏幕左右边缘停一下翻页）；松手后把新顺序存进手机设置的 home。
+  installHomeDrag({
+    pagesEl: $('.home-pages'), mount, win, doc, signal,
+    onDrop: pages => {
+      if (JSON.stringify(layoutPages()) === JSON.stringify(pages)) return;
+      return api.savePhone({home: {pages}}).catch(error => { renderHome(); throw error; });
+    },
+    onError: error => notify(error?.message || '桌面图标位置没保存上', {error: true}),
+  });
   // How far 今天 is in (1: all of it): the wallpaper blurs and the dock and dots go, following the finger.
   let lastHomePage = -1, lastTodayInto = '', homeScrollRaf = 0;
   $('.home-pages').addEventListener('scroll', e => {

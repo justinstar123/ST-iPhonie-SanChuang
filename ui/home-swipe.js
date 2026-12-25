@@ -27,13 +27,16 @@ export function installHomeSwipe(pages, {signal} = {}) {
     try { if (pages.hasPointerCapture?.(d.id)) pages.releasePointerCapture(d.id); } catch { /* already released */ }
   }
   pages.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || editable(e.target) || pages.children.length < 2) return;
+    // 二创：正在长按拖图标（data-reordering）时不翻页。
+    if (pages.hasAttribute('data-reordering') || e.pointerType !== 'mouse' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || editable(e.target) || pages.children.length < 2) return;
     drag = {id: e.pointerId, x: e.clientX, y: e.clientY, left: pages.scrollLeft, moved: false};
   }, {signal});
   pages.addEventListener('selectstart', e => { if (drag && !editable(e.target)) e.preventDefault(); }, {signal, capture: true});
   pages.addEventListener('dragstart', e => { if (drag) e.preventDefault(); }, {signal, capture: true});
   win.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
+    // 二创：图标已经进入长按拖动，这轮鼠标滑动不算翻页。
+    if (pages.hasAttribute('data-reordering')) { finish(e, true); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
