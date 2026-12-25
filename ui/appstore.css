@@ -1,0 +1,371 @@
+/* 应用商城 · 小手机原生样式（二创） */
+.view[data-app=store] {
+  padding-bottom: 48px;
+}
+
+.view[data-app=store] .store-intro {
+  margin: 0 0 12px;
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.view[data-app=store] .store-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 0;
+}
+
+.view[data-app=store] .store-row + .store-row {
+  border-top: 1px solid var(--line);
+}
+
+.view[data-app=store] .store-row > .store-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.view[data-app=store] .store-row strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.view[data-app=store] .store-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.view[data-app=store] .store-row .store-act {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.view[data-app=store] .store-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--card2);
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.view[data-app=store] .store-pill.ok {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.view[data-app=store] .store-pill.new {
+  background: color-mix(in srgb, var(--danger) 16%, var(--card));
+  color: var(--danger);
+}
+
+.view[data-app=store] .store-pill.wait {
+  background: var(--card2);
+  color: var(--ink2);
+}
+
+.view[data-app=store] .store-up {
+  display: block;
+  margin-top: 5px;
+  color: var(--ink2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.view[data-app=store] .store-up.new {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.view[data-app=store] .store-up.err {
+  color: var(--danger);
+}
+
+.view[data-app=store] .store-up small {
+  display: inline;
+  margin: 0;
+  font-size: 11px;
+}
+
+.view[data-app=store] .store-ver {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--card2);
+  color: var(--ink2);
+  font-size: 10.5px;
+  font-weight: 800;
+  vertical-align: 2px;
+}
+
+.view[data-app=store] .store-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.view[data-app=store] .store-hero .store-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.view[data-app=store] .store-hero .chip-button {
+  flex: 0 0 auto;
+}
+
+.view[data-app=store] .store-hero strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.view[data-app=store] .store-hero small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink2);
+  font-size: 11.5px;
+}
+
+.view[data-app=store] .store-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.view[data-app=store] .store-banner strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.view[data-app=store] .store-banner small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  opacity: .85;
+}
+
+.view[data-app=store] .store-banner .actions {
+  margin: 2px 0 0;
+}
+
+.view[data-app=store] .store-rel {
+  padding: 10px 0;
+}
+
+.view[data-app=store] .store-rel + .store-rel {
+  border-top: 1px solid var(--line);
+}
+
+.view[data-app=store] .store-rel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.view[data-app=store] .store-rel-head strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.view[data-app=store] .store-rel-head span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.view[data-app=store] .store-rel-head small {
+  margin-left: auto;
+  color: var(--ink2);
+  font-size: 11px;
+}
+
+.view[data-app=store] .store-rel ul {
+  margin: 5px 0 0;
+  padding-left: 18px;
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.view[data-app=store] .store-rel li + li {
+  margin-top: 2px;
+}
+
+.view[data-app=store] .store-details {
+  margin-top: 12px;
+  color: var(--ink2);
+  font-size: 12.5px;
+}
+
+.view[data-app=store] .store-details summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--ink2);
+  padding: 6px 0;
+}
+
+.view[data-app=store] .store-input-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.view[data-app=store] .store-input-row .search {
+  flex: 1;
+  min-width: 0;
+}
+
+.view[data-app=store] .store-input-row .primary {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+}
+
+.view[data-app=store] .store-notice {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.view[data-app=store] .store-notice.err {
+  background: color-mix(in srgb, var(--danger) 16%, var(--card));
+  color: var(--danger);
+}
+
+.view[data-app=store] .store-notice button {
+  margin-top: 8px;
+}
+
+.view[data-app=store] .store-code {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--card2);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.view[data-app=store] .store-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.view[data-app=store] .store-steps li + li {
+  margin-top: 4px;
+}
+
+.view[data-app=store] .store-steps strong {
+  color: var(--ink);
+}
+
+.view[data-app=store] .store-foot {
+  margin: 14px 4px 0;
+  color: var(--ink2);
+  font-size: 11.5px;
+  line-height: 1.55;
+  text-align: center;
+  opacity: .85;
+}
+
+.view[data-app=store] .store-ai-panel {
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+
+.view[data-app=store] .store-ai-panel h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.view[data-app=store] .store-ai-panel ol {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.6;
+}
+
+.view[data-app=store] .store-ai-panel .hint {
+  padding: 0;
+}
+
+.view[data-app=store] .store-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.view[data-app=store] .store-actions-row .secondary,
+.view[data-app=store] .store-actions-row .primary {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.view[data-app=store] .store-center {
+  text-align: center;
+  padding: 24px 8px;
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* 改造草案弹窗（dialog 挂在 body 上，不带 .view 前缀，单独定义） */
+.store-dialog-code {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--card2, #eef3fa);
+  color: var(--ink, #1d2a48);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

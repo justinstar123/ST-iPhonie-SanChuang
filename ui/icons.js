@@ -52,7 +52,9 @@ const GLYPHS = {
   oracle: '<circle cx="32" cy="25" r="16"/><path d="M23 19a11 11 0 0 1 7-5" fill="none" stroke="var(--t2)" stroke-width="3.2" stroke-linecap="round"/><path d="M17 43h30l5 11H12z" fill="var(--t2)"/><path d="M48 5c1 5 2 6 7 7-5 1-6 2-7 7-1-5-2-6-7-7 5-1 6-2 7-7z" fill="var(--tac)"/>',
   baibai: '<rect x="9" y="10" width="38" height="42" rx="6"/><path d="M14 42l9-10 6 6 5-5 8 8z" fill="var(--t2)"/><circle cx="36" cy="21" r="4" fill="var(--tac)"/><path d="M42 52 58 20l4 2-16 33-6 2z" fill="var(--tac)" stroke="var(--t2)" stroke-width="2.5" stroke-linejoin="round"/>',
   wings: '<circle cx="17" cy="15" r="8" fill="none" stroke="currentColor" stroke-width="4.5"/><circle cx="17" cy="49" r="8" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M23 21 55 47M23 43 55 17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="34" cy="32" r="3" fill="var(--tac)"/>',
-  gaga: '<circle cx="25" cy="19" r="11"/><path d="M5 58c1-13 9-20 20-20s19 7 20 20z" fill="var(--t2)"/><path d="M50 7c1.4 7.6 3.8 10 11.4 11.4C53.8 19.8 51.4 22.2 50 29.8 48.6 22.2 46.2 19.8 38.6 18.4 46.2 17 48.6 14.6 50 7z" fill="var(--tac)"/>'
+  gaga: '<circle cx="25" cy="19" r="11"/><path d="M5 58c1-13 9-20 20-20s19 7 20 20z" fill="var(--t2)"/><path d="M50 7c1.4 7.6 3.8 10 11.4 11.4C53.8 19.8 51.4 22.2 50 29.8 48.6 22.2 46.2 19.8 38.6 18.4 46.2 17 48.6 14.6 50 7z" fill="var(--tac)"/>',
+  // 应用商城：带遮阳棚和提手的购物袋。
+  store: '<path d="M9 25h46l-4.5-12a4 4 0 0 0-3.7-2.5H17.2A4 4 0 0 0 13.5 13z"/><rect x="13" y="25" width="38" height="30" rx="7"/><path d="M24 30v8a8 8 0 0 0 16 0v-8" fill="none" stroke="var(--t2)" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="39" r="3.6" fill="var(--tac)"/>'
 };
 
 // Glyph keys the backend accepts for custom icons that are drawn as another app's picture.

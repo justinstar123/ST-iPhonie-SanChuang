@@ -35,7 +35,8 @@ export const APPS = {
   oracle: {name: '故事神谕', eyebrow: 'Story Oracle', colors: ['#b9c8ff', '#3f52c4', '#ffd76a']},
   baibai: {name: '柏宝绘', eyebrow: 'BaiBai Draw', colors: ['#ffd0e2', '#d4568f', '#ffe58a']},
   wings: {name: '焦香鸡翅', eyebrow: 'Atelier', colors: ['#ffd7ae', '#c96a2b', '#fff0a6']},
-  gaga: {name: '嘎嘎人设', eyebrow: 'Persona Forge', colors: ['#b8f0e0', '#2f9e8a', '#ffe58a']}
+  gaga: {name: '嘎嘎人设', eyebrow: 'Persona Forge', colors: ['#b8f0e0', '#2f9e8a', '#ffe58a']},
+  store: {name: '应用商城', eyebrow: 'App Store', colors: ['#ffd7e6', '#d8578f', '#ffe58a']}
 };
 
 export const SLOT = null;
@@ -46,7 +47,7 @@ export const HOME = {
   pages: [
     ['roles', 'engines', 'presets', 'library', 'gallery', 'notes', 'forum', 'peek'],
     ['sounds', 'assistant', 'music', 'games', 'paint', 'vn', 'logs', 'indie', 'picbook', 'ledger', 'wardrobe', 'generator'],
-    ['bookshelf', 'browser', 'story', 'journal', 'oracle', 'baibai', 'wings', 'gaga']
+    ['store', 'bookshelf', 'browser', 'story', 'journal', 'oracle', 'baibai', 'wings', 'gaga']
   ],
   dock: ['chat', 'draw', 'listen', 'settings']
 };
