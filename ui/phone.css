@@ -198,6 +198,7 @@ button[aria-pressed=true] small,.primary small{color:inherit;opacity:.85}
 /* The app's own page, background and all: while the window opens it is scaled as one, never stretched (ui/carry.js launch). */
 .app-window{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
 .app-nav{height:92px;padding:46px 8px 0;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.app-nav-right{display:flex;align-items:center;gap:4px}
 .nav-button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--accent-ink)}
 .nav-button svg{width:24px;height:24px}
 .app-content{flex:1;min-height:0;position:relative}

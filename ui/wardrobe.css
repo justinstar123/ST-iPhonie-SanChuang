@@ -383,6 +383,22 @@
   box-shadow:none;
   opacity:.85;
 }
+/* 二级分类（风格下再选品类）紧跟在母分类下面一行 */
+.wardrobe-filters.wardrobe-cat-sub{
+  margin-top:-2px;
+}
+.wardrobe-filters.wardrobe-cat-sub .wardrobe-filter{
+  height:29px;
+  padding:0 11px 0 9px;
+  font-size:11.5px;
+  background:color-mix(in srgb, var(--card) 78%, var(--card2));
+}
+/* 当前穿着的单品：图卡描一圈主题色 */
+.wardrobe-pic[data-worn]{
+  box-shadow:
+    inset 0 0 0 2px var(--accent-btn),
+    0 10px 20px -12px rgba(15,23,42,.38);
+}
 
 /* ---------- 5. Walk-In Closet Hanging Rod & Hanger Cards ---------- */
 .wardrobe-rack{
@@ -481,6 +497,9 @@
 }
 :root[data-theme=dark] .wardrobe-pic{
   box-shadow:inset 0 0 0 1px var(--line), 0 12px 22px -12px rgba(0,0,0,.7);
+}
+:root[data-theme=dark] .wardrobe-pic[data-worn]{
+  box-shadow:inset 0 0 0 2px var(--accent-btn), 0 12px 22px -12px rgba(0,0,0,.7);
 }
 /* Brass hang-tag eyelet hole at top-center */
 .wardrobe-pic::before{

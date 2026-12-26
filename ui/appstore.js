@@ -6,7 +6,7 @@
 //   · 还有：二创本体版本检查与一键更新、改造 Skill 文档与草稿。
 import {createView, esc, heading, copyText} from './common.js';
 import {icon, glyph} from './icons.js';
-import {APPS} from './apps.js';
+import {APPS, HOME} from './apps.js';
 
 const EXT_NAME = 'ST-iPhonie-SanChuang';
 const EXT_IGNORE = new Set(['ST-iPhonie-SanChuang', 'ST-BaiBai-Book-SanChuang', 'st-diag-probe']);
@@ -92,6 +92,7 @@ export function storeApp(ctx) {
   let extsErr = '';
   let extBusy = {};
   let adaptBusy = '';
+  let phonePrefs = null, hiddenBusy = '';
 
   const say = (text, tone = 'ok') => { notice = text; noticeTone = tone; };
 
@@ -149,11 +150,17 @@ export function storeApp(ctx) {
     return list.slice(-8).reverse();
   }
   async function rawText(repo, branch, path, max = 400000) {
-    const url = `https://raw.githubusercontent.com/${repo}/${branch}/${String(path).split('/').map(encodeURIComponent).join('/')}`;
-    const res = await fetchWithTimeout(url, {cache: 'no-store'}, 12000);
-    if (!res.ok) throw Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    return text.length > max ? text.slice(0, max) : text;
+    const rel = String(path).split('/').map(encodeURIComponent).join('/');
+    let lastErr = null;
+    for (const url of [`https://raw.githubusercontent.com/${repo}/${branch}/${rel}`, `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${rel}`]) {
+      try {
+        const res = await fetchWithTimeout(url, {cache: 'no-store'}, 12000);
+        if (!res.ok) { lastErr = Error(`HTTP ${res.status}`); continue; }
+        const text = await res.text();
+        return text.length > max ? text.slice(0, max) : text;
+      } catch (error) { lastErr = error; }
+    }
+    throw lastErr || Error('网络不通');
   }
   /** manifest 里的 homePage → github owner/repo；不是 GitHub 返回空串。 */
   function repoOfHome(value) {
@@ -338,6 +345,31 @@ export function storeApp(ctx) {
     scanExtensions().then(() => { if (tab === 'update') render(); });
   }
 
+  // ---------- 系统应用（移除/恢复桌面图标） ----------
+  async function setHiddenApp(id, hide) {
+    if (!id || hiddenBusy || id === 'store') return;
+    if (!phonePrefs) { try { phonePrefs = await api.getPhone(); } catch { /* 读不到就用空列表继续 */ } }
+    const current = new Set(Array.isArray(phonePrefs?.hiddenApps) ? phonePrefs.hiddenApps : []);
+    if (hide) current.add(id); else current.delete(id);
+    hiddenBusy = id; render();
+    try {
+      const saved = await api.savePhone({hiddenApps: [...current]});
+      phonePrefs = {...(phonePrefs || {}), ...(saved || {}), hiddenApps: [...current]};
+      say(hide ? `已移除「${APPS[id]?.name || id}」，可在「系统应用」里恢复` : `已恢复「${APPS[id]?.name || id}」`);
+    } catch (error) { say((hide ? '移除' : '恢复') + '失败：' + (error?.message || '请求失败'), 'err'); }
+    hiddenBusy = ''; render();
+  }
+  async function restoreAllApps() {
+    if (hiddenBusy) return;
+    hiddenBusy = 'all'; render();
+    try {
+      const saved = await api.savePhone({hiddenApps: []});
+      phonePrefs = {...(phonePrefs || {}), ...(saved || {}), hiddenApps: []};
+      say('已恢复全部应用');
+    } catch (error) { say('恢复失败：' + (error?.message || '请求失败'), 'err'); }
+    hiddenBusy = ''; render();
+  }
+
   // ---------- install ----------
   async function doInstall(input) {
     const repo = cleanRepo(input);
@@ -509,10 +541,10 @@ export function storeApp(ctx) {
     const u = upstream[app.id];
     const base = String(app.upstreamBaseline?.sha || '').slice(0, 7);
     const custom = Array.isArray(app.customizations) ? app.customizations : [];
-    if (app.kind === 'core') return `<span class="store-up">官方上游 ${esc(app.upstream)}${base ? `（二创基线 ${esc(base)}）` : ''} · 更新以二创仓库为准</span>`;
-    if (!u) return `<span class="store-up">上游 ${esc(app.upstream)}${base ? `（内置基线 ${esc(base)}）` : ''}${custom.length ? ` · 已保留二改 ${custom.length} 项` : ''}</span>`;
+    const kept = custom.length ? `二改保留 ${custom.length} 项` : '';
+    if (!u) return `<span class="store-up">上游 ${esc(app.upstream)}${base ? ` · 内置基线 ${esc(base)}` : ''}${kept ? ` · ${kept}` : ''}</span>`;
     if (u.state === 'checking') return '<span class="store-up">正在检查上游…</span>';
-    if (u.state === 'latest') return `<span class="store-up">上游已是最新（${esc(String(u.sha || '').slice(0, 7))} · ${esc(fmtDate(u.date))}）${custom.length ? ` · 已保留二改 ${custom.length} 项` : ''}</span>`;
+    if (u.state === 'latest') return `<span class="store-up ok">上游已是最新（${esc(String(u.sha || '').slice(0, 7))} · ${esc(fmtDate(u.date))}）${kept ? ` · ${kept}` : ''}</span>`;
     if (u.state === 'new') {
       const cs = u.diff?.length ? u.diff : (u.commits || []);
       return `<span class="store-up new">上游有新提交（${esc(fmtDate(u.date))}）：${esc(u.msg || '')}</span>
@@ -522,7 +554,7 @@ export function storeApp(ctx) {
           <button type="button" class="secondary small" data-store="copy-upgrade" data-app="${esc(app.id)}">${icon('copy')}复制升级请求</button>
           <a class="store-link" href="https://github.com/${esc(app.upstream)}/compare/${esc(base)}...${esc(String(u.sha || '').slice(0, 8))}" target="_blank" rel="noopener">查看上游对比</a>
         </div>
-        <span class="store-up">内置版基于 ${esc(base)}。要让上游新提交进内置版：复制升级请求发给小手机助手，适配并发布新版后这里会显示新版本；平时点上方「立即更新」只会拉二创仓库里已适配好的版本。</span>`;
+        <span class="store-up">新提交不会自动进内置版：复制升级请求发给小手机助手，适配发版后再在这里更新；点上方「立即更新」只拉二创仓库里已适配的版本。</span>`;
     }
     if (u.state === 'error') return `<span class="store-up err">上游检测失败：${esc(u.message || '网络不通')}</span>`;
     return `<span class="store-up">上游 ${esc(app.upstream)}</span>`;
@@ -530,93 +562,85 @@ export function storeApp(ctx) {
 
   // 原版扩展（未二改）的状态行
   function extStatusHtml(ext) {
-    const repoLine = `上游 ${ext.repo}`;
-    if (!ext.repo) return '<span class="store-up">未登记 GitHub 上游仓库 · 可在酒馆扩展管理里手动更新</span>';
+    if (!ext.repo) return `<span class="store-up">${/二改|二次修改/.test(`${ext.displayName} ${ext.desc}`) ? '二改版，不在商城自动更新' : '没写 GitHub 主页，无法对比上游；可在酒馆扩展管理里手动更新'}</span>`;
     if (ext.state === 'checking') return '<span class="store-up">正在检查上游…</span>';
-    if (ext.state === 'error' || ext.state === 'norepo') {
-      const detail = ext.state === 'error' ? `上游检测失败：${ext.error || '网络不通'}` : '未登记 GitHub 上游仓库';
-      return `<span class="store-up${ext.state === 'error' ? ' err' : ''}">${esc(detail)}${ext.info?.commits?.[0] ? ` · 最新提交 ${esc(fmtDate(ext.info.commits[0].date))}` : ''}</span>`;
-    }
+    if (ext.state === 'error') return `<span class="store-up err">检测失败：${esc(ext.error || '网络不通')}</span>`;
     const info = ext.info || {};
     if (ext.state === 'new') {
       const title = ext.newVersion
         ? `上游有新版本 v${ext.newVersion}（本机 v${ext.version || '?'}）`
-        : `上游有新提交（${fmtDate(info.commits?.[0]?.date)}）：${info.commits?.[0]?.msg || ''}`;
+        : `上游有新提交：${info.commits?.[0]?.msg || ''}（${fmtDate(info.commits?.[0]?.date)}）`;
       return `<span class="store-up new">${esc(title)}</span>${commitList(info.commits, 3)}`;
     }
-    if (ext.state === 'latest') {
-      return `<span class="store-up">已是最新 v${esc(ext.version)}${info.latestVersion && info.latestVersion !== ext.version ? `（上游 v${esc(info.latestVersion)}）` : ''} · ${esc(repoLine)}</span>`;
-    }
+    if (ext.state === 'latest') return `<span class="store-up ok">已是最新 v${esc(ext.version)} · 上游 ${esc(ext.repo)}</span>`;
     if (ext.state === 'checked') {
-      return `<span class="store-up">${esc(repoLine)} · 上游最新提交 ${esc(fmtDate(info.commits?.[0]?.date) || '—')}：${esc(info.commits?.[0]?.msg || '')}</span>`;
+      return `<span class="store-up">上游 ${esc(ext.repo)} · 最新提交 ${esc(fmtDate(info.commits?.[0]?.date) || '—')}：${esc(info.commits?.[0]?.msg || '')} <button type="button" class="store-text-action" data-store="update-ext" data-dir="${esc(ext.dir)}">仍要更新</button></span>`;
     }
-    return `<span class="store-up">${esc(repoLine)} · 点「检查更新」对比原作者</span>`;
+    return `<span class="store-up">上游 ${esc(ext.repo)} · 点「检查更新」对比</span>`;
   }
 
   function extRow(ext) {
     const busy = extBusy[ext.dir];
-    const isRetrofit = /二改|二次修改/.test(`${ext.displayName} ${ext.desc}`);
-    const meta = [ext.author ? `作者 ${ext.author}` : '', ext.global ? '全局扩展' : '本地扩展', ext.repo ? '' : (isRetrofit ? '二改版 · 不在商城自动更新' : '没写 GitHub 主页，无法对比上游')].filter(Boolean).join(' · ');
-    const btn = ext.repo
-      ? `<button type="button" class="${ext.state === 'new' ? 'primary' : 'secondary'} small" data-store="update-ext" data-dir="${esc(ext.dir)}" ${busy || checking ? 'disabled' : ''}>${busy === 'updating' ? '更新中…' : '更新'}</button>`
-      : '<span class="store-pill">手动</span>';
+    const meta = [ext.version ? `v${ext.version}` : '', ext.author || '', ext.global ? '全局扩展' : '本地扩展'].filter(Boolean).join(' · ');
+    let act;
+    if (!ext.repo) act = '<span class="store-pill">手动</span>';
+    else if (ext.state === 'new') act = `<button type="button" class="primary small" data-store="update-ext" data-dir="${esc(ext.dir)}" ${busy || checking ? 'disabled' : ''}>${busy === 'updating' ? '更新中…' : '更新'}</button>`;
+    else if (ext.state === 'latest') act = '<span class="store-pill ok">已最新</span>';
+    else if (ext.state === 'checking') act = '<span class="store-pill wait">检查中</span>';
+    else if (ext.state === 'error') act = '<span class="store-pill">检测失败</span>';
+    else if (ext.state === 'checked') act = '<span class="store-pill">待判断</span>';
+    else act = '<span class="store-pill">未检查</span>';
     return `<div class="store-row">
-        <div class="store-main"><strong>${esc(ext.displayName)}<span class="store-ver">${esc(ext.version ? `v${ext.version}` : ext.dir)}</span></strong><small>${esc(meta)}</small>${extStatusHtml(ext)}</div>
-        <div class="store-act">${btn}</div>
+        <div class="store-main"><strong>${esc(ext.displayName)}</strong><small>${esc(meta)}</small>${extStatusHtml(ext)}</div>
+        <div class="store-act">${act}</div>
       </div>`;
   }
 
   function updateTab() {
     const newer = newerReleases();
     const thisRel = local.releases?.[0];
-    const hero = `<div class="group pad">
+    let updateBody = '';
+    if (checking) updateBody = `<p class="hint" style="padding:0 0 2px">正在检查本体、内置插件和原版扩展…</p>`;
+    else if (remoteErr) updateBody = `<p class="store-notice err">检查更新失败：${esc(remoteErr)}。可以直接更新扩展试试，或稍后再检查。</p>
+      <div class="store-actions-row"><button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button></div>`;
+    else if (newer.length) updateBody = `<div class="store-banner">
+        <div><strong>发现新版本 v${esc(remote.version)}</strong><small>${esc(remote.released || '')} · 会一并带上已适配好的内置插件</small></div>
+        <div class="actions"><button type="button" class="primary" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '立即更新'}</button></div>
+      </div>${newer.map(releaseHtml).join('')}`;
+    else if (remote) updateBody = `<p class="store-up-ok">${icon('check')}已是最新版本 v${esc(local.version)}</p>`;
+    else updateBody = `<p class="hint" style="padding:0 0 2px">还没检查过更新，点右上「检查更新」。</p>
+      <div class="store-actions-row"><button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button></div>`;
+    const status = notice ? `<p class="store-notice${noticeTone === 'err' ? ' err' : ''}">${esc(notice)}${updatedNow && !updating ? '<br><button type="button" class="secondary small" data-store="reload" style="margin-top:8px">刷新酒馆页面</button>' : ''}</p>` : '';
+    const heroBlock = `<div class="group pad">
         <div class="store-hero">
-          <div class="store-main"><strong>小手机二创版</strong><small>当前 v${esc(local.version)} · ${esc(local.released || '')}${checkedAt ? ` · ${esc(ago(checkedAt))}检查` : ''}</small></div>
+          <div class="store-main"><strong>小手机二创版</strong><small>当前 v${esc(local.version)}${local.released ? ` · ${esc(local.released)}` : ''}${checkedAt ? ` · ${esc(ago(checkedAt))}检查过` : ''}</small></div>
           <button type="button" class="chip-button" data-store="check" ${checking ? 'disabled' : ''}>${icon('refresh')}${checking ? '检查中…' : '检查更新'}</button>
-        </div>
+        </div>${updateBody}${status}
       </div>`;
-    let updateBlock = '';
-    if (checking) updateBlock = `<div class="group pad"><p class="hint">正在检查更新与上游…</p></div>`;
-    else if (remoteErr) updateBlock = `<div class="group pad"><p class="store-notice err">检查二创仓库失败：${esc(remoteErr)}。可以直接更新扩展试试，或稍后再检查。</p>
-        <div class="store-actions-row">
-          <button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button>
-        </div></div>`;
-    else if (newer.length) updateBlock = `<div class="group pad">
-        <div class="store-banner">
-          <div><strong>发现新版本 v${esc(remote.version)}</strong><small>${esc(remote.released || '')} · 来自 ${esc(remote.repo || local.repo)}</small></div>
-          <div class="actions"><button type="button" class="primary" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '立即更新'}</button></div>
-        </div>
-        ${newer.map(releaseHtml).join('')}
-        <p class="hint">更新会拉取二创仓库最新提交（包含内置插件的改良与皮肤），完成后需要刷新酒馆页面。</p>
-      </div>`;
-    else if (remote) updateBlock = `<div class="group pad"><p class="hint">✓ 已是最新版本 v${esc(local.version)}。</p></div>`;
-    else updateBlock = `<div class="group pad"><p class="hint">还没检查过更新。点右上「检查更新」：会看二创本体新版本、内置插件的上游新提交，以及酒馆里原版扩展的原作者更新。</p>
-        <div class="store-actions-row"><button type="button" class="secondary small" data-store="update" ${updating ? 'disabled' : ''}>${icon('download')}${updating ? '更新中…' : '直接更新扩展'}</button></div></div>`;
 
-    const status = notice ? `<div class="group pad"><p class="store-notice${noticeTone === 'err' ? ' err' : ''}">${esc(notice)}${updatedNow && !updating ? '<br><button type="button" class="secondary small" data-store="reload" style="margin-top:8px">刷新酒馆页面</button>' : ''}</p></div>` : '';
-
-    const apps = (local.apps || []).map(app => {
+    const builtins = (local.apps || []).filter(app => app.kind !== 'core');
+    const builtinRows = builtins.map(app => {
       const name = app.name || APPS[app.id]?.name || app.id;
-      const ver = app.kind === 'core' ? `v${local.version}` : (app.baseVersion ? `上游 ${app.baseVersion}` : '随本体发布');
-      const pill = app.kind === 'core' ? '<span class="store-pill ok">本体</span>' : '<span class="store-pill">内置</span>';
+      const ver = app.baseVersion ? `上游 ${app.baseVersion}` : '随本体发布';
+      const u = upstream[app.id];
+      const pill = u?.state === 'new' ? '<span class="store-pill new">待适配</span>' : '<span class="store-pill">内置</span>';
       return `<div class="store-row">${tileOf(app)}
-          <div class="store-main"><strong>${esc(name)}<span class="store-ver">${esc(ver)}</span></strong><small>${esc(app.desc || '')}</small>${upstreamHtml(app)}</div>
+          <div class="store-main"><strong>${esc(name)}</strong><small>${esc(ver)} · ${esc(app.desc || '')}</small>${upstreamHtml(app)}</div>
           <div class="store-act">${pill}</div>
         </div>`;
     }).join('');
-
-    const thisBlock = thisRel ? `<details class="store-details"><summary>查看当前版本 v${esc(thisRel.version)} 的更新内容（${esc(thisRel.title || '')}）</summary><div class="group pad">${releaseHtml(thisRel)}</div></details>` : '';
-    const extRows = exts.length
-      ? exts.map(extRow).join('')
-      : `<div class="store-row"><div class="store-main"><strong>还没读到原版扩展</strong><small>${extsErr ? `扩展列表读取失败：${esc(extsErr)}` : '点「检查更新」会扫描酒馆里已装的扩展'}</small></div></div>`;
-    const extBlock = `<div class="group-title">原版扩展（未二改） <span>对比原作者更新</span></div>
+    const upCount = builtins.filter(app => upstream[app.id]?.state === 'new').length;
+    const extsNew = exts.filter(ext => ext.repo && ext.state === 'new').length;
+    const extRows = exts.length ? exts.map(extRow).join('')
+      : `<div class="store-row"><div class="store-main"><strong>${extsErr ? '扩展列表读取失败' : '还没读到原版扩展'}</strong><small>${esc(extsErr || '点右上「检查更新」扫描酒馆里已装的扩展')}</small></div></div>`;
+    const extBlock = `<div class="group-title">原版扩展 <span>${checking ? '检查中…' : extsNew ? `${extsNew} 个可更新` : '对比原作者更新'}</span></div>
       <div class="group">${extRows}</div>
-      <p class="store-foot">只列酒馆里已装的扩展（已排除小手机二创本体、百宝书等）；能读到 GitHub 主页的才会对比原作者版本/提交。点「更新」走酒馆自带扩展更新（git pull），刷新页面后生效；没写 GitHub 主页或二改版的不自动更新。</p>`;
-    const foot = `<p class="store-foot">更新来源：github.com/${esc(local.repo)} · 上游检测使用 GitHub API（匿名有频率限制，失败过会儿再试）</p>`;
-    const legend = `<div class="group pad"><p class="hint" style="padding:0"><strong>三类更新</strong>：① 二改过的内置插件随小手机本体更新（点上面「立即更新」）；② 没二改的原版扩展在下方对比原作者、看情况单独更新；③ 全新插件去「发现」页安装或适配到小手机。</p></div>`;
+      <p class="store-foot">只列酒馆里已装、没二改的扩展；有新版本才出现「更新」按钮，其余只显示状态。点更新走酒馆自带扩展更新，刷新页面后生效。</p>`;
+    const thisBlock = thisRel ? `<details class="store-details"><summary>本版 v${esc(thisRel.version)} 更新内容（${esc(thisRel.title || '')}）</summary><div class="group pad">${releaseHtml(thisRel)}</div></details>` : '';
+    const foot = `<p class="store-foot">更新来源 github.com/${esc(local.repo)} · 上游检测走 GitHub API，匿名有频率限制</p>`;
 
-    return hero + updateBlock + status + legend
-      + `<div class="group-title">已内置插件 <span>二改过 · 随小手机本体更新</span></div><div class="group">${apps}</div>`
+    return heroBlock
+      + `<div class="group-title">内置插件 <span>二改过 · 随小手机更新${upCount ? ` · ${upCount} 个待适配` : ''}</span></div><div class="group">${builtinRows}</div>`
       + extBlock + thisBlock + foot;
   }
 
@@ -625,37 +649,67 @@ export function storeApp(ctx) {
     const rows = catalog.map(c => {
       const builtin = c.builtin && (local.apps || []).some(a => a.id === c.builtin);
       const isInstalled = installed.includes(c.repo);
-      const act = builtin
-        ? '<span class="store-pill ok">已内置</span>'
-        : `${isInstalled ? '<span class="store-pill ok">已安装</span>'
+      const buttons = builtin ? '' : `<div class="store-actions-row">
+          ${isInstalled ? '<span class="store-pill ok">原版已安装</span>'
             : `<button type="button" class="secondary small" data-store="install-repo" data-repo="${esc(c.repo)}" ${installing === c.repo ? 'disabled' : ''}>${installing === c.repo ? '安装中…' : '安装原版'}</button>`}
           <button type="button" class="secondary small" data-store="ai-repo" data-repo="${esc(c.repo)}" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'AI 中…' : 'AI 草稿'}</button>
-          <button type="button" class="secondary small" data-store="adapt-repo" data-repo="${esc(c.repo)}" ${adaptBusy === c.repo ? 'disabled' : ''}>${adaptBusy === c.repo ? '生成中…' : '适配给小手机'}</button>`;
+          <button type="button" class="secondary small" data-store="adapt-repo" data-repo="${esc(c.repo)}" ${adaptBusy === c.repo ? 'disabled' : ''}>${adaptBusy === c.repo ? '生成中…' : '适配给小手机'}</button>
+        </div>`;
       return `<div class="store-row">
-          <div class="store-main"><strong>${esc(c.name)}${isInstalled && !builtin ? '<span class="store-ver">原版已装</span>' : ''}</strong><small>${esc(c.desc || '')} · ${esc(c.repo)}</small></div>
-          <div class="store-act">${act}</div>
+          <div class="store-main"><strong>${esc(c.name)}${builtin ? '<span class="store-ver">已内置</span>' : ''}</strong><small>${esc(c.desc || '')} · ${esc(c.repo)}</small>${buttons}</div>
+          ${builtin ? '<div class="store-act"><span class="store-pill ok">已内置</span></div>' : ''}
         </div>`;
     }).join('');
 
     const status = notice ? `<p class="store-notice${noticeTone === 'err' ? ' err' : ''}">${esc(notice)}</p>` : '';
     return `<div class="group pad">
-        <strong style="font-size:15px">全新插件：安装 / 适配到小手机</strong>
-        <p class="hint" style="padding-left:0">填 owner/repo 或粘贴 github.com 链接。「安装原版」只会装到酒馆（刷新页面后可在酒馆里用）；想让小手机里也多一个 App，点「适配给小手机」。</p>
+        <strong style="font-size:15px">全新插件</strong>
+        <p class="hint" style="padding-left:0">填 owner/repo 或粘贴 github.com 链接。「安装原版」只装到酒馆；想让小手机里也多一个 App，点「适配给小手机」。</p>
         <div class="store-input-row">
           <input class="search" type="search" data-store-repo placeholder="owner/repo" value="${esc(repoQuery)}" aria-label="GitHub 仓库">
           <button type="button" class="primary" data-store="install-input" ${installing ? 'disabled' : ''}>安装原版</button>
         </div>
         <div class="store-actions-row">
-          <button type="button" class="secondary small" data-store="ai-input" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'AI 改造中…' : 'AI 改造（生成皮肤草案）'}</button>
-          <button type="button" class="secondary small" data-store="adapt-input" ${adaptBusy ? 'disabled' : ''}>${adaptBusy ? '生成中…' : '适配给小手机（复制请求）'}</button>
+          <button type="button" class="secondary small" data-store="ai-input" ${aiBusy ? 'disabled' : ''}>${aiBusy ? 'AI 改造中…' : 'AI 改造（皮肤草案）'}</button>
+          <button type="button" class="secondary small" data-store="adapt-input" ${adaptBusy ? 'disabled' : ''}>${adaptBusy ? '生成中…' : '适配给小手机'}</button>
         </div>
         ${status}
-        <p class="hint" style="padding-left:0">适配流程和故事神谕 / 柏宝绘 / 焦香鸡翅 / 嘎嘎一样：提取摘要 → 按「改造 Skill」合入 plugins/ 并写皮肤 → 登记并发布新版 → 商城更新后小手机就多出这个 App。AI 改造只出皮肤草案，不改服务器文件。</p>
+        <p class="hint" style="padding-left:0">适配和故事神谕 / 柏宝绘 / 焦香鸡翅 / 嘎嘎同一套流程：提取摘要 → 按「改造 Skill」合入并写皮肤 → 登记发版 → 商城更新后小手机多出这个 App。AI 改造只出草案，不改服务器文件。</p>
       </div>
       <div class="group-title">推荐应用 <span>上游原版</span></div>
       <div class="group">${rows || '<p class="hint">清单里还没有推荐应用。</p>'}</div>
       ${installed.length ? `<div class="group-title">本机商城安装记录</div><div class="group">${installed.map(r => `<div class="store-row"><div class="store-main"><strong>${esc(r)}</strong><small>通过应用商城安装的原版扩展</small></div><div class="store-act"><span class="store-pill ok">已安装</span></div></div>`).join('')}</div>` : ''}
-      <p class="store-foot">安装接口：酒馆扩展安装 · 只会装原版扩展；适配到小手机后按「改造 Skill」进行</p>`;
+      <p class="store-foot">安装接口：酒馆扩展安装 · 只会装原版扩展；内置化按「改造 Skill」进行</p>`;
+  }
+
+  // ---------- 系统应用（移除/恢复桌面图标） ----------
+  function systemAppsTab() {
+    const hidden = new Set(Array.isArray(phonePrefs?.hiddenApps) ? phonePrefs.hiddenApps : []);
+    const order = [...new Set([...HOME.pages.flat(), ...HOME.dock, ...Object.keys(APPS)])].filter(id => APPS[id]);
+    const metaRow = (id, off) => {
+      const meta = APPS[id];
+      const tile = `<span class="mini-tile" style="--t1:${meta.colors[0]};--t2:${meta.colors[1]};--tac:${meta.colors[2]}">${glyph(id)}</span>`;
+      let act;
+      if (id === 'store') act = '<span class="store-pill ok">必需</span>';
+      else if (off) act = `<button type="button" class="secondary small" data-store="app-show" data-app="${esc(id)}" ${hiddenBusy ? 'disabled' : ''}>恢复</button>`;
+      else act = `<button type="button" class="secondary small" data-store="app-hide" data-app="${esc(id)}" ${hiddenBusy ? 'disabled' : ''}>移除</button>`;
+      return `<div class="store-row">${tile}
+          <div class="store-main"><strong>${esc(meta.name)}${off ? '<span class="store-ver">已移除</span>' : ''}</strong><small>${esc(meta.eyebrow || '')}</small></div>
+          <div class="store-act">${act}</div>
+        </div>`;
+    };
+    const removed = order.filter(id => hidden.has(id)), present = order.filter(id => !hidden.has(id));
+    const status = notice ? `<p class="store-notice${noticeTone === 'err' ? ' err' : ''}">${esc(notice)}</p>` : '';
+    return `<div class="group pad">
+        <strong style="font-size:15px">系统应用</strong>
+        <p class="hint" style="padding-left:0">不想用的 App 可以移除，只是把桌面图标藏起来，数据不动；以后随时在这里恢复。「应用商城」保留，避免把恢复入口也删掉。</p>
+        ${status}
+        ${removed.length ? `<div class="store-actions-row"><button type="button" class="secondary small" data-store="app-show-all" ${hiddenBusy ? 'disabled' : ''}>恢复全部（${removed.length}）</button></div>` : ''}
+      </div>
+      ${removed.length ? `<div class="group-title">已移除的 App <span>点「恢复」回到桌面</span></div><div class="group">${removed.map(id => metaRow(id, true)).join('')}</div>` : ''}
+      <div class="group-title">手机里的 App <span>点「移除」藏起桌面图标</span></div>
+      <div class="group">${present.map(id => metaRow(id, false)).join('')}</div>
+      <p class="store-foot">移除/恢复只改桌面图标；App 里的数据、聊天记录都不会删</p>`;
   }
 
   function skillTab() {
@@ -684,8 +738,8 @@ export function storeApp(ctx) {
 
   function render() {
     if (!local) { v.draw(heading('应用商城', '', 'App Store') + '<div class="group pad"><p class="hint">正在读取商城清单…</p></div>'); return; }
-    const seg = `<div class="segmented" role="tablist" aria-label="应用商城">${[['update', '更新'], ['discover', '发现'], ['skill', '改造 Skill']].map(([k, label]) => `<button type="button" role="tab" data-store-tab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>`;
-    const body = tab === 'update' ? updateTab() : tab === 'discover' ? discoverTab() : skillTab();
+    const seg = `<div class="segmented" role="tablist" aria-label="应用商城">${[['update', '更新'], ['apps', '应用'], ['discover', '发现'], ['skill', '技能']].map(([k, label]) => `<button type="button" role="tab" data-store-tab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>`;
+    const body = tab === 'update' ? updateTab() : tab === 'apps' ? systemAppsTab() : tab === 'discover' ? discoverTab() : skillTab();
     v.draw(heading('应用商城', '', 'App Store') + seg + body);
   }
 
@@ -710,6 +764,9 @@ export function storeApp(ctx) {
   v.on('click', '[data-store="ai-repo"]', b => doAi(b.dataset.repo));
   v.on('click', '[data-store="adapt-input"]', () => doAdaptRequest(repoQuery));
   v.on('click', '[data-store="adapt-repo"]', b => doAdaptRequest(b.dataset.repo));
+  v.on('click', '[data-store="app-hide"]', b => setHiddenApp(b.dataset.app, true));
+  v.on('click', '[data-store="app-show"]', b => setHiddenApp(b.dataset.app, false));
+  v.on('click', '[data-store="app-show-all"]', () => restoreAllApps());
   v.on('input', '[data-store-repo]', b => { repoQuery = b.value; });
   v.on('click', '[data-store="skill-copy"]', async () => {
     if (!skillText) { ctx.notify('Skill 文档还没读出来，稍后再试', {error: true}); return; }
@@ -721,7 +778,10 @@ export function storeApp(ctx) {
     if (d) showAiDialog(d);
   });
 
-  v.refresh = render;
+  v.refresh = () => {
+    render();
+    api.getPhone?.().then(p => { phonePrefs = p; if (tab === 'apps') render(); }).catch(() => {});
+  };
 
   async function boot() {
     render();
@@ -732,6 +792,7 @@ export function storeApp(ctx) {
       v.draw(heading('应用商城', '', 'App Store') + `<div class="group pad"><p class="store-notice err">商城清单读取失败：${esc(error?.message || '')}</p></div>`);
       return;
     }
+    api.getPhone?.().then(p => { phonePrefs = p; if (tab === 'apps') render(); }).catch(() => {});
     // 读 Skill 文档（放后台，不挡首屏）
     (async () => {
       try {

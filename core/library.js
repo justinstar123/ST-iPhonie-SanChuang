@@ -40,6 +40,12 @@ const validHue=value=>value===null||value==='theme'||(typeof value==='number'&&N
 const validLook=value=>value===null||(!!value&&typeof value.id==='string'&&value.id.length<=512&&Number.isFinite(value.at));
 // A 主题 can bring an icon for an app this version does not have: it stays, and shows once the plugin has that app.
 const iconFields=icons=>fields(icons,[...PHONE_APPS,...Object.keys(Object(icons)).filter(app=>/^[a-z][a-z0-9_-]{0,39}$/.test(app)&&(icons[app]===null||icons[app]?.kind==='look'))]);
+/** 二创：被移除的小手机应用 id 列表（只藏桌面图标，可随时恢复）；不限制是否已知，插件的 App 也能藏。 */
+function normalizeHiddenApps(value){
+ if(value===undefined||value===null)return [];
+ if(!Array.isArray(value))throw fail('隐藏应用列表无效');
+ return [...new Set(value.filter(id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{0,39}$/.test(id)))].slice(0,80);
+}
 /** 二创：桌面图标布局 {pages: [[app id, ...], ...]}（长按拖动排序后的每一页顺序）；最多 16 页、每页 60 个。 */
 function normalizeHome(value){
  if(value===undefined||value===null)return undefined;
@@ -382,8 +388,9 @@ export class LocalLibrary {
  async deleteFavorite(id){return this.#remove('favorites',id);}
  async getPhone(){const row=await this.#read('phone','preferences');if(!row)return {...defaults(),widgets:normalizeWidgets()};const result={...defaults(),...publicRow(row)};delete result.id;delete result.createdAt;delete result.updatedAt;if(!PHONE_SKINS.includes(result.skin))result.skin='sky';if(result.wallpaper?.kind==='builtin'&&!PHONE_WALLPAPERS.includes(result.wallpaper.key))result.wallpaper=defaults().wallpaper;if(result.wallpaperNight?.kind==='builtin'&&!PHONE_WALLPAPERS.includes(result.wallpaperNight.key))delete result.wallpaperNight;result.widgets=normalizeWidgets(result.widgets);return result;}
  async savePhone(patch){
-  fields(patch,['wallpaper','wallpaperNight','icons','iconStyle','skin','lockOnOpen','volume','widgets','monoHue','customTheme','look','home']);
+  fields(patch,['wallpaper','wallpaperNight','icons','iconStyle','skin','lockOnOpen','volume','widgets','monoHue','customTheme','look','home','hiddenApps']);
   let clean;try{clean=structuredClone(patch);}catch{throw fail('手机设置包含无法保存的内容');}
+  if('hiddenApps'in clean)clean.hiddenApps=normalizeHiddenApps(clean.hiddenApps);
   if('iconStyle'in clean&&!['color','glass','mono'].includes(clean.iconStyle))throw fail('图标样式无效');
   if('skin'in clean&&!PHONE_SKINS.includes(clean.skin))throw fail('主题风格无效');
   if('monoHue'in clean&&!validHue(clean.monoHue))throw fail('单色图标的颜色无效');
@@ -460,7 +467,7 @@ export class LocalLibrary {
   const {wallpaper,wallpaperNight,icons,iconStyle,skin,lockOnOpen,volume,widgets,monoHue,customTheme,look}={...defaults(),...row};
   const home=normalizeHome(row.home);
   this.#appearance(wallpaper,'wallpaper');if(wallpaperNight!==undefined&&wallpaperNight!==null)this.#appearance(wallpaperNight,'wallpaper');iconFields(icons);for(const icon of Object.values(icons))this.#appearance(icon,'icon');
-  return {id:'preferences',wallpaper,...(wallpaperNight?{wallpaperNight}:{}),icons,iconStyle:['color','glass','mono'].includes(iconStyle)?iconStyle:'color',skin:PHONE_SKINS.includes(skin)?skin:'sky',lockOnOpen:lockOnOpen===true,volume:Number.isFinite(volume)?Math.min(1,Math.max(0,volume)):1,...(monoHue!==undefined&&validHue(monoHue)?{monoHue}:{}),...(cleanTheme(customTheme)?{customTheme:cleanTheme(customTheme)}:{}),...(look&&validLook(look)?{look}:{}),...(Array.isArray(widgets)?{widgets:normalizeWidgets(widgets)}:{}),...(home?{home}:{}),...dates};
+  return {id:'preferences',wallpaper,...(wallpaperNight?{wallpaperNight}:{}),icons,iconStyle:['color','glass','mono'].includes(iconStyle)?iconStyle:'color',skin:PHONE_SKINS.includes(skin)?skin:'sky',lockOnOpen:lockOnOpen===true,volume:Number.isFinite(volume)?Math.min(1,Math.max(0,volume)):1,...(monoHue!==undefined&&validHue(monoHue)?{monoHue}:{}),...(cleanTheme(customTheme)?{customTheme:cleanTheme(customTheme)}:{}),...(look&&validLook(look)?{look}:{}),...(Array.isArray(widgets)?{widgets:normalizeWidgets(widgets)}:{}),...(home?{home}:{}),...(row.hiddenApps!==undefined?{hiddenApps:normalizeHiddenApps(row.hiddenApps)}:{}),...dates};
  }
  async #room(){try{const n=await this.#limit();return Number.isFinite(n)&&n>0?n:LIBRARY_LIMITS.total;}catch{return LIBRARY_LIMITS.total;}}
  async stats(){

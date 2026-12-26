@@ -39,13 +39,13 @@ const LOADERS = {
   picbook: () => import('./book.js').then(m => m.bookApp), indie: () => import('./indie.js').then(m => m.indieApp),
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
-  wardrobe: () => import('./wardrobe.js').then(m => m.wardrobeApp),
+  wardrobe: () => import('./wardrobe.js?v=20261226a').then(m => m.wardrobeApp),
   generator: () => import('./generator.js').then(m => m.generatorApp),
-  oracle: () => import('./plugin-host.js?v=20261225m').then(m => m.oracleApp),
-  baibai: () => import('./plugin-host.js?v=20261225m').then(m => m.baibaiApp),
-  wings: () => import('./plugin-host.js?v=20261225m').then(m => m.wingsApp),
-  gaga: () => import('./plugin-host.js?v=20261225m').then(m => m.gagaApp),
-  store: () => import('./appstore.js?v=20261225b').then(m => m.storeApp)
+  oracle: () => import('./plugin-host.js?v=20261226a').then(m => m.oracleApp),
+  baibai: () => import('./plugin-host.js?v=20261226a').then(m => m.baibaiApp),
+  wings: () => import('./plugin-host.js?v=20261226a').then(m => m.wingsApp),
+  gaga: () => import('./plugin-host.js?v=20261226a').then(m => m.gagaApp),
+  store: () => import('./appstore.js?v=20261226a').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -56,10 +56,10 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: ['wardrobe.css', true],
+  wardrobe: ['wardrobe.css?v=20261226a', true],
   generator: ['generator.css', false],
   gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261225a', false]],
-  store: ['appstore.css?v=20261225b', false],
+  store: ['appstore.css?v=20261226a', false],
   oracle: ['../plugins/so/phone-skin.css?v=20261225c', false],
   baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
   wings: ['../plugins/bcw/phone-skin.css?v=20261225b', false],
@@ -215,7 +215,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
             <div class="home-foot"><div class="dots" aria-hidden="true"></div>
             <nav class="phone-dock" aria-label="常用应用"></nav></div>
           </main>
-          <section class="app-frame" hidden><div class="app-window"><header class="app-nav"><button class="nav-button" data-system="back" aria-label="返回">${icon('back')}<span class="nav-back-label" hidden></span></button><button class="nav-button" data-system="home" aria-label="返回桌面">${icon('home')}</button></header><div class="app-content"></div></div></section>
+          <section class="app-frame" hidden><div class="app-window"><header class="app-nav"><button class="nav-button" data-system="back" aria-label="返回">${icon('back')}<span class="nav-back-label" hidden></span></button><span class="app-nav-right"><button class="nav-button" data-system="home" aria-label="返回桌面">${icon('home')}</button><button class="nav-button app-close" data-system="close" aria-label="关闭小手机">${icon('close')}</button></span></header><div class="app-content"></div></div></section>
           <button class="home-indicator" data-system="home" aria-label="返回桌面"></button>
           <section class="lockscreen" role="dialog" aria-modal="true" aria-label="锁屏" hidden></section>
           <div class="toast" role="status" hidden></div>
@@ -891,28 +891,40 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     const badge = count ? `<span class="badge app-badge">${count > 99 ? '99+' : count}</span>` : dot ? '<span class="badge app-badge dot"></span>' : '';
     return `<button class="app-icon" data-app="${id}" aria-label="${esc(meta.name)}${count ? `，${count} 条未读` : dot ? '，有新动态' : ''}"><span class="icon-tile${image ? ' photo-tile' : ''}" style="--t1:${t1};--t2:${t2};--tac:${tac}">${art}</span>${badge}<span class="app-label">${esc(meta.name)}</span></button>`;
   }
-  /** 二创：桌面每一页的图标顺序。默认用 apps.js 的 HOME；长按拖动排过就按保存的 phone.home.pages 来，以后更新新增的 App 会补到最后一页。 */
+  /** 二创：桌面每一页的图标顺序。默认用 apps.js 的 HOME；长按拖动排过就按保存的 phone.home.pages 来，以后更新新增的 App 会补到最后一页。
+   *  `phone.hiddenApps` 里的是在应用商城「系统应用」里移除的 App：只是不画在桌面（位置还留在保存的顺序里），随时能恢复。 */
   function layoutPages() {
+    const hidden = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
     const defaults = HOME.pages.map(ids => ids.filter(id => id !== SLOT && APPS[id])).filter((ids, index) => index === 0 || ids.length);
     const saved = preferences?.home?.pages;
-    if (!Array.isArray(saved) || !saved.length) return defaults;
-    const seen = new Set(), pages = [];
-    for (const page of saved) {
-      if (!Array.isArray(page)) continue;
-      const ids = [];
-      for (const id of page) {
-        if (typeof id !== 'string' || !APPS[id] || seen.has(id)) continue;
-        seen.add(id); ids.push(id);
+    let pages;
+    if (!Array.isArray(saved) || !saved.length) pages = defaults.map(ids => [...ids]);
+    else {
+      const seen = new Set(), out = [];
+      for (const page of saved) {
+        if (!Array.isArray(page)) continue;
+        const ids = [];
+        for (const id of page) {
+          if (typeof id !== 'string' || !APPS[id] || seen.has(id)) continue;
+          seen.add(id); ids.push(id);
+        }
+        out.push(ids);
       }
-      pages.push(ids);
+      if (!out.length) pages = defaults.map(ids => [...ids]);
+      else {
+        const missing = defaults.flat().filter(id => !seen.has(id));
+        if (missing.length) out[out.length - 1].push(...missing);
+        pages = out;
+      }
     }
-    if (!pages.length) return defaults;
-    const missing = defaults.flat().filter(id => !seen.has(id));
-    if (missing.length) pages[pages.length - 1].push(...missing);
-    return pages.filter((ids, index) => index === 0 || ids.length);
+    return pages.map((ids, index) => ({ids: ids.filter(id => !hidden.has(id)), index}))
+      .filter(({ids, index}) => index === 0 || ids.length)
+      .map(({ids}) => ids);
   }
   function renderHome() {
     const shown = layoutPages();
+    const hiddenNow = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
+    const dockIds = HOME.dock.filter(id => !hiddenNow.has(id));
     const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
       ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div><div class="widgets"><button class="widget live-wave" data-system="island" data-widget="playing"></button><div class="widget" data-widget="cast"></div></div>`
       : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
@@ -927,7 +939,9 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     placeHome();
     $('.dots').innerHTML = shown.length > 1 ? shown.map((_, i) => `<i${i === pageNow() ? ' data-on' : ''}></i>`).join('') : '';
     today?.paint();
-    $('.phone-dock').innerHTML = HOME.dock.map(appIcon).join('');
+    const dockEl = $('.phone-dock');
+    dockEl.innerHTML = dockIds.map(appIcon).join('');
+    dockEl.hidden = !dockIds.length;
     clock();
     renderWidgets();
   }
@@ -1005,7 +1019,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     applyThemeMode();
     const dark = isDark();
     const activeWall = (dark && phone.wallpaperNight) || phone.wallpaper || {kind: 'builtin', key: 'sky'};
-    const key = JSON.stringify([phone.wallpaper, phone.wallpaperNight || null, phone.icons, phone.iconStyle, phone.monoHue, phone.skin, phone.skin === 'custom' || activeWall.key === 'custom' ? phone.customTheme : null, dark, phone.look?.at, phone.home || null]);
+    const key = JSON.stringify([phone.wallpaper, phone.wallpaperNight || null, phone.icons, phone.iconStyle, phone.monoHue, phone.skin, phone.skin === 'custom' || activeWall.key === 'custom' ? phone.customTheme : null, dark, phone.look?.at, phone.home || null, phone.hiddenApps || null]);
     const ticket = ++appearanceEpoch;
     if (key === appearanceKey) return;
     // The wallpaper is the photo itself; an icon, a few dozen pixels wide, the photo's small picture (ui/thumbs.js).
@@ -1403,7 +1417,15 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   installHomeDrag({
     pagesEl: $('.home-pages'), mount, win, doc, signal,
     onDrop: pages => {
-      if (JSON.stringify(layoutPages()) === JSON.stringify(pages)) return;
+      // 隐藏的应用不在桌面 DOM 里：保存顺序时把它们的 id 补回最后一页，之后恢复时位置不丢。
+      const hidden = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
+      const visibleNow = pages.map(page => page.filter(id => !hidden.has(id))).filter((page, i) => i === 0 || page.length);
+      if (JSON.stringify(layoutPages()) === JSON.stringify(visibleNow)) return;
+      if (hidden.size) {
+        const seen = new Set(pages.flat());
+        const keep = [...hidden].filter(id => APPS[id] && !seen.has(id));
+        if (keep.length) pages = pages.map((page, i) => i === pages.length - 1 ? [...page, ...keep] : page);
+      }
       return api.savePhone({home: {pages}}).catch(error => { renderHome(); throw error; });
     },
     onError: error => notify(error?.message || '桌面图标位置没保存上', {error: true}),
@@ -1596,8 +1618,14 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     else if (takeThread()) { /* opened from a message card */ }
     else if (takeApp()) { /* opened from the music island */ }
     else if (preferences?.lockOnOpen && !api.pendingRole()) lock();
-    else if (reopening && !preserveView && !preferences?.lockOnOpen && !api.pendingRole()) { unlock(); showHome(true); }
-    else if (active && !locked && !doc.hidden) run(() => views.get(active)?.resume?.());
+    else {
+      // 二创：在 App 里直接关掉小手机，再次打开仍回到这个 App（只有停在桌面时才回桌面）。
+      if (reopening && !preserveView && !api.pendingRole()) {
+        unlock();
+        if (!active) showHome(true);
+      }
+      if (active && !locked && !doc.hidden) run(() => views.get(active)?.resume?.());
+    }
     if (visible) schedulePreload(600);
     syncClockTimer();
     animate();
@@ -1686,5 +1714,5 @@ if (typeof window !== 'undefined' && window.document.getElementById('root')) {
     if (el) { el.textContent = error.message; el.setAttribute('role', 'alert'); }
   }
   // 二创：小手机一启动，就把「要跟酒馆聊天长在一起」的插件（柏宝绘：划线生图等）先在酒馆主页面里加载好
-  try { import('./plugin-host.js?v=20261225m').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
+  try { import('./plugin-host.js?v=20261226a').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
 }

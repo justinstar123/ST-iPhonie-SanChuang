@@ -433,3 +433,35 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* 商城 v4.5：状态行、文本按钮与系统应用列表 */
+.view[data-app=store] .store-up.ok {
+  color: var(--accent-ink);
+}
+
+.view[data-app=store] .store-up-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.view[data-app=store] .store-up-ok svg {
+  width: 16px;
+  height: 16px;
+}
+
+.view[data-app=store] .store-text-action {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}

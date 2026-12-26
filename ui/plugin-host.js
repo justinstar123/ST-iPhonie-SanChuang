@@ -496,6 +496,15 @@ export function baibaiApp(ctx) {
     } else if (phase !== 'loading') boot();
   };
   v.leave = () => { active = false; detach(); };
+  // 二创：切到别的浏览器/回到小手机时，手机只调用 leave 不调用 resume 就会停在空白页；
+  // 补上 resume：把柏宝绘的界面重新搬回 App 页并打开面板（和切走其他 App 再回来走同一路径）。
+  v.resume = () => {
+    if (phase !== 'ready') return;
+    active = true;
+    if (busy || (inMount() && panelOpen())) return;
+    busy = true;
+    attach().catch(() => {}).finally(() => { busy = false; });
+  };
   const origDispose = v.dispose;
   v.dispose = () => { active = false; clearInterval(poll); poll = 0; detach(); origDispose(); };
   boot();
