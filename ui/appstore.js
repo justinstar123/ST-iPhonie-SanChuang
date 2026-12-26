@@ -744,7 +744,7 @@ export function storeApp(ctx) {
   }
 
   // ---------- events ----------
-  v.on('click', '[data-store-tab]', b => { tab = b.dataset.storeTab; render(); });
+  v.on('click', '[data-store-tab]', b => { tab = b.dataset.storeTab; notice = ''; render(); });
   v.on('click', '[data-store="check"]', () => checkAll(false));
   v.on('click', '[data-store="update"]', () => doUpdate());
   v.on('click', '[data-store="reload"]', () => reloadPage());

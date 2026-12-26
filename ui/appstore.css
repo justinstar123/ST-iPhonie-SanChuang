@@ -465,3 +465,7 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.view[data-app=store] .store-actions-row {
+  align-items: center;
+}
