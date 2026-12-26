@@ -392,6 +392,13 @@
   padding:0 11px 0 9px;
   font-size:11.5px;
   background:color-mix(in srgb, var(--card) 78%, var(--card2));
+  color:var(--ink2);
+}
+/* 选中的二级分类要压回主题色底 + 白字（之前背景被上面一条盖成浅色，成了白底白字） */
+.wardrobe-filters.wardrobe-cat-sub .wardrobe-filter[aria-pressed=true]{
+  background:var(--accent-btn);
+  color:var(--on-accent);
+  box-shadow:0 7px 15px -9px var(--accent-btn);
 }
 /* 当前穿着的单品：图卡描一圈主题色 */
 .wardrobe-pic[data-worn]{

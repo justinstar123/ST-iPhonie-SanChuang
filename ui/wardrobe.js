@@ -26,7 +26,7 @@ const RECENT_KEY = 'sttts-wardrobe-recent';
 const BATCH_KEY = 'sttts-wardrobe-recognition-batch';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
 const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '我';
-const HELP = '衣柜是你和这张卡的角色（角色 App 里的）的，点上面的头像换人。\n放进照片后，能看图的文字模型会认出名字、分类和描述；也可以在单品详情里自己写，还能补充正面、背面或细节图（最多 4 张），以及选填英文绘图 tag（穿上后正文出图会自动带入）。\n分类和老衣柜插件一致：上面一排先选风格（或配饰大类），下面一排再选品类；对齐的衣物可以同时属于多个风格。\n点图片直接穿上，再点一下脱下（可连点几件叠穿）；点名字或长按菜单里的「查看」编辑单品详情。长按衣物打开快捷菜单，点「多选」后点缩略图勾选：「穿上」让下一次正文写进这身衣着（只这一次，之后跟着剧情走）；「去搭配」用选中的衣服搭一套，什么都没选就从整个衣柜挑。\n存过的搭配点 ⋯ → 编辑，可以改描述、填英文绘图 tag，或自己上传 1–4 张实拍配图。\n正文里有人换了衣服，「正在穿」会跟着变。\n试穿图用绘图引擎画，要花钱时先问你。\n放进来的照片在相册的「衣柜」里，试穿图在「衣柜试穿」里。';
+const HELP = '衣柜是你和这张卡的角色（角色 App 里的）的，点上面的头像换人。\n放进照片后，能看图的文字模型会认出名字、分类和描述；也可以在单品详情里自己写，还能补充正面、背面或细节图（最多 4 张），以及选填英文绘图 tag（穿上后正文出图会自动带入）。\n最上面可按 全部 / 女装 / 男装 / 单件 看：女装、男装里是整套（套装、连衣裙、礼服等），一次只能穿一套；单件（上衣、裤装、外套、配饰等）可以连点几件叠穿，也能搭在一套上面。下面一排先选风格（或配饰大类），再选品类；对齐的衣物可以同时属于多个风格。\n点图片直接穿上，再点一下脱下（套装换一套就替掉身上的整套；单件可连点几件叠穿）；点名字或长按菜单里的「查看」编辑单品详情。长按衣物打开快捷菜单，点「多选」后点缩略图勾选：「穿上」让下一次正文写进这身衣着（只这一次，之后跟着剧情走）；「去搭配」用选中的衣服搭一套，什么都没选就从整个衣柜挑。\n存过的搭配点 ⋯ → 编辑，可以改描述、填英文绘图 tag，或自己上传 1–4 张实拍配图。\n正文里有人换了衣服，「正在穿」会跟着变。\n试穿图用绘图引擎画，要花钱时先问你。\n放进来的照片在相册的「衣柜」里，试穿图在「衣柜试穿」里。';
 
 export function wardrobeApp(ctx) {
   const {api, win} = ctx, v = createView(ctx, 'wardrobe'), drafts = new Map(), recognizing = new Set();
@@ -34,7 +34,7 @@ export function wardrobeApp(ctx) {
   // owner: whose 衣柜 is open ('me' or 'role:<name>'); tab: 衣柜 or 搭配; picked: the pieces tapped (this owner's).
   let owner = 'me', tab = 'closet', picked = new Set(), all = {items: [], sets: [], wears: [], categories:[...WARDROBE_CATEGORIES], candidates:[]}, turn = 0, soon = 0, suggesting = false, drawing = false, saving = false;
   // Two-level classification like the old Outfit-Manager: top level is style (or accessory category), second level is 品类.
-  let catalogTop = '', catalogSub = '', closetTop = '', closetSub = '';
+  let catalogTop = '', catalogSub = '', closetTop = '', closetSub = '', closetCut = '';
   v.pagePath = () => catalogOpen ? ['catalog'] : [];
   v.root.addEventListener('scroll', scheduleThumbs, {passive: true});
   const me = () => api.userName?.() || '我';
@@ -47,6 +47,11 @@ export function wardrobeApp(ctx) {
   const validRefs = key => new Set([...all.items.filter(x => x.owner === key || x.shared), ...all.sets.filter(s => s.owner === key)].map(x => x.id));
   const categoryNames = () => all.categories || WARDROBE_CATEGORIES;
   const options = values => [['','全部'], ...[...new Set(values)].filter(Boolean).map(value => [value,value])];
+  // 整套（穿起来是一整身：套装、连衣裙、礼服·婚纱…）和单件（上衣、裤装、外套、配饰…）的划分。
+  // 女装 / 男装里是整套，只能穿一套；单件可以多件叠穿，也可以搭在一套上面。
+  const SET_CATEGORIES = new Set(['套装', '连衣裙', '礼服·婚纱', '睡衣·家居', '泳装', '运动服', '职业角色', '孕期·特殊']);
+  const isSetItem = x => !!x && SET_CATEGORIES.has(x.category);
+  const cutTabOf = x => isSetItem(x) ? (x.cut === '男装' ? '男装' : '女装') : '单件';
 
   // ---------- 分类（和老衣柜插件一致：一级风格 / 配饰大类，二级品类） ----------
   const STYLE_ORDER = ['轻奢', '甜系', '简约', '通勤', '学院风', '亚系', '纯欲', '国风', '洛丽塔', '功能款'];
@@ -84,7 +89,7 @@ export function wardrobeApp(ctx) {
     return topHtml + subHtml;
   }
   /** 通用衣柜导出当前筛选结果时，用的也是同一套分类条件。 */
-  const catalogueMatches = (items = all.items) => items.filter(x => x.shared && (!catalogCut || x.cut === catalogCut)
+  const catalogueMatches = (items = all.items) => items.filter(x => x.shared && (!catalogCut || cutTabOf(x) === catalogCut)
     && (!catalogAge || x.age === catalogAge) && matchCategory(x, catalogTop, catalogSub));
   const styleSelect = (key, selected, items) => styleTags(items).length ? field('风格标签',select(key, selected, options(styleTags(items)))) : '';
 
@@ -258,7 +263,7 @@ export function wardrobeApp(ctx) {
     <span class="wardrobe-hook" aria-hidden="true">${HANGER_HOOK_SVG}</span>
     ${x.photoId ? pictureButton(x) : textCard(x)}
     <button type="button" class="wardrobe-catalog-label" data-catalog-id="${esc(x.id)}"><strong>${esc(x.name)}</strong>
-    <small>${esc([x.category, x.cut || '未标款式'].filter(Boolean).join(' · '))}</small></button>${badge(x.id)}</div>`;
+    <small>${esc([x.category, cutTabOf(x)].filter(Boolean).join(' · '))}</small></button>${badge(x.id)}</div>`;
   let catalogOpen = false, ownerScroll = 0, catalogCut = '', catalogAge = '';
   // 一次只画一页（手机一次画上千张卡片 + 图片，会把页面内存撑爆）：底部「再显示」逐页追加。
   const PAGE_SIZE = 48;
@@ -266,7 +271,7 @@ export function wardrobeApp(ctx) {
   function catalogPage() {
     const items = all.items.filter(x => x.shared);
     if (catalogAge && !items.some(x => x.age === catalogAge)) catalogAge = '';
-    const base = items.filter(x => (!catalogCut || x.cut === catalogCut) && (!catalogAge || x.age === catalogAge));
+    const base = items.filter(x => (!catalogCut || cutTabOf(x) === catalogCut) && (!catalogAge || x.age === catalogAge));
     const tree = categoryTree(base);
     if (catalogTop && !tree.has(catalogTop)) { catalogTop = ''; catalogSub = ''; }
     if (catalogSub && !(tree.get(catalogTop)?.subs.has(catalogSub))) catalogSub = '';
@@ -274,15 +279,18 @@ export function wardrobeApp(ctx) {
     const shown = visible.slice(0, catalogLimit), rest = visible.length - shown.length;
     const more = rest > 0 ? `<button type="button" class="secondary wardrobe-more" data-action="more-catalog">再显示 ${Math.min(PAGE_SIZE, rest)} 件（还有 ${rest} 件）</button>` : '';
     const summary = [catalogTop, catalogSub, catalogCut, catalogAge].filter(Boolean).join(' · ');
-    const filters = categoryBars(base, catalogTop, catalogSub, tree, {top: 'catalog-top', sub: 'catalog-sub'})
-      + `<details class="wardrobe-refine" data-group="catalog-filters" ${catalogAge ? 'open' : ''}><summary>更多筛选${catalogAge ? ' · ' + esc(catalogAge) : ''}</summary>
-        ${field('年龄段', select('catalog-age', catalogAge, options(items.map(x => x.age))))}</details>`;
+    const ages = [...new Set(items.map(x => x.age).filter(Boolean))].sort();
+    const ageFilter = ages.length
+      ? `<details class="wardrobe-refine" data-group="catalog-filters" ${catalogAge ? 'open' : ''}><summary>更多筛选${catalogAge ? ' · ' + esc(catalogAge) : ''}</summary>
+        ${field('年龄段', select('catalog-age', catalogAge, options(ages)))}</details>`
+      : '';
+    const filters = categoryBars(base, catalogTop, catalogSub, tree, {top: 'catalog-top', sub: 'catalog-sub'}) + ageFilter;
     const groups = visible.length
       ? `<section class="wardrobe-rack-section" data-catalog-group="${esc(catalogTop)}">${groupTitle((summary || '全部') + ' · ' + visible.length + ' 件')}<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${shown.map(catalogTile).join('')}</div></div></section>${more}`
       : (items.length ? empty('没有符合筛选的衣物', '', 'hanger') + btn('catalog-reset','清除筛选','secondary') : empty('通用衣柜还是空的','','hanger'));
-    const tools = help('点 ⋯ 添加衣物或导入、导出衣柜包。上面先选风格/配饰，再选品类；点图片穿上/脱下，点名字查看和编辑，长按打开快捷菜单。')
+    const tools = help('点 ⋯ 添加衣物或导入、导出衣柜包。最上面按 全部/女装/男装/单件 筛：女装、男装里是整套（只能穿一套），单件（上衣、裤装、配饰等）可以多件叠穿、也能搭在一套上面。下面先选风格/配饰，再选品类；点图片穿上/脱下，点名字查看和编辑，长按打开快捷菜单。')
       + btn('catalog-menu', icon('more'), 'round-button', 'aria-label="通用衣柜操作" title="通用衣柜操作" aria-haspopup="dialog"');
-    const tabs = ['', '女装', '男装', '中性'].map(cut => seg('catalog-cut', cut, cut || '全部', catalogCut)).join('');
+    const tabs = ['', '女装', '男装', '单件'].map(cut => seg('catalog-cut', cut, cut || '全部', catalogCut)).join('');
     v.draw(heading('通用衣柜', tools, `Shared Wardrobe · ${items.length} 件`)
       + `<div class="segmented wardrobe-tabs" role="group" aria-label="衣物款式">${tabs}</div>`
       + filters + groups + (picked.size ? bar() : ''));
@@ -350,7 +358,8 @@ export function wardrobeApp(ctx) {
       ${hasEnglishTags(x.naiTags) && !x.photoId ? '<span class="wardrobe-todo">已存绘图标签</span>' : x.description || busy ? '' : '<span class="wardrobe-todo">待写描述</span>'}</div>`;
   }
   function closet(list) {
-    if (!list.length) return empty('衣柜还是空的', '点右上角的 ⋯ 添加衣物', 'hanger');
+    if (closetCut) list = list.filter(x => cutTabOf(x) === closetCut);
+    if (!list.length) return closetCut ? empty('这里没有符合的衣物', '', 'hanger') : empty('衣柜还是空的', '点右上角的 ⋯ 添加衣物', 'hanger');
     const tree = categoryTree(list);
     if (closetTop && !tree.has(closetTop)) { closetTop = ''; closetSub = ''; }
     if (closetSub && !(tree.get(closetTop)?.subs.has(closetSub))) closetSub = '';
@@ -395,7 +404,7 @@ export function wardrobeApp(ctx) {
   function render() {
     if (v.disposed) return;
     clearSetSwipes();
-    const nowKey = [owner, tab, catalogOpen ? '1' : '0', catalogTop, catalogSub, catalogCut, catalogAge, closetTop, closetSub].join('\u0001');
+    const nowKey = [owner, tab, catalogOpen ? '1' : '0', catalogTop, catalogSub, catalogCut, catalogAge, closetTop, closetSub, closetCut].join('\u0001');
     if (nowKey !== limitKey) { limitKey = nowKey; closetLimit = catalogLimit = PAGE_SIZE; }
     if (catalogOpen) return catalogPage();
     const list = owners();
@@ -409,7 +418,10 @@ export function wardrobeApp(ctx) {
     v.draw(heading('衣柜', help(HELP) + btn('wardrobe-menu', icon('more'), 'round-button', 'aria-label="衣柜操作" title="衣柜操作" aria-haspopup="dialog"'), `Wardrobe · ${items.length} 件`)
       + ownersRow(list) + libraryEntry + (wear ? wearCard(wear) : '')
       + `<div class="segmented wardrobe-tabs" role="group" aria-label="衣柜或搭配">${seg('tab', 'closet', '衣柜', tab)}${seg('tab', 'outfit', '搭配', tab)}</div>`
-      + (tab === 'closet' ? closet(items) + (picked.size ? bar() : '') : outfit(items, sets)));
+      + (tab === 'closet'
+        ? `<div class="segmented wardrobe-tabs wardrobe-cut-tabs" role="group" aria-label="衣物款式">${['', '女装', '男装', '单件'].map(cut => seg('closet-cut', cut, cut || '全部', closetCut)).join('')}</div>`
+          + closet(items) + (picked.size ? bar() : '')
+        : outfit(items, sets)));
     setSwipes = [...v.root.querySelectorAll('.wardrobe-sets')].map(list => mountSwipeList(list, {ctx, leftOnly:true,
       onAction:(action, id) => {
         const set = all.sets.find(s => s.id === id);
@@ -825,7 +837,9 @@ export function wardrobeApp(ctx) {
     await load();
     ctx.notify(who(key) + '穿上了，下一次正文会写进去');
   }
-  /** 点单品图：没穿就穿上（可连点几件叠穿），已穿就脱下这一件。编辑仍走点名字/长按菜单。 */
+  /** 点单品图：没穿就穿上，已穿就脱下这一件。
+   *  整套（套装/连衣裙/礼服…）= 单选，换一套会把身上的整套换掉；单件（上衣、裤装、配饰…）= 叠穿，可连点几件。
+   *  编辑仍走点名字/长按菜单。 */
   async function toggleWorn(id) {
     const item = all.items.find(x => x.id === id);
     if (!item) return;
@@ -843,7 +857,15 @@ export function wardrobeApp(ctx) {
       editItem(id);
       return;
     }
-    const current = wear && !wear.setId && Array.isArray(wear.items) ? wear.items.filter(x => all.items.some(i => i.id === x)) : [];
+    if (isSetItem(item)) {
+      // 整套只能单选：换上这一套，替换掉身上原来的整套/单件。
+      await api.setWardrobeWear({owner: key, text: item.description, items: [id], pieces: piecesOf([id])});
+      await load();
+      ctx.notify(who(key) + '穿上了');
+      return;
+    }
+    // 单件：叠在当前身上（包括当前整套的那几件，能同时保留）。
+    const current = Array.isArray(wear?.items) ? wear.items.filter(x => all.items.some(i => i.id === x)) : [];
     const ids = [...new Set([...current, id])];
     const pieces = piecesOf(ids);
     await api.setWardrobeWear({owner: key, text: pieces.map(p => p.description).join('；'), items: ids, pieces});
@@ -873,7 +895,7 @@ export function wardrobeApp(ctx) {
     if (action === 'wear') await wearItems([item], key);
     if (action === 'off') { await api.setWardrobeWear({owner:key, remove:id}); await load(); }
     if (action === 'candidate') await changeCandidate(key, id, !inCandidates);
-    if (action === 'select') { pressedClick = ''; picked.add(id); syncPicks(); }
+    if (action === 'select') { pressedClick = ''; addPicked(id); }
   }
   function showWear(wear) {
     ctx.dialog('正在穿', '<div class="group pad">' + wear.pieces.map(piece => '<p><strong>' + esc(piece.name) + '</strong><br>' + esc(piece.description) + '</p>').join('')
@@ -1037,9 +1059,21 @@ export function wardrobeApp(ctx) {
   }
 
   // ---------- taps ----------
-  function toggle(id) {
-    if (picked.has(id)) picked.delete(id); else picked.add(id);
+  /** 选一件进多选：套装只能选一套（再选另一套就把之前的套装换掉，单件保留）；单件可多选，也能和一套套装同选。 */
+  function addPicked(id) {
+    const item = all.items.find(x => x.id === id);
+    if (isSetItem(item)) {
+      for (const other of [...picked]) {
+        const x = all.items.find(y => y.id === other);
+        if (x && isSetItem(x)) picked.delete(other);
+      }
+    }
+    picked.add(id);
     syncPicks();
+  }
+  function toggle(id) {
+    if (picked.has(id)) { picked.delete(id); syncPicks(); return; }
+    addPicked(id);
   }
   let held, pressedClick = '', suppressTimer = 0;
   function cancelHold() {
@@ -1060,7 +1094,7 @@ export function wardrobeApp(ctx) {
     held = {id:event.pointerId, x:event.clientX, y:event.clientY, timer:win.setTimeout(() => {
       if (!v.root.contains(el)) return;
       pressedClick = id;
-      if (picked.size && !id.startsWith('wardrobe:set:')) { picked.add(id); syncPicks(); }
+      if (picked.size && !id.startsWith('wardrobe:set:')) addPicked(id);
       else heldMenu(id).catch(error => ctx.notify(error.message, {error:true}));
     }, 400)};
   });
@@ -1185,6 +1219,7 @@ export function wardrobeApp(ctx) {
         catalogAge = catalogCut = catalogTop = catalogSub = ''; render(); v.root.scrollTop = 0; break;
       case 'shared-settings': sharedSettings(); break;
       case 'catalog-cut': catalogCut = el.dataset.value; render(); break;
+      case 'closet-cut': closetCut = el.dataset.value; render(); break;
       case 'catalog-reset': catalogAge = catalogCut = catalogTop = catalogSub = ''; render(); break;
       case 'owners-all': ownersSheet(); break;
       case 'outfit-draw': await v.busy(el, tryOn); break;
