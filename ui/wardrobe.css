@@ -868,3 +868,17 @@
   .wardrobe-tryon{transition:none!important}
   .wardrobe-scan{animation:none!important}
 }
+
+/* 衣柜分页：底部「再显示 48 件」按钮（手机上不一次画上千张卡片） */
+.view[data-app=wardrobe] .wardrobe-more{
+  display:block;
+  width:100%;
+  margin:2px 0 20px;
+  min-height:44px;
+  padding:10px 16px;
+  border-radius:16px;
+  font-size:13px;
+  font-weight:800;
+  color:var(--accent-ink);
+  white-space:normal;
+}

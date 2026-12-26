@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.5.1",
+  "version": "4.5.2",
   "released": "2026-12-26",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.5.2",
+      "date": "2026-12-26",
+      "title": "衣柜手机端防崩溃：分页显示 + 缩略图只加载眼前几张",
+      "notes": [
+        "衣柜改成一次只画 48 件，滚到底自动加载下一页（也可点底部「再显示 48 件」），手机上不再一次画上千张卡片",
+        "缩略图只加载屏幕附近几张，滚过去就释放；手机上不再把原图解码塞进页面（只显示小缩略图）",
+        "修正打开衣柜仍可能卡死/整页刷新的问题"
+      ]
+    },
     {
       "version": "4.5.1",
       "date": "2026-12-26",
@@ -126,7 +136,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.5.1",
+      "version": "4.5.2",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

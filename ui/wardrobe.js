@@ -35,11 +35,8 @@ export function wardrobeApp(ctx) {
   let owner = 'me', tab = 'closet', picked = new Set(), all = {items: [], sets: [], wears: [], categories:[...WARDROBE_CATEGORIES], candidates:[]}, turn = 0, soon = 0, suggesting = false, drawing = false, saving = false;
   // Two-level classification like the old Outfit-Manager: top level is style (or accessory category), second level is 品类.
   let catalogTop = '', catalogSub = '', closetTop = '', closetSub = '';
-  // Lazy thumbnails: only cards near the screen load; scrolled-away images are released and the URL cache only drops
-  // ones no <img> is showing, so a 1500-piece wardrobe neither runs out of memory nor revokes images still on screen.
-  const photoUrls = new Map(), loadingThumbs = new Set(), PHOTO_URL_MAX = 320;
-  let thumbIO = null;
   v.pagePath = () => catalogOpen ? ['catalog'] : [];
+  v.root.addEventListener('scroll', scheduleThumbs, {passive: true});
   const me = () => api.userName?.() || '我';
   const who = (key = owner) => ownerName(key, me());
   const currentWear = (key = owner) => all.wears.find(w => w.owner === key);
@@ -91,12 +88,9 @@ export function wardrobeApp(ctx) {
     && (!catalogAge || x.age === catalogAge) && matchCategory(x, catalogTop, catalogSub));
   const styleSelect = (key, selected, items) => styleTags(items).length ? field('风格标签',select(key, selected, options(styleTags(items)))) : '';
 
-  // ---------- 缩略图：只加载屏幕附近的，滚出就释放；缓存只淘汰没在用的（不撤销屏幕上的图） ----------
-  function thumbInUse() {
-    const used = new Set();
-    for (const img of v.root.querySelectorAll('img[data-photo][src]')) used.add(img.dataset.photo);
-    return used;
-  }
+  // ---------- 缩略图：只加载屏幕附近的（按衣柜自身的滚动区判断），滚出就释放；缓存只淘汰没在用的，绝不撤销屏幕上的图 ----------
+  const photoUrls = new Map(), loadingThumbs = new Set(), PHOTO_URL_MAX = 320;
+  let thumbTimer = 0;
   function dropThumbUrl(id) {
     const url = photoUrls.get(id);
     if (!url) return;
@@ -105,7 +99,8 @@ export function wardrobeApp(ctx) {
   }
   function trimThumbs() {
     if (photoUrls.size <= PHOTO_URL_MAX) return;
-    const used = thumbInUse();
+    const used = new Set();
+    for (const img of v.root.querySelectorAll('img[data-photo][src]')) used.add(img.dataset.photo);
     for (const id of [...photoUrls.keys()]) {
       if (photoUrls.size <= PHOTO_URL_MAX) break;
       if (!used.has(id)) dropThumbUrl(id);
@@ -115,8 +110,9 @@ export function wardrobeApp(ctx) {
     if (!url || v.disposed || !img.isConnected) return;
     if (img.getAttribute('src') !== url) img.src = url;
   }
-  function releaseThumb(img) {
-    if (img.getAttribute('src')) img.removeAttribute('src');
+  function thumbNear(img, box) {
+    const r = img.getBoundingClientRect();
+    return r.bottom > box.top - 480 && r.top < box.bottom + 480;
   }
   function loadThumb(img) {
     const id = img.dataset.photo;
@@ -129,33 +125,48 @@ export function wardrobeApp(ctx) {
     }
     if (loadingThumbs.has(id)) return;
     loadingThumbs.add(id);
-    thumbBlob(api, {id}).then(blob => {
+    // 小图只取缩略图（api.photoThumb 自己会生成）；拿不到就不显示，绝不退回去解原图（手机会爆内存）
+    const ask = typeof api.photoThumb === 'function' ? api.photoThumb(id) : thumbBlob(api, {id});
+    Promise.resolve(ask).then(blob => {
       if (v.disposed || !blob) return;
       const url = photoUrls.get(id) || win.URL.createObjectURL(blob);
       photoUrls.delete(id); photoUrls.set(id, url);
+      if (!v.root.isConnected) return;
+      const box = v.root.getBoundingClientRect();
       for (const target of v.root.querySelectorAll('img[data-photo]')) {
-        if (target.dataset.photo === id && !target.getAttribute('src')) showThumb(target, url);
+        if (target.dataset.photo === id && !target.getAttribute('src') && thumbNear(target, box)) showThumb(target, url);
       }
       trimThumbs();
     }).catch(() => {}).finally(() => loadingThumbs.delete(id));
   }
-  function thumbObserver() {
-    if (thumbIO || typeof win.IntersectionObserver !== 'function') return thumbIO;
-    thumbIO = new win.IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const img = entry.target;
-        if (entry.isIntersecting) loadThumb(img);
-        else releaseThumb(img);
+  function syncThumbs() {
+    if (v.disposed || !v.root.isConnected) return;
+    const box = v.root.getBoundingClientRect();
+    if (!box.height) return;
+    for (const img of v.root.querySelectorAll('img[data-photo]')) {
+      if (thumbNear(img, box)) {
+        if (!img.getAttribute('src')) loadThumb(img);
+      } else if (img.getAttribute('src')) {
+        img.removeAttribute('src');
       }
-    }, {root: v.root, rootMargin: '480px 0px'});
-    return thumbIO;
+    }
+    trimThumbs();
   }
-  function observeThumb(img) {
-    const io = thumbObserver();
-    if (io) io.observe(img); else loadThumb(img);
+  /** 滚到接近底部就自动加载下一页（每页 48 件），免得上千件要一下全画出来。 */
+  function checkMore() {
+    if (v.disposed || !v.root.isConnected || !v.root.clientHeight) return;
+    if (v.root.scrollTop + v.root.clientHeight < v.root.scrollHeight - 280) return;
+    const more = v.root.querySelector('.wardrobe-more');
+    if (!more) return;
+    if (more.dataset.action === 'more-closet') { closetLimit += PAGE_SIZE; render(); }
+    else if (more.dataset.action === 'more-catalog') { catalogLimit += PAGE_SIZE; render(); }
+  }
+  function scheduleThumbs() {
+    if (thumbTimer || v.disposed) return;
+    thumbTimer = win.setTimeout(() => { thumbTimer = 0; syncThumbs(); checkMore(); }, 120);
   }
   function disposeThumbs() {
-    thumbIO?.disconnect(); thumbIO = null;
+    win.clearTimeout(thumbTimer); thumbTimer = 0;
     for (const url of photoUrls.values()) { try { win.URL.revokeObjectURL(url); } catch { /* 忽略 */ } }
     photoUrls.clear(); loadingThumbs.clear();
   }
@@ -249,6 +260,9 @@ export function wardrobeApp(ctx) {
     <button type="button" class="wardrobe-catalog-label" data-catalog-id="${esc(x.id)}"><strong>${esc(x.name)}</strong>
     <small>${esc([x.category, x.cut || '未标款式'].filter(Boolean).join(' · '))}</small></button>${badge(x.id)}</div>`;
   let catalogOpen = false, ownerScroll = 0, catalogCut = '', catalogAge = '';
+  // 一次只画一页（手机一次画上千张卡片 + 图片，会把页面内存撑爆）：底部「再显示」逐页追加。
+  const PAGE_SIZE = 48;
+  let closetLimit = PAGE_SIZE, catalogLimit = PAGE_SIZE, limitKey = '';
   function catalogPage() {
     const items = all.items.filter(x => x.shared);
     if (catalogAge && !items.some(x => x.age === catalogAge)) catalogAge = '';
@@ -257,12 +271,14 @@ export function wardrobeApp(ctx) {
     if (catalogTop && !tree.has(catalogTop)) { catalogTop = ''; catalogSub = ''; }
     if (catalogSub && !(tree.get(catalogTop)?.subs.has(catalogSub))) catalogSub = '';
     const visible = base.filter(x => matchCategory(x, catalogTop, catalogSub));
+    const shown = visible.slice(0, catalogLimit), rest = visible.length - shown.length;
+    const more = rest > 0 ? `<button type="button" class="secondary wardrobe-more" data-action="more-catalog">再显示 ${Math.min(PAGE_SIZE, rest)} 件（还有 ${rest} 件）</button>` : '';
     const summary = [catalogTop, catalogSub, catalogCut, catalogAge].filter(Boolean).join(' · ');
     const filters = categoryBars(base, catalogTop, catalogSub, tree, {top: 'catalog-top', sub: 'catalog-sub'})
       + `<details class="wardrobe-refine" data-group="catalog-filters" ${catalogAge ? 'open' : ''}><summary>更多筛选${catalogAge ? ' · ' + esc(catalogAge) : ''}</summary>
         ${field('年龄段', select('catalog-age', catalogAge, options(items.map(x => x.age))))}</details>`;
     const groups = visible.length
-      ? `<section class="wardrobe-rack-section" data-catalog-group="${esc(catalogTop)}">${groupTitle((summary || '全部') + ' · ' + visible.length + ' 件')}<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${visible.map(catalogTile).join('')}</div></div></section>`
+      ? `<section class="wardrobe-rack-section" data-catalog-group="${esc(catalogTop)}">${groupTitle((summary || '全部') + ' · ' + visible.length + ' 件')}<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${shown.map(catalogTile).join('')}</div></div></section>${more}`
       : (items.length ? empty('没有符合筛选的衣物', '', 'hanger') + btn('catalog-reset','清除筛选','secondary') : empty('通用衣柜还是空的','','hanger'));
     const tools = help('点 ⋯ 添加衣物或导入、导出衣柜包。上面先选风格/配饰，再选品类；点图片穿上/脱下，点名字查看和编辑，长按打开快捷菜单。')
       + btn('catalog-menu', icon('more'), 'round-button', 'aria-label="通用衣柜操作" title="通用衣柜操作" aria-haspopup="dialog"');
@@ -340,7 +356,9 @@ export function wardrobeApp(ctx) {
     if (closetSub && !(tree.get(closetTop)?.subs.has(closetSub))) closetSub = '';
     const bars = categoryBars(list, closetTop, closetSub, tree, {top: 'closet-top', sub: 'closet-sub'});
     const shown = list.filter(x => matchCategory(x, closetTop, closetSub));
-    return bars + (shown.length ? `<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${shown.map(tile).join('')}</div></div>` : empty('没有符合筛选的衣物', '', 'hanger'));
+    const slice = shown.slice(0, closetLimit), rest = shown.length - slice.length;
+    const more = rest > 0 ? `<button type="button" class="secondary wardrobe-more" data-action="more-closet">再显示 ${Math.min(PAGE_SIZE, rest)} 件（还有 ${rest} 件）</button>` : '';
+    return bars + (shown.length ? `<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${slice.map(tile).join('')}</div></div>${more}` : empty('没有符合筛选的衣物', '', 'hanger'));
   }
   const act = (key, name, label, style = '') => `<button type="button" class="select-act${style}" data-action="${key}">${icon(name)}<span>${label}</span></button>`;
   const bar = () => `<div class="select-bar wardrobe-bar" role="toolbar" aria-label="选中的衣服"><div class="select-head"><span data-picked-count>已选 ${picked.size} 件</span>${btn('pick-clear', '清空', 'text-button')}</div><div class="select-acts">${catalogOpen ? act('pick-wear', 'hanger', '穿上') : act('pick-wear', 'hanger', '穿上') + act('pick-outfit', 'wand', '去搭配')}${api.wardrobeDrawItems ? act('pick-draw', 'paint', '批量出图') : ''}${act('pick-delete', 'trash', '拿出衣柜', ' select-danger')}</div></div>`;
@@ -377,6 +395,8 @@ export function wardrobeApp(ctx) {
   function render() {
     if (v.disposed) return;
     clearSetSwipes();
+    const nowKey = [owner, tab, catalogOpen ? '1' : '0', catalogTop, catalogSub, catalogCut, catalogAge, closetTop, closetSub].join('\u0001');
+    if (nowKey !== limitKey) { limitKey = nowKey; closetLimit = catalogLimit = PAGE_SIZE; }
     if (catalogOpen) return catalogPage();
     const list = owners();
     if (!list.some(o => o.key === owner)) { owner = 'me'; picked = new Set(); }
@@ -405,8 +425,7 @@ export function wardrobeApp(ctx) {
   }
   /** 只加载屏幕附近的缩略图；滚远的图会被释放，滚回来再加载（不会把上千张图同时留在内存里）。 */
   function thumbs() {
-    if (v.disposed) return;
-    for (const img of v.root.querySelectorAll('img[data-photo]:not([src])')) observeThumb(img);
+    if (!v.disposed) syncThumbs();
   }
   async function load() {
     win.clearTimeout(soon);
@@ -1103,6 +1122,8 @@ export function wardrobeApp(ctx) {
         if (key === 'settings') await wardrobeSettings(ctx);
         break;
       }
+      case 'more-closet': closetLimit += PAGE_SIZE; render(); break;
+      case 'more-catalog': catalogLimit += PAGE_SIZE; render(); break;
       case 'tab': tab = el.dataset.value; render(); break;
       case 'mode': d.mode = el.dataset.value; render(); break;
       case 'item-edit':
