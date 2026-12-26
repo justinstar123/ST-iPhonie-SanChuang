@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.5.0",
+  "version": "4.5.1",
   "released": "2026-12-26",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.5.1",
+      "date": "2026-12-26",
+      "title": "修复打开衣柜导致页面崩溃刷新",
+      "notes": [
+        "修复打开衣柜时把整页撑崩、酒馆页面整页刷新：缩略图改为只加载视口附近的，滚出视口就释放，缓存只淘汰没在显示的（绝不撤销屏幕上的图）",
+        "缩略图加载改为以衣柜滚动区为基准，不再在后台把上千张图一次性排队加载"
+      ]
+    },
     {
       "version": "4.5.0",
       "date": "2026-12-26",
@@ -117,7 +126,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.5.0",
+      "version": "4.5.1",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

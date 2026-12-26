@@ -39,7 +39,7 @@ const LOADERS = {
   picbook: () => import('./book.js').then(m => m.bookApp), indie: () => import('./indie.js').then(m => m.indieApp),
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
-  wardrobe: () => import('./wardrobe.js?v=20261226a').then(m => m.wardrobeApp),
+  wardrobe: () => import('./wardrobe.js?v=20261226b').then(m => m.wardrobeApp),
   generator: () => import('./generator.js').then(m => m.generatorApp),
   oracle: () => import('./plugin-host.js?v=20261226a').then(m => m.oracleApp),
   baibai: () => import('./plugin-host.js?v=20261226a').then(m => m.baibaiApp),
