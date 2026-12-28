@@ -536,3 +536,24 @@
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 
+
+/* ---------- 二创：柏宝绘生成头像按钮（新 U 设置里） ---------- */
+.view[data-app=gaga] .pf-avatar-draw {
+  width: 100%;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.view[data-app=gaga] .pf-avatar-draw-status {
+  display: block;
+  min-height: 16px;
+  margin-top: 4px;
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.view[data-app=gaga] .pf-avatar-draw-status:empty {
+  display: none;
+}

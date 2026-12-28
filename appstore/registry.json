@@ -1,11 +1,22 @@
 {
   "schema": 1,
-  "version": "4.6.0",
-  "released": "2026-12-26",
+  "version": "4.7.0",
+  "released": "2026-12-28",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.7.0",
+      "date": "2026-12-28",
+      "title": "嘎嘎人设：人设生成后自动用柏宝绘生成头像",
+      "notes": [
+        "嘎嘎人设生成完成后，自动把这份人设（姓名、外貌、气质）写成绘图提示词，交给柏宝绘画一张头像",
+        "画好的头像自动填进「新 U 设置」的头像预览；点「保存为新 U」时作为头像一起上传保存",
+        "「新 U 设置」新增「🎨 用柏宝绘生成头像」按钮：可随时手动重画；换候选姓名后再点即可按新名字重画",
+        "用柏宝绘公开接口出图（复用它的并发闸门/重试）；柏宝绘没配好或不可用时只提示，不影响保存人设"
+      ]
+    },
     {
       "version": "4.6.0",
       "date": "2026-12-26",
@@ -147,7 +158,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.6.0",
+      "version": "4.7.0",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
@@ -221,7 +232,8 @@
       "customizations": [
         "界面文案精简",
         "分段按钮改弹性布局，窄屏不再左右出界；标签不换行",
-        "套用 phone-skin.css 小手机皮肤 + 宿主 shim"
+        "套用 phone-skin.css 小手机皮肤 + 宿主 shim",
+        "人设输出后自动用柏宝绘公开接口生成头像（新 U 设置里可手动重画），保存为新 U 时一起上传"
       ],
       "upstream": "puppyyoho/gaga-persona-generator",
       "upstreamBaseline": {

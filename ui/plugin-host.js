@@ -126,7 +126,7 @@ export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
   ensureStyle('../plugins/gaga/style.css');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=20261225i').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=20261228a').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;

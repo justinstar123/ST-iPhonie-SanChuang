@@ -116,6 +116,7 @@ const state = {
     streamAbortController: null,
     structuredResult: null,
     selectedCandidateIndex: 0,
+    generatedAvatar: null,
     resultView: 'persona',
     capabilities: null,
     secretRuntime: null,
@@ -1021,6 +1022,8 @@ function createStaticUi() {
                             <img width="48" height="48" alt="新 U 头像预览" id="pf-avatar-preview" src="${FAB_ICON_URL}">
                             <label class="pf-mini-button pf-avatar-upload">更换头像<input id="pf-persona-avatar" type="file" accept="image/png,image/jpeg,image/webp"></label>
                         </div>
+                        <button type="button" class="pf-mini-button pf-avatar-draw" id="pf-avatar-draw" title="按这份人设让柏宝绘直接画一张头像">🎨 用柏宝绘生成头像</button>
+                        <small id="pf-avatar-draw-status" class="pf-avatar-draw-status" aria-live="polite"></small>
                         <button type="button" class="pf-mini-button" id="pf-save-groups" hidden>选择分组</button>
                         <small id="pf-save-summary"></small>
                         <button type="button" class="pf-primary-button" id="pf-save-persona">保存为新 U</button>
@@ -1697,6 +1700,215 @@ function syncControlsFromSettings() {
     syncApiConnectionUi();
 }
 
+// ---------- 二创：人设输出后，用柏宝绘按这份人设画一张头像 ----------
+let avatarDrawing = false;
+let avatarDrawEpoch = 0;
+
+/** 把结构化人设里的值（字符串 / 数组 / 嵌套对象）压成一段可读文字。 */
+function personaAvatarText(value) {
+    if (value == null) return '';
+    if (typeof value === 'string') return value.replace(/\s+/g, ' ').trim();
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value)) return value.map(personaAvatarText).filter(Boolean).join('，');
+    if (typeof value === 'object') {
+        return Object.entries(value).map(([key, val]) => {
+            const text = personaAvatarText(val);
+            if (!text) return '';
+            return key === '姓名' || key === '别名' ? text : `${key}：${text}`;
+        }).filter(Boolean).join('；');
+    }
+    return '';
+}
+
+/** 从当前人设结果里挑出画头像要用的：姓名、基本身份、外貌与体型（含特征）、性格气质。 */
+function personaAvatarBrief(result = state.structuredResult, index = state.selectedCandidateIndex) {
+    const candidate = result?.candidates?.[index] || result?.candidates?.[0] || {};
+    const profile = result?.profile || {};
+    const name = String(candidate.name || '').trim() || '角色';
+    let identity = '', vibe = '';
+    const lookParts = [];
+    for (const [key, value] of Object.entries(profile)) {
+        const text = personaAvatarText(value);
+        if (!text) continue;
+        if (/基本身份/.test(key)) identity = identity || text;
+        else if (/外貌|体型|身高|发|瞳|肤|疤痕|纹身|特殊特征|特征/.test(key)) lookParts.push(text);
+        else if (/性格/.test(key) && !vibe) vibe = text;
+    }
+    const brief = {
+        name,
+        identity: identity.slice(0, 220),
+        look: lookParts.join('；').slice(0, 430),
+        vibe: vibe.slice(0, 110),
+    };
+    brief.key = [brief.name, brief.identity, brief.look, brief.vibe].join('|');
+    return brief;
+}
+
+function setAvatarDrawStatus(text) {
+    const el = state.overlay?.querySelector('#pf-avatar-draw-status');
+    if (el) el.textContent = text || '';
+}
+
+function setAvatarDrawBusy(busy) {
+    const button = state.overlay?.querySelector('#pf-avatar-draw');
+    if (!button) return;
+    button.disabled = busy;
+    button.textContent = busy ? '柏宝绘正在画头像…' : '🎨 用柏宝绘生成头像';
+}
+
+/** 当前人设换了（重新生成、换候选名、载入历史）后，旧头像就不算数了：清掉预览，回到默认图标。 */
+function syncGeneratedAvatar() {
+    const generated = state.generatedAvatar;
+    if (!generated) return;
+    if (state.structuredResult && generated.key === personaAvatarBrief().key) return;
+    state.generatedAvatar = null;
+    const root = state.overlay;
+    if (!root) return;
+    const preview = root.querySelector('#pf-avatar-preview');
+    const input = root.querySelector('#pf-persona-avatar');
+    if (preview && !input?.files?.length) {
+        if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+        preview.src = FAB_ICON_URL;
+    }
+    setAvatarDrawStatus('');
+}
+
+/** 等柏宝绘的公开接口（它跑在酒馆主页面里；小手机是嵌进酒馆的 iframe，要跨过去拿）。 */
+function baiBaiApi() {
+    try {
+        const top = window.top || window.parent;
+        const api = top?.STBaiBaiImage;
+        return api && typeof api.generate === 'function' ? api : null;
+    } catch { return null; }
+}
+
+function waitForBaiBai(ms = 8000) {
+    const found = baiBaiApi();
+    if (found) return Promise.resolve(found);
+    return new Promise(resolve => {
+        const started = Date.now();
+        const timer = setInterval(() => {
+            const api = baiBaiApi();
+            if (api || Date.now() - started >= ms) { clearInterval(timer); resolve(api); }
+        }, 400);
+    });
+}
+
+/** 按当前人设让柏宝绘画一张头像：画好后填进「新 U 设置」的头像预览，保存时一起上传。 */
+async function drawPersonaAvatar({ auto = false } = {}) {
+    if (avatarDrawing) return;
+    const result = state.structuredResult;
+    if (!result) {
+        if (!auto) notify('warning', '请先完成人设生成');
+        return;
+    }
+    const index = state.selectedCandidateIndex || 0;
+    const brief = personaAvatarBrief(result, index);
+    const api = await waitForBaiBai(auto ? 3000 : 8000);
+    if (!api) {
+        if (!auto) notify('warning', '柏宝绘还没准备好：先打开一次「柏宝绘」App 或刷新酒馆再试');
+        setAvatarDrawStatus(auto ? '' : '柏宝绘还没准备好');
+        return;
+    }
+    try {
+        const status = typeof api.getBackendStatus === 'function' ? api.getBackendStatus() : null;
+        if (status && status.configured === false) {
+            notify('warning', '柏宝绘还没配好出图：' + (status.reason || '请到柏宝绘里设置渠道'));
+            setAvatarDrawStatus('柏宝绘未配置出图');
+            return;
+        }
+    } catch { /* 旧版柏宝绘没有这个检查，继续试 */ }
+
+    const epoch = ++avatarDrawEpoch;
+    avatarDrawing = true;
+    setAvatarDrawBusy(true);
+    setAvatarDrawStatus('正在用柏宝绘画头像…');
+    try {
+        // 1) 先让嘎嘎现在用的模型把这身设定写成英文绘图 tag（头像模型只认 tag；失败就用兜底 tag）
+        let tags = '';
+        try {
+            const request = generateWithCurrentConnection(getContext(), {
+                systemPrompt: '你是熟练的 NovelAI / Stable Diffusion 出图提示词助手。请根据角色设定，写一张「角色头像」的英文 tag 提示词。只输出一行逗号分隔的英文 tag：不要中文、不要解释、不要换行、不要引号。开头用 1girl 或 1boy（必选一个），接着 solo, portrait, upper body, looking at viewer, simple background；再按设定写发型发色、瞳色、肤色、气质，以及和头像有关的衣着配饰；结尾加 best quality, amazing quality, very aesthetic。最多 45 个 tag。',
+                prompt: [
+                    `姓名：${brief.name}`,
+                    brief.identity ? `基本身份：${brief.identity}` : '',
+                    brief.look ? `外貌与体型：${brief.look}` : '',
+                    brief.vibe ? `气质：${brief.vibe}` : '',
+                ].filter(Boolean).join('\n'),
+                maxTokens: 260,
+            }).catch(() => null);
+            const answer = await Promise.race([
+                request,
+                new Promise(resolve => setTimeout(() => resolve(null), 25000)),
+            ]);
+            tags = String(answer?.text || '').replace(/\s+/g, ' ').trim();
+        } catch { tags = ''; }
+        if (epoch !== avatarDrawEpoch) return;
+        if (!/[a-zA-Z]{3,}/.test(tags)) {
+            const female = !/性别[:：]\s*男/.test(brief.identity) && /性别[:：]\s*女|女性|少女|女孩|女子/.test(brief.identity);
+            tags = [
+                female ? '1girl' : '1boy',
+                'solo', 'portrait', 'upper body', 'looking at viewer', 'simple background',
+                'best quality', 'amazing quality', 'very aesthetic',
+            ].join(', ');
+        }
+
+        // 2) 交给柏宝绘出图（它自己管并发与重试）；只传英文 tag，不传中文自然语言，
+        //    免得 ComfyUI 的「简单工作流」拿自然语言顶掉 tag 提示词。
+        const response = await api.generate({
+            prompt: tags,
+            negative: 'worst quality, low quality, lowres, bad anatomy, bad hands, extra fingers, text, watermark, signature, multiple people, multiple views, cropped, out of frame',
+            size: 'portrait',
+            character: brief.name,
+        }, {
+            onProgress: progress => {
+                if (epoch !== avatarDrawEpoch) return;
+                const phase = progress?.phase;
+                if (phase === 'queued') setAvatarDrawStatus('柏宝绘排队中…');
+                else if (phase === 'queued-remote') setAvatarDrawStatus(progress?.ahead > 0 ? `柏宝绘排队中（前面还有 ${progress.ahead} 张）…` : '柏宝绘正在画头像…');
+                else if (phase === 'generating') setAvatarDrawStatus('柏宝绘正在画头像…');
+                else if (phase === 'retrying') setAvatarDrawStatus('被限流了，柏宝绘正在自动重试…');
+                else if (phase === 'saving') setAvatarDrawStatus('正在保存头像…');
+            },
+        });
+        if (epoch !== avatarDrawEpoch) return;
+        // 画的过程中人设又变了（重新生成 / 换候选名 / 载入历史）：这张旧头像不要了
+        if (!state.structuredResult || personaAvatarBrief().key !== brief.key) { setAvatarDrawStatus(''); return; }
+        const dataUrl = String(response?.dataUrl || '');
+        if (!dataUrl.startsWith('data:image/')) throw new Error('柏宝绘没有返回图片');
+        const blob = await (await fetch(dataUrl)).blob();
+        const kind = String(response.format || 'png').toLowerCase() === 'jpeg' ? 'jpg' : String(response.format || 'png').toLowerCase();
+        const file = new File([blob], `avatar-${Date.now()}.${kind || 'png'}`, { type: blob.type || 'image/png' });
+        if (epoch !== avatarDrawEpoch) return;
+
+        // 3) 填进「新 U 设置」的头像：预览换成它，保存为新 U 时用它上传
+        state.generatedAvatar = { key: brief.key, file, dataUrl };
+        const root = state.overlay;
+        const input = root?.querySelector('#pf-persona-avatar');
+        const preview = root?.querySelector('#pf-avatar-preview');
+        if (input) input.value = '';
+        if (preview) {
+            if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+            preview.src = dataUrl;
+        }
+        setAvatarDrawStatus('柏宝绘头像画好了，点「保存为新 U」会一起存上');
+        if (!auto) notify('success', '柏宝绘头像画好了');
+    } catch (error) {
+        if (epoch !== avatarDrawEpoch) return;
+        if (error?.code === 'aborted') { setAvatarDrawStatus('已取消'); return; }
+        const message = error?.code === 'not_configured'
+            ? (error.message || '柏宝绘还没配好出图')
+            : (error?.message || String(error));
+        setAvatarDrawStatus('头像没画出来：' + message);
+        notify('error', '柏宝绘头像没画出来：' + message);
+    } finally {
+        if (epoch === avatarDrawEpoch) {
+            avatarDrawing = false;
+            setAvatarDrawBusy(false);
+        }
+    }
+}
+
 function bindUiEvents() {
     const root = state.overlay;
     bindHistoryUi(root);
@@ -1733,7 +1945,12 @@ function bindUiEvents() {
     avatar.onchange = () => {
         if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
         preview.src = avatar.files.length ? URL.createObjectURL(avatar.files[0]) : FAB_ICON_URL;
+        // 手动换了头像：之前柏宝绘生成的那张就不用了
+        if (avatar.files.length) { state.generatedAvatar = null; setAvatarDrawStatus(''); }
     };
+    root.querySelector('#pf-avatar-draw')?.addEventListener('click', () => {
+        drawPersonaAvatar().catch(error => notify('error', error?.message || String(error)));
+    });
     let saved;
     root.querySelector('#pf-save-persona').onclick = async event => {
         const result = state.structuredResult;
@@ -1741,7 +1958,9 @@ function bindUiEvents() {
         const index = state.selectedCandidateIndex;
         const name = result.candidates[index]?.name;
         if (!name) return notify('warning', '请先选择候选姓名');
-        const file = avatar.files[0];
+        const generated = state.generatedAvatar && state.generatedAvatar.key === personaAvatarBrief(result, index).key
+            ? state.generatedAvatar : null;
+        const file = avatar.files[0] || generated?.file || null;
         const selectedGroups = personaGroups?.getDraft();
         const format = ensureSettings().lastOutputFormat || 'natural';
         const button = event.currentTarget;
@@ -3792,6 +4011,9 @@ async function generatePersona() {
 
     state.generating = true;
     const generationId = ++state.generationEpoch;
+    // 二创：重新生成时作废还在画的旧头像
+    avatarDrawEpoch++;
+    avatarDrawing = false;
     setLoading(true);
 
     try {
@@ -3911,6 +4133,13 @@ async function generatePersona() {
                 : '当前 API 类型未提供独立流式接口，已使用普通生成');
         }
         renderCurrentResult((options.mode === 'refine' ? '当前 U 优化完成 · ' : '') + notes.join(' · '));
+        // 二创：人设输出后，自动让柏宝绘按这份人设画一张头像（失败不弹错，可点「用柏宝绘生成头像」重试）
+        if (options.mode !== 'refine') {
+            setTimeout(() => {
+                if (state.generationEpoch !== generationId || !state.structuredResult || avatarDrawing) return;
+                drawPersonaAvatar({ auto: true }).catch(() => {});
+            }, 80);
+        }
     } catch (error) {
         if (generationId !== state.generationEpoch) return;
         console.error(`[${DISPLAY_NAME}] Generation failed`, error);
@@ -4372,6 +4601,7 @@ function renderCurrentResult(meta = '生成完成，可切换姓名和输出格�
     renderCandidateButtons();
     setResult(text, meta);
     updateResultView();
+    syncGeneratedAvatar();
 }
 
 function setLoading(loading) {
