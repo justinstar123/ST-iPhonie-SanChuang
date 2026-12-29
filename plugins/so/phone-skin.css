@@ -75,12 +75,12 @@
   display: none !important;
 }
 
-/* 顶部标题：换成小手机原生大标题风格（眉题 + 大标题 + 工具圆钮一排） */
+/* 顶部：隐藏「故事神谕」标题行（省出一整行高度给聊天内容），只留一排扁平方形小标签按钮 */
 .view[data-app=oracle] #so-header {
   display: block !important;
   background: transparent !important;
   border-bottom: 0 !important;
-  padding: 14px 16px 6px !important;
+  padding: 4px 12px 6px !important;
   min-height: 0 !important;
   height: auto !important;
   cursor: default !important;
@@ -90,67 +90,21 @@
 }
 
 .view[data-app=oracle] #so-title {
-  display: flex !important;
-  align-items: center !important;
-  flex-wrap: wrap !important;
-  gap: 2px 8px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  overflow: visible !important;
-  white-space: normal !important;
-  color: var(--ink2) !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
+  display: none !important;
 }
 
-.view[data-app=oracle] #so-title .so-brand-name {
-  color: var(--ink) !important;
-  font-size: 26px !important;
-  font-weight: 900 !important;
-  letter-spacing: .02em !important;
-  text-transform: none !important;
-}
-
-.view[data-app=oracle] #so-title > .fa-moon,
-.view[data-app=oracle] #so-title > i {
-  color: var(--accent-btn) !important;
-  font-size: 18px !important;
-  filter: none !important;
-}
-
-.view[data-app=oracle] #so-title #so-mode-badge {
-  color: var(--ink2) !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
-  letter-spacing: .02em !important;
-  opacity: .9 !important;
-  white-space: nowrap !important;
-  word-break: keep-all !important;
-}
-
-.view[data-app=oracle] #so-title :is(#so-diag-pill, #so-lb-pill, #so-adv-pill) {
-  padding: 2px 8px !important;
-  border-radius: 999px !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
-  white-space: nowrap !important;
-  word-break: keep-all !important;
-}
-
-/* 工具按钮：浅色小圆钮；全部排在一行（清空已收进「⋯」、全屏按钮已删，剩下 6 颗放得下） */
+/* 工具按钮：扁平方形小标签（34×30，比原来的 38px 圆钮更矮）；全部排在一行 */
 .view[data-app=oracle] #so-header-btns {
   display: flex !important;
   flex-wrap: nowrap !important;
   justify-content: flex-start !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 8px !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
-  margin-top: 8px !important;
-  padding: 2px 0 4px !important;
+  margin-top: 0 !important;
+  padding: 0 !important;
   overflow: visible !important;
 }
 
@@ -221,21 +175,46 @@
   color: var(--accent-ink) !important;
 }
 
-.view[data-app=oracle] #so-header-btns .so-iconbtn {
-  flex: 0 0 38px !important;
-  width: 38px !important;
-  height: 38px !important;
-  border-radius: 999px !important;
+.view[data-app=oracle] #so-header-btns .so-iconbtn:not(.so-tools-item) {
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
   border: 0 !important;
   background: var(--card) !important;
   color: var(--accent-ink) !important;
   opacity: 1 !important;
   box-shadow: inset 0 0 0 1.5px var(--line) !important;
-  font-size: 16px !important;
+  font-size: 14px !important;
+}
+
+/* 模式开启时标签变蓝底，替代已隐藏的标题旁小胶囊提示 */
+.view[data-app=oracle] #so-header-btns .so-iconbtn:is(.so-adv-active, .so-lb-active, .so-diag-active, .so-fix-active, .so-thr-active):not(.so-tools-item) {
+  background: var(--accent-soft) !important;
+  color: var(--accent-btn) !important;
+  box-shadow: inset 0 0 0 1.5px var(--accent-btn) !important;
 }
 
 .view[data-app=oracle] #so-header-btns .so-hdr-div {
   flex: 0 0 auto;
+}
+
+/* 底部输入栏：字号提到 16px 防止 iPhone 聚焦自动放大页面（放大后容易错位遮挡）；
+   底部留白避开小手机 home-indicator 横条与 Safari 底部工具栏 */
+.view[data-app=oracle] #so-footer {
+  padding: 6px 10px calc(env(safe-area-inset-bottom, 0px) + 26px) !important;
+  background: var(--bg) !important;
+  border-top: 1px solid var(--line) !important;
+}
+
+.view[data-app=oracle] #so-input {
+  font-size: 16px !important;
+  line-height: 1.4 !important;
+  min-height: 44px !important;
+  padding: 8px 12px !important;
+  background: var(--card) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
 }
 
 /* 窗口右下角的拖拽缩放把手：整页布局用不上 */

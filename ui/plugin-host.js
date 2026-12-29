@@ -61,7 +61,11 @@ export function installPluginShims(ctx) {
 }
 
 function ensureStyle(href) {
-  if (document.head.querySelector(`link[rel="stylesheet"][href="${href}"]`)) return;
+  const full = new URL(href, document.baseURI);
+  for (const old of document.head.querySelectorAll('link[rel="stylesheet"]')) {
+    if (old.href === full.href) return;
+    if (old.href && new URL(old.href).pathname === full.pathname) old.remove();
+  }
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = href;

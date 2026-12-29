@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.0",
+  "version": "4.9.1",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.1",
+      "date": "2026-12-29",
+      "title": "故事神谕：去掉标题行、按钮改扁平方形小标签，修复输入框遮挡",
+      "notes": [
+        "小手机里的故事神谕不再显示「故事神谕 · 模型名」那一行，整排省下来给聊天内容",
+        "6 个工具按钮改成 34×30 的扁平方形小标签，顶部只剩窄窄一排；当前模式开启时按钮会变蓝框蓝底提示",
+        "修复底部输入框被挤、被挡：输入框字号提到 16px（避免 iPhone 一点输入就自动放大页面导致错位遮挡），底部留白避开小手机横条和浏览器工具栏"
+      ]
+    },
     {
       "version": "4.9.0",
       "date": "2026-12-29",
@@ -221,7 +231,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.0",
+      "version": "4.9.1",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
