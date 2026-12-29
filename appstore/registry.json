@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.12",
+  "version": "4.9.13",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.13",
+      "date": "2026-12-29",
+      "title": "三灯胶囊再短三分之一并紧贴屏幕边缘",
+      "notes": [
+        "三灯胶囊上下总高度由约 59px 缩短到约 39px（缩短约 1/3），三颗灯保持 5×5 圆点与清晰间距",
+        "去掉胶囊与屏幕边缘之间的 6px 空隙，改为 0 缝紧贴屏幕左/右边缘"
+      ]
+    },
     {
       "version": "4.9.12",
       "date": "2026-12-29",
@@ -334,7 +343,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.12",
+      "version": "4.9.13",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

@@ -9,7 +9,7 @@
 //         · 生图区：独立可拖动的 #sttts-draw-win 小窗
 // 不碰神谕计时器与元数据写入；自动推进开关仍直接点神谕自己的按钮（display:none 不影响程序 click）。
 
-import { createDrawFloat } from './draw-float.js?v=4.9.12';
+import { createDrawFloat } from './draw-float.js?v=4.9.13';
 
 const SEQ_KEY = 'storyOracle_seq';
 const SO_SETTINGS = 'storyOracle';

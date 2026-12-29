@@ -93,12 +93,12 @@
 #sttts-floating .float[data-form=bar] .hint.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#sttts-floating .float,#sttts-floating .orb,#sttts-floating .edge-mark,#sttts-floating .spark,#sttts-floating .hint,#sttts-floating .orb svg.wave{transition:none}#sttts-floating .pulse,#sttts-floating .shine{animation:none!important}}
 
-/* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，纤细版宽 11px、三颗灯同为 5×5 圆点、上下高度仍约 59px，可拖动换位置） ---- */
-#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:11px;margin:0;padding:8px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
+/* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，纤细短款宽 11px、高约 39px、三颗灯同为 5×5 圆点、0 缝贴屏幕边缘，可拖动换位置） ---- */
+#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:11px;margin:0;padding:5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
 #sttts-floating .float-dots.is-dragging{cursor:grabbing;opacity:.88;box-shadow:0 8px 20px rgba(10,20,40,.34)}
 #sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;width:5px;height:5px;min-width:5px;min-height:5px;padding:0;display:block;border-radius:50%;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
-/* 手指点按热区放大到 16×16（不改变圆点本身 5×5 外观，热区互不重叠） */
-#sttts-floating .fdot:after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%}
+/* 手指点按热区（不改变圆点本身 5×5 外观，14×10 互不重叠） */
+#sttts-floating .fdot:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:10px;transform:translate(-50%,-50%);border-radius:50%}
 #sttts-floating .fdot:active{transform:scale(.86)}
 /* 上：神谕状态（与下两灯同为 5×5 圆点：绿=自动推进中，灰=暂停/跑完，暗=未开启；拍数看悬停与二级卡片） */
 #sttts-floating .fbeat{background:rgba(255,255,255,.22)}
