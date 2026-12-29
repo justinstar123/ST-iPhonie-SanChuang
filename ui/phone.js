@@ -956,8 +956,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     silence.toggle();
     paintSilenceUI();
     if (silence.isPlaying()) notify('Silence Player 已开启：循环静音防后台休眠，关掉小手机也会继续（再点这块小组件关闭）');
-    else if (silence.error()) notify(silence.error(), {error: true});
-    else notify('正在启动 Silence Player……如果声音没出来，再点一下这块小组件');
+    else notify('Silence Player 已关闭');
   }
   function paintSilenceUI() {
     renderWidgets('playing');
@@ -969,7 +968,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       if (line) line.textContent = on ? '运行中 · 防后台休眠已开启（点一下关闭）' : '未开启 · 点一下开启（循环静音保活）';
     }
   }
-  const unsubSilence = silence.subscribe(() => { if (!disposed) paintSilenceUI(); });
+  const unsubSilence = silence.subscribe((on, err) => { if (disposed) return; paintSilenceUI(); if (err) notify(err, {error: true}); });
 
   function renderWidgets(only = null) {
     const playing = (!only || only === 'playing') ? $('[data-widget=playing]') : null;

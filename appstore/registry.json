@@ -1,11 +1,19 @@
 {
   "schema": 1,
-  "version": "4.9.4",
+  "version": "4.9.5",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.5",
+      "date": "2026-12-29",
+      "title": "Silence Player 播放失败即时报错提示",
+      "notes": [
+        "若静音音频播放被浏览器拒绝或加载失败，小组件右下角提示会立即给出具体原因，不会停在「正在启动」"
+      ]
+    },
     {
       "version": "4.9.4",
       "date": "2026-12-29",
@@ -261,7 +269,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.4",
+      "version": "4.9.5",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
