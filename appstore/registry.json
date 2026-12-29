@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.6",
+  "version": "4.9.7",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.7",
+      "date": "2026-12-29",
+      "title": "修复悬浮状态点与小卡片隐藏失效、长按弹不出卡片的问题",
+      "notes": [
+        "修复 all:initial 覆盖浏览器默认 hidden 样式导致小圆点和小卡片在后台一直占位显示的问题，现在隐藏就是真隐藏",
+        "修复剧情舞台开着等场景下长按悬浮球小卡片一闪就收起的问题；未开启序列时小点不再写入多余的 undefined 文字"
+      ]
+    },
     {
       "version": "4.9.6",
       "date": "2026-12-29",
@@ -279,7 +288,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.6",
+      "version": "4.9.7",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

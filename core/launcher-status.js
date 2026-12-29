@@ -155,6 +155,8 @@ export function createLauncherStatus(floating, opts = {}) {
     return { busy, text, hasTrigger, r3Busy, phoneCount };
   }
 
+  function positionCardWhenClosedReset() { lastPosKey = ''; }
+
   function positionCard() {
     if (!cardOpen || card.hidden) return;
     const r = floating.orb.getBoundingClientRect();
@@ -181,7 +183,7 @@ export function createLauncherStatus(floating, opts = {}) {
       beatEl.dataset.state = so.mode === 'running' ? 'running' : 'grey';
       beatEl.classList.toggle('is-pulse', !!so.pulse && so.mode === 'running');
       const nEl = beatEl.querySelector('.fn');
-      if (nEl) nEl.textContent = so.mode === 'done' ? '✓' : String(so.num);
+      if (nEl) nEl.textContent = so.mode === 'done' ? '✓' : (so.num ? String(so.num) : '');
       beatEl.classList.toggle('is-check', so.mode === 'done');
       beatEl.title = `${so.title}（点我看详情）`;
       drawEl.hidden = !draw.busy;
@@ -189,9 +191,9 @@ export function createLauncherStatus(floating, opts = {}) {
       dotsWrap?.setAttribute('data-empty', beatEl.hidden && drawEl.hidden ? 'true' : 'false');
     }
 
-    if (!cardOpen) return;
     card.dataset.theme = floating.box?.dataset.theme || 'light';
-    if (opts.panelOpen?.() || floating.covered || floating.dead) { closeCard(); return; }
+    if (!cardOpen) { positionCardWhenClosedReset(); return; }
+    if (opts.panelOpen?.() || floating.dead) { closeCard(); return; }
 
     const beatKey = so.beats ? so.beats.join(',') + '@' + so.cursor : 'none';
     const cardSig = [so.mode, so.num, so.total, so.label || '', beatKey, draw.busy, draw.text, draw.hasTrigger].join('|');
