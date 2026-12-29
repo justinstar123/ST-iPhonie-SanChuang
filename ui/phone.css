@@ -2309,3 +2309,6 @@ summary:has(.fold-note):after{margin-left:8px;flex-shrink:0}
   .home-pages[data-reordering] .home-page .apps-grid .app-icon:nth-child(3n):not(.home-drag-origin) .icon-tile{animation-duration:.27s;animation-delay:-.06s}
 }
 
+/* 软键盘让位（二创）：有些手机浏览器弹键盘时不会把可视区变小（键盘直接盖在页面上），
+   ui/keyboard.js 量出被盖住的高度写进 --stt-kb；这里把手机外壳底部裁掉这么多，输入框就露在键盘上方。 */
+:root[data-kb] .stage{padding-bottom:var(--stt-kb,0px)!important}

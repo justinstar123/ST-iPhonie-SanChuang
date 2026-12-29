@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.7.0",
-  "released": "2026-12-28",
+  "version": "4.7.1",
+  "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.7.1",
+      "date": "2026-12-29",
+      "title": "手机里弹键盘时输入框不再被挡住（故事神谕等 App）",
+      "notes": [
+        "在手机上点开小手机里的输入框（如故事神谕底部输入框）时，小手机整体上移/收底，输入框露在键盘上方",
+        "兼容弹键盘时不缩小可视区的手机内置浏览器：检测不到可视区变化时，打字期间按手机键盘常见高度预留空间",
+        "只在全屏手机的输入框聚焦时生效，收起键盘即恢复；电脑端、平板浮窗不受影响"
+      ]
+    },
     {
       "version": "4.7.0",
       "date": "2026-12-28",
@@ -158,7 +168,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.7.0",
+      "version": "4.7.1",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

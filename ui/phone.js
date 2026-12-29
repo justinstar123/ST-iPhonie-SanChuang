@@ -14,6 +14,7 @@ import {momentsNew, momentsSeen} from './moments-seen.js';
 import {callScreen} from './call.js';
 import {installMotion} from './motion.js';
 import {installFastScroll} from './fast-scroll.js';
+import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
 import {todayPage} from './today.js';
@@ -226,6 +227,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   const screen = $('.screen'), wallpaper = $('.wallpaper'), home = $('.home'), frame = $('.app-frame'), content = $('.app-content'), lockscreen = $('.lockscreen');
   const syncWallpaper = () => { if (wallpaper) wallpaper.hidden = !!(home.hidden && !locked); };
   const hideFastScroll = installFastScroll(win, screen, signal);
+  installKeyboardRoom(win, signal);
 
   /** A short note out of the island (it grows out of it and goes back in). Errors stay longer (20 s), can be closed
    *  with ×, and can be selected to copy. */
