@@ -17,7 +17,7 @@ import {createNoteIsland,watchMoments} from './note-island.js';
 import { TTSBackend } from './core/backend.js';
 import { modelRules, NAMESPACE } from './core/state.js';
 import { DEFAULT_FORMAT, parseDialogue, renderDialogue, plainDialogue, promptPlan, isPlaceholderRole, knownFormats, dialogueProblems, escapeHTML, unwaveFramed, markDialogue, waveMarks, unmark, KEEP_REPLY } from './core/protocol.js';
-import { FloatingPlayer } from './core/floating.js?v=4.9.11';
+import { FloatingPlayer } from './core/floating.js?v=4.9.12';
 import { renderPictures, parsePictures, markPictures, pictureMarks, unmarkPictures, unframePictures, withoutPictures, hasSavedPicture, drawPromptPlan, tavernPicture } from './core/draw.js';
 import { outgoingChat, storyReply, unbakeStaleDom } from './core/outgoing.js';
 import {renderPhoneNotes} from './core/phone-tags.js';

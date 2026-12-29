@@ -1,13 +1,13 @@
 // ST-iPhonie floating entry（v4.9.11 起精简为纯三灯指示列）：
 // 原来的小手机圆球 / 细竖条悬浮窗按用户要求撤掉（和状态灯列重叠、已无必要），屏幕上只保留三颗竖排指示灯胶囊。
 // 保留原有对外接口（update / cover / setMode / animate / applyTheme / closeStatusCard / destroy），方便 index.js 无感调用。
-import {createLauncherStatus} from './launcher-status.js?v=4.9.11';
+import {createLauncherStatus} from './launcher-status.js?v=4.9.12';
 
 const STYLE_ID = 'sttts-floating-style';
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 function ensureStyle() {
-  const href = new URL('../floating.css?v=4.9.11', import.meta.url).href;
+  const href = new URL('../floating.css?v=4.9.12', import.meta.url).href;
   const exist = document.getElementById(STYLE_ID);
   if (exist) {
     if (exist.getAttribute('href') !== href) exist.setAttribute('href', href);
@@ -52,13 +52,14 @@ export class FloatingPlayer {
     this.colorScheme.addEventListener('change', () => this.applyTheme(), opts);
     window.addEventListener('resize', () => this.place(), opts);
     window.visualViewport?.addEventListener('resize', () => this.place(), opts);
+    try { this._ro = new ResizeObserver(() => this.place()); this._ro.observe(document.documentElement); } catch { /* 忽略 */ }
 
     // 三灯列本身支持按住拖动：拖松手后吸附到较近一侧的屏幕边缘并记住位置；轻点不触发拖动，照常弹二级卡片。
     const d = this.dots;
     d.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       const r = d.getBoundingClientRect();
-      this._pd = {id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, top: r.top, w: r.width || 22, h: r.height || 57, moved: false};
+      this._pd = {id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, top: r.top, w: r.width || 11, h: r.height || 59, moved: false};
       window.addEventListener('pointermove', this._onPM = ev => this._dragMove(ev), opts);
       window.addEventListener('pointerup', this._onPU = ev => this._dragEnd(ev), opts);
       window.addEventListener('pointercancel', this._onPU, opts);
@@ -70,14 +71,15 @@ export class FloatingPlayer {
     this.statusCtl = status ? createLauncherStatus(this, status) : null;
     this.applyTheme();
     this.place();
+    this._placeTimer = setInterval(() => this.place(), 1500); // 视口/滚动条/软键盘布局微调后自动贴回边缘
   }
 
   measure() {
     this.vw = document.documentElement.clientWidth || innerWidth;
     this.vh = window.visualViewport?.height || innerHeight;
   }
-  width() { if (!this.vw) this.measure(); return this.vw; }
-  height() { if (!this.vh) this.measure(); return this.vh; }
+  width() { this.measure(); return this.vw; }
+  height() { this.measure(); return this.vh; }
 
   applyTheme() {
     const theme = this.theme?.();
@@ -87,15 +89,14 @@ export class FloatingPlayer {
   }
 
   place() {
-    if (!this.dots || this.dead) return;
-    this.measure();
+    if (!this.dots || this.dead || this._pd?.moved) return;
     const vw = this.width(), vh = this.height();
-    const dw = this.dots.offsetWidth || 22, dh = this.dots.offsetHeight || 57;
-    const top = clamp(24 + this.y * Math.max(0, vh - 136), 10, Math.max(10, vh - dh - 10));
-    const left = this.side === 'right' ? vw - dw - 6 : 6;
+    const dw = this.dots.offsetWidth || 11, dh = this.dots.offsetHeight || 59;
+    const top = Math.round(clamp(24 + this.y * Math.max(0, vh - 136), 10, Math.max(10, vh - dh - 10)));
+    const left = Math.round(this.side === 'right' ? vw - dw - 6 : 6);
     this.box.dataset.side = this.side;
-    this.dots.style.left = Math.round(left) + 'px';
-    this.dots.style.top = Math.round(top) + 'px';
+    if (this._lastLeft !== left) { this._lastLeft = left; this.dots.style.left = left + 'px'; }
+    if (this._lastTop !== top) { this._lastTop = top; this.dots.style.top = top + 'px'; }
   }
 
   _dragMove(ev) {
@@ -111,6 +112,7 @@ export class FloatingPlayer {
     const vw = this.width(), vh = this.height();
     const left = clamp(g.left + dx, 4, Math.max(4, vw - g.w - 4));
     const top = clamp(g.top + dy, 8, Math.max(8, vh - g.h - 8));
+    this._lastLeft = Math.round(left); this._lastTop = Math.round(top);
     this.dots.style.left = Math.round(left) + 'px';
     this.dots.style.top = Math.round(top) + 'px';
     this._dragPos = {left, top};
@@ -158,6 +160,8 @@ export class FloatingPlayer {
     this.dead = true;
     if (this._onPM) window.removeEventListener('pointermove', this._onPM);
     if (this._onPU) { window.removeEventListener('pointerup', this._onPU); window.removeEventListener('pointercancel', this._onPU); }
+    clearInterval(this._placeTimer);
+    try { this._ro?.disconnect(); } catch { /* 忽略 */ }
     clearTimeout(this._swallowT);
     this.statusCtl?.dispose();
     this.abort.abort();

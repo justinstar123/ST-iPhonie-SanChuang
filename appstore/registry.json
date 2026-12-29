@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.11",
+  "version": "4.9.12",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.12",
+      "date": "2026-12-29",
+      "title": "三灯胶囊纤细化：宽度减半、状态灯同步缩小",
+      "notes": [
+        "三灯小胶囊宽度从 22px 收窄到 11px（砍半），上下总高度保持约 59px 不变",
+        "三颗状态灯同步缩小为 5×5 小圆点并收紧光晕，保留 16×16 隐藏触控热区，细手指点按依然好使"
+      ]
+    },
     {
       "version": "4.9.11",
       "date": "2026-12-29",
@@ -325,7 +334,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.11",
+      "version": "4.9.12",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

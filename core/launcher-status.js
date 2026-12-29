@@ -9,7 +9,7 @@
 //         · 生图区：独立可拖动的 #sttts-draw-win 小窗
 // 不碰神谕计时器与元数据写入；自动推进开关仍直接点神谕自己的按钮（display:none 不影响程序 click）。
 
-import { createDrawFloat } from './draw-float.js?v=4.9.11';
+import { createDrawFloat } from './draw-float.js?v=4.9.12';
 
 const SEQ_KEY = 'storyOracle_seq';
 const SO_SETTINGS = 'storyOracle';
@@ -328,7 +328,7 @@ export function createLauncherStatus(floating, opts = {}) {
       genEl.dataset.state = gen.phase;
       genEl.classList.toggle('is-busy', gen.phase === 'active');
       genEl.style.background = gen.color;
-      genEl.style.boxShadow = `0 0 6px ${gen.color}66`;
+      genEl.style.boxShadow = `0 0 4px ${gen.color}66`;
       genEl.title = `探针 · 正文生成：${gen.text}（点我看探针小窗）`;
     }
     if (drawEl) {
@@ -390,6 +390,7 @@ export function createLauncherStatus(floating, opts = {}) {
 
   function tick() {
     if (disposed || doc.visibilityState === 'hidden') return;
+    try { floating.place?.(); } catch { /* 忽略 */ }
     try { paint(readSo(), readGen(), readDraw()); } catch { /* 单次读取失败不影响下一轮 */ }
   }
 

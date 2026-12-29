@@ -93,29 +93,29 @@
 #sttts-floating .float[data-form=bar] .hint.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#sttts-floating .float,#sttts-floating .orb,#sttts-floating .edge-mark,#sttts-floating .spark,#sttts-floating .hint,#sttts-floating .orb svg.wave{transition:none}#sttts-floating .pulse,#sttts-floating .shine{animation:none!important}}
 
-/* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，三颗灯同为 9×9 圆点，可拖动换位置） ---- */
-#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:22px;margin:0;padding:7px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.26);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
+/* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，纤细版宽 11px、三颗灯同为 5×5 圆点、上下高度仍约 59px，可拖动换位置） ---- */
+#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:11px;margin:0;padding:8px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
 #sttts-floating .float-dots.is-dragging{cursor:grabbing;opacity:.88;box-shadow:0 8px 20px rgba(10,20,40,.34)}
-#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;width:9px;height:9px;min-width:9px;min-height:9px;padding:0;display:block;border-radius:50%;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
-/* 手指点按热区放大到 20×16（不改变圆点本身 9×9 外观与相邻灯间距） */
-#sttts-floating .fdot:after{content:"";position:absolute;left:50%;top:50%;width:20px;height:16px;transform:translate(-50%,-50%);border-radius:50%}
+#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;width:5px;height:5px;min-width:5px;min-height:5px;padding:0;display:block;border-radius:50%;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+/* 手指点按热区放大到 16×16（不改变圆点本身 5×5 外观，热区互不重叠） */
+#sttts-floating .fdot:after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%}
 #sttts-floating .fdot:active{transform:scale(.86)}
-/* 上：神谕状态（与下两灯同为 9×9 圆点：绿=自动推进中，灰=暂停/跑完，暗=未开启；拍数看悬停与二级卡片） */
+/* 上：神谕状态（与下两灯同为 5×5 圆点：绿=自动推进中，灰=暂停/跑完，暗=未开启；拍数看悬停与二级卡片） */
 #sttts-floating .fbeat{background:rgba(255,255,255,.22)}
-#sttts-floating .fbeat[data-state=running]{background:#2fbf71;box-shadow:0 0 6px rgba(47,191,113,.55)}
+#sttts-floating .fbeat[data-state=running]{background:#2fbf71;box-shadow:0 0 4px rgba(47,191,113,.55)}
 #sttts-floating .fbeat[data-state=grey]{background:#9aa3ad}
 #sttts-floating .fbeat[data-state=none]{background:rgba(255,255,255,.22)}
 #sttts-floating .fbeat .fn{display:none}
 #sttts-floating .fbeat.is-pulse{animation:sttts-fbeat-breathe 1.8s ease-in-out infinite}
 @keyframes sttts-fbeat-breathe{0%,100%{opacity:1}50%{opacity:.68}}
 /* 中：探针正文生成状态（JS 写入绿/黄/蓝/红纯色与柔和同色光晕，无白圈） */
-#sttts-floating .fgen{width:9px;height:9px;background:#3fb950}
+#sttts-floating .fgen{width:5px;height:5px;background:#3fb950}
 #sttts-floating .fgen.is-busy{animation:sttts-gen-blink 1.3s ease-in-out infinite}
 @keyframes sttts-gen-blink{0%,100%{opacity:1}50%{opacity:.5}}
 /* 下：生图状态（忙时蓝紫呼吸光晕，空闲暗灰） */
-#sttts-floating .fdraw{width:9px;height:9px;background:rgba(255,255,255,.2)}
+#sttts-floating .fdraw{width:5px;height:5px;background:rgba(255,255,255,.2)}
 #sttts-floating .fdraw[data-busy="1"]{background:linear-gradient(135deg,#6bb6ff,#4f7bff);animation:sttts-draw-breathe 1.5s ease-in-out infinite}
-@keyframes sttts-draw-breathe{0%,100%{box-shadow:0 0 0 rgba(79,123,255,.2)}50%{box-shadow:0 0 8px rgba(96,140,255,.85)}}
+@keyframes sttts-draw-breathe{0%,100%{box-shadow:0 0 0 rgba(79,123,255,.2)}50%{box-shadow:0 0 6px rgba(96,140,255,.85)}}
 
 /* ---- 二创：二级状态小卡片（三灯对应三段，可打开各自的小浮窗） ---- */
 #sttts-float-pop{all:initial;position:fixed;z-index:30020;box-sizing:border-box;width:248px;padding:11px 12px 12px;border-radius:18px;background:rgba(255,255,255,.97);color:#1d273a;font:13px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.18);box-shadow:0 14px 36px -10px rgba(25,45,90,.28),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
