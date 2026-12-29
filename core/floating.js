@@ -10,7 +10,7 @@
 // painted again. Only what cannot be known ahead goes frame by frame (liveFrame): the voice and a finger carrying the bar.
 // The sound waves are drawn in a worker (waves.worker.js), which goes on with them by itself.
 import {WAVES_W, WAVES_H, clearWaves, paintWaves} from './floating-waves.js';
-import {createLauncherStatus} from './launcher-status.js?v=4.9.8';
+import {createLauncherStatus} from './launcher-status.js?v=4.9.9';
 
 const SPARK = '<svg class="spark" viewBox="-10 -10 20 20" fill="currentColor" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10z"/></svg>';
 const WAVE = '<svg class="wave" viewBox="0 0 32 32" aria-hidden="true"><g class="wave"><rect x="4" y="11" width="3" height="10" rx="1.5"/><rect x="9.25" y="6.5" width="3" height="19" rx="1.5"/><rect x="14.5" y="3" width="3" height="26" rx="1.5"/><rect x="19.75" y="8" width="3" height="16" rx="1.5"/><rect x="25" y="12" width="3" height="8" rx="1.5"/></g></svg>';
@@ -33,7 +33,7 @@ export const FLOAT_GLOW = Object.freeze({idle: '58,156,240', fish: '34,104,196',
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 function ensureStyle() {
-  const href = new URL('../floating.css?v=4.9.8', import.meta.url).href;
+  const href = new URL('../floating.css?v=4.9.9', import.meta.url).href;
   const exist = document.getElementById(STYLE_ID);
   if (exist) {
     if (exist.getAttribute('href') !== href) exist.setAttribute('href', href);
@@ -145,9 +145,10 @@ export class FloatingPlayer {
       el.addEventListener('pointermove', e => this.move(e), opts);
       el.addEventListener('pointerup', e => this.up(e), opts);
       el.addEventListener('pointercancel', e => this.cancelDrag(e), opts);
-      el.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - (this.longPressAt || 0) < 600) return; this.activate(); }, opts);
+      el.addEventListener('click', e => { e.stopPropagation(); if (this.lpClickGuard) { this.lpClickGuard = false; return; } this.activate(); }, opts);
     }
-    // 长按球（或手机边的细条）半秒：弹出/收起二级状态小卡片；手指移开超过 10px 当作拖动，不弹
+    // 长按球（或手机边的细条）半秒：弹出/收起二级状态小卡片；手指移开超过 10px 当作拖动，不弹。
+    // lpClickGuard 只吞掉长按松手紧跟着的那一次 click，之后立刻再点球照常打开小手机。
     const lpStop = () => { if (this.lp) { clearTimeout(this.lp.timer); this.lp = null; } };
     this.lpStop = lpStop;
     for (const el of [this.orb, this.hit]) {
@@ -156,7 +157,7 @@ export class FloatingPlayer {
         lpStop();
         this.lp = {x: e.clientX, y: e.clientY, id: e.pointerId, timer: setTimeout(() => {
           this.lp = null;
-          this.longPressAt = Date.now();
+          this.lpClickGuard = true;
           this.statusCtl?.toggleCard();
         }, 520)};
       }, opts);

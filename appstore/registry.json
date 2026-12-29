@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.8",
+  "version": "4.9.9",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.9",
+      "date": "2026-12-29",
+      "title": "长按防误触只拦松手那一次点击",
+      "notes": [
+        "修复二级卡片里按钮的 flex!important 盖过 hidden 导致无序列时仍露出自动推进开关的问题",
+        "长按悬浮球松手后再立刻短点球也能正常打开小手机（防误触只吞掉长按松手那一次点击，不再按时间一刀切）"
+      ]
+    },
     {
       "version": "4.9.8",
       "date": "2026-12-29",
@@ -296,7 +305,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.8",
+      "version": "4.9.9",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
