@@ -50,9 +50,13 @@ function normalizeHiddenApps(value){
 function normalizeHome(value){
  if(value===undefined||value===null)return undefined;
  if(!value||typeof value!=='object'||Array.isArray(value))throw fail('桌面布局无效');
- fields(value,['pages']);
+ fields(value,['pages','dock']);
  if(!Array.isArray(value.pages))throw fail('桌面布局无效');
- return {pages:value.pages.slice(0,16).map(page=>{if(!Array.isArray(page))throw fail('桌面布局无效');return page.slice(0,60).map(id=>string(id,'应用',40,true));})};
+ const pages=value.pages.slice(0,16).map(page=>{if(!Array.isArray(page))throw fail('桌面布局无效');return page.slice(0,60).map(id=>string(id,'应用',40,true));});
+ if(value.dock===undefined)return {pages};
+ if(!Array.isArray(value.dock))throw fail('桌面布局无效');
+ const dock=[...new Set(value.dock.slice(0,12).map(id=>string(id,'应用',40,true)))].slice(0,5);
+ return {pages,dock};
 }
 /** A note's reminder, checked: {at, from, done}; null when there is none. */
 function noteRemind(value){
@@ -407,6 +411,7 @@ export class LocalLibrary {
    const existing=rows.phone.get('preferences'),now=this.#time(),next={...defaults(),...(existing?publicRow(existing):{}),...clean};
    if(next.wallpaperNight===null)delete next.wallpaperNight;
    if(next.home===null)delete next.home;
+   if(clean.home&&existing?.home){next.home={...existing.home,...clean.home};if(next.home.dock===undefined)delete next.home.dock;}
    next.icons={...(existing?.icons||{})};for(const [key,value] of Object.entries(clean.icons||{})){if(value===null)delete next.icons[key];else next.icons[key]=value;}
    for(const item of [next.wallpaper,next.wallpaperNight,...Object.values(next.icons)])if(item?.kind==='photo'&&!rows.photos.has(item.photoId))throw fail('找不到这张图片，请重新选择','PHOTO_MISSING');
    const row={...next,id:'preferences',createdAt:existing?.createdAt??now,updatedAt:now};put('phone',row);

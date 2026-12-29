@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag} from './home-drag.js';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.20';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.19';
+import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.20';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -17,7 +17,7 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js?v=4.9.19';
+import {todayPage} from './today.js?v=4.9.20';
 import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
@@ -30,10 +30,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.19').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.19').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.19').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.20').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.20').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.20').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.19').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.20').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -210,8 +210,8 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
         <button class="power-key" data-system="power" aria-label="锁屏或唤醒"></button>
         <div class="screen" data-view="home">
           <div class="wallpaper"></div>
-          <div class="statusbar"><time data-clock="small"></time><button class="status-icons" data-system="control" aria-label="打开控制中心，或向下拖动"><span class="net" data-net></span><span class="battery" data-battery aria-hidden="true"></span></button></div>
-          <button class="pull-tab" data-system="control" aria-label="打开控制中心，也可以从屏幕顶端往下拉"></button><span class="safe-probe" aria-hidden="true"></span>
+          <div class="statusbar"><time data-clock="small"></time><span class="status-icons" aria-label="网络与电量"><span class="net" data-net></span><span class="battery" data-battery aria-hidden="true"></span></span></div>
+          <span class="safe-probe" aria-hidden="true"></span>
           <button class="island" data-system="island" aria-label="打开听取"><span class="island-avatar"></span><span class="island-title"></span><span class="island-wave" hidden>${wave}</span><span class="camera"></span></button>
           <div class="island-card" role="dialog" aria-label="正在播放" hidden><div class="ic-head"><span class="ic-avatar"></span><div><strong data-playing-speaker></strong><small data-playing-message></small></div><span class="island-wave ic-wave">${wave}</span></div><div class="ic-actions"><button data-system="toggle" aria-label="暂停或继续"></button><button data-system="stop" aria-label="停止播放">${icon('stop', true)}</button></div></div>
           <main class="home"><div class="today-veil" aria-hidden="true"></div>
@@ -303,7 +303,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   function syncInert() {
     inert.set(home, !!active || locked || !!sheet);
     inert.set(frame, !active || locked || !!sheet);
-    for (const s of ['.statusbar', '.pull-tab', '.island', '.home-indicator']) inert.set($(s), locked || !!sheet);
+    for (const s of ['.statusbar', '.island', '.home-indicator']) inert.set($(s), locked || !!sheet);
     inert.set(lockscreen, !locked || !!sheet);
     syncStill();
   }
@@ -899,8 +899,20 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   }
   /** 二创：桌面每一页的图标顺序。默认用 apps.js 的 HOME；长按拖动排过就按保存的 phone.home.pages 来，以后更新新增的 App 会补到最后一页。
    *  `phone.hiddenApps` 里的是在应用商城「系统应用」里移除的 App：只是不画在桌面（位置还留在保存的顺序里），随时能恢复。 */
-  function layoutPages() {
+  function dockApps() {
     const hidden = new Set([...(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []), ...TTS_APP_IDS]);
+    const saved = preferences?.home?.dock;
+    const list = Array.isArray(saved) ? saved : HOME.dock;
+    const seen = new Set(), out = [];
+    for (const id of list) {
+      if (typeof id !== 'string' || !APPS[id] || hidden.has(id) || seen.has(id)) continue;
+      seen.add(id); out.push(id);
+    }
+    return out.slice(0, MAX_DOCK);
+  }
+  function layoutPages() {
+    const dockSet = new Set(dockApps());
+    const hidden = new Set([...(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []), ...TTS_APP_IDS, ...dockSet]);
     const defaults = HOME.pages.map(ids => ids.filter(id => id !== SLOT && APPS[id])).filter((ids, index) => index === 0 || ids.length);
     const saved = preferences?.home?.pages;
     let pages;
@@ -918,7 +930,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       }
       if (!out.length) pages = defaults.map(ids => [...ids]);
       else {
-        const missing = defaults.flat().filter(id => !seen.has(id));
+        const missing = defaults.flat().filter(id => !seen.has(id) && !dockSet.has(id));
         if (missing.length) out[out.length - 1].push(...missing);
         pages = out;
       }
@@ -929,10 +941,9 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   }
   function renderHome() {
     const shown = layoutPages();
-    const hiddenNow = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
-    const dockIds = HOME.dock.filter(id => !hiddenNow.has(id) && !TTS_APP_IDS.has(id));
+    const dockIds = dockApps();
     const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
-      ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div><div class="widgets"><button class="widget live-wave" data-system="island" data-widget="playing"></button></div>`
+      ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div>`
       : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
     // 今天 (ui/today.js) stays first and is not drawn again; the app pages after it are.
     const pagesEl = $('.home-pages'), made = doc.createElement('template'), coming = [...pagesEl.querySelectorAll('.home-page')].findIndex(p => p.hasAttribute('data-in'));
@@ -947,7 +958,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     today?.paint();
     const dockEl = $('.phone-dock');
     dockEl.innerHTML = dockIds.map(appIcon).join('');
-    dockEl.hidden = !dockIds.length;
+    dockEl.hidden = false;
     clock();
     renderWidgets();
   }
@@ -955,7 +966,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   function toggleSilence() {
     silence.toggle();
     paintSilenceUI();
-    if (silence.isPlaying()) notify('Silence Player 已开启：循环静音防后台休眠，关掉小手机也会继续（再点这块小组件关闭）');
+    if (silence.isPlaying()) notify('Silence Player 已开启：循环静音防后台休眠，关掉小手机也会继续（点悬浮胶囊里的静音保活开关关闭）');
     else notify('Silence Player 已关闭');
   }
   function paintSilenceUI() {
@@ -1272,7 +1283,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     }
     for (const el of mount.querySelectorAll('[data-net-label]')) el.textContent = n.label;
     for (const el of mount.querySelectorAll('[data-battery-label]')) el.textContent = b ? `${b.level}%${b.charging ? ' · 充电中' : b.low ? ' · 电量低' : ''}` : '电量未知';
-    $('.status-icons').setAttribute('aria-label', `打开控制中心，或向下拖动（${n.label}，${batteryText}）`);
+    $('.status-icons').setAttribute('aria-label', `${n.label}，${batteryText}`);
     today?.paint(['battery']);
   }
   win.addEventListener('online', paintDevice, {signal});
@@ -1285,75 +1296,12 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     paintDevice();
   }).catch(() => {});
 
-  // ---------- Control center ----------
-  function control({pulling = false} = {}) {
-    const s = api.getState(), p = preferences || {volume: api.getVolume(), theme: s.theme};
-    const on = ACTIVE_PHASES.includes(playback.phase) && playback.speaker;
-    const toggles = [['floating', 'float', '悬浮入口', s.general.floatingEnabled], ['motion', 'image', '动态壁纸', s.general.wallpaperMotion !== false]];
-    const d = dialog('控制中心', `<div class="control-grid">
-      <div class="control-tile wide cc-device"><span class="net" data-net></span><span data-net-label></span><span class="cc-battery"><span class="battery" data-battery aria-hidden="true"></span><span data-battery-label></span></span></div>
-      ${musicTile('control')}
-      <button type="button" class="control-tile wide" data-silence-tile data-control="silence" aria-pressed="${silence.isPlaying()}"><span class="bubble">${icon('music')}</span><div><strong>Silence Player 防后台休眠</strong><small data-silence-line>${silence.isPlaying() ? '运行中 · 防后台休眠已开启（点一下关闭）' : '未开启 · 点一下开启（循环静音保活）'}</small></div></button>
-      <div class="control-tile wide cc-toggles">${toggles.map(([key, glyphKey, label, value]) => `<button class="cc-toggle" data-control="${key}" aria-pressed="${value}"><span class="bubble">${icon(glyphKey)}</span>${label}</button>`).join('')}<button class="cc-toggle" data-system="power" aria-pressed="true"><span class="bubble">${icon('lock')}</span>锁屏</button></div>
-      <div class="control-tile wide" style="flex-direction:column;align-items:stretch"><span>主题</span><div class="segmented">${[['system', '跟随系统'], ['light', '日间'], ['dark', '夜间']].map(([key, label]) => `<button data-theme="${key}" aria-pressed="${p.theme === key}">${label}</button>`).join('')}</div></div>
-    </div>`, {top: true});
-    d.control = true;
-    if (pulling) pullTo(d, 0);
-    d.body.addEventListener('input', e => { if (e.target.dataset.control === 'volume') d.body.querySelector('output').textContent = e.target.value + '%'; });
-    d.body.addEventListener('change', e => { if (e.target.dataset.control === 'volume') run(() => api.setVolume(Number(e.target.value) / 100)); });
-    d.body.addEventListener('click', e => {
-      const el = e.target.closest('button');
-      if (!el) return;
-      run(async () => {
-        if (el.dataset.theme) {
-          await api.savePhone({theme: el.dataset.theme});
-          if (d.live) for (const b of d.body.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b === el));
-        }
-        if (el.dataset.control === 'silence') { toggleSilence(); return; }
-        const flip = {floating: 'floatingEnabled', waves: 'waveformEnabled', motion: 'wallpaperMotion'}[el.dataset.control];
-        if (flip) {
-          const enabled = el.getAttribute('aria-pressed') !== 'true';
-          api.updateGeneral({[flip]: enabled});
-          el.setAttribute('aria-pressed', String(enabled));
-        }
-        if (el.dataset.control === 'stop') api.stop();
-      });
-    });
-    paintPlayback(playback);
-    paintDevice();
-    return d;
-  }
-  // Pulled down from the top of the screen it follows the finger (or mouse) and stays open once pulled far enough;
-  // pushed back up the same way it closes.
-  function pullTo(d, amount) {
-    d.overlay.classList.add('pulled', 'pulling');
-    d.overlay.classList.remove('settling');
-    d.overlay.style.setProperty('--pull', String(Math.min(1, Math.max(0, amount))));
-  }
-  function settle(d, open) {
-    if (!d.live) return;
-    let finished = false;
-    const done = () => {
-      if (finished) return;
-      finished = true;
-      d.overlay.classList.remove('pulling', 'settling');
-      d.overlay.style.removeProperty('--pull');
-      if (!open) d.close(null);
-    };
-    d.overlay.classList.add('settling');
-    d.overlay.style.setProperty('--pull', open ? '1' : '0');
-    if (motion.matches) done();
-    else { d.overlay.querySelector('.sheet').addEventListener('transitionend', done, {once: true}); win.setTimeout(done, 360); }
-  }
-  let gesture = null, pulledAt = 0;
-  /** Where a drag may start: the top strip of the screen (the status bar; on a real phone, where it would be), the
-   *  status icons, an open control center (to push it back up), or the lock screen (to swipe it away). */
-  // Dynamic non-passive touchmove: attached ONLY while a top/lock gesture actually starts, so ordinary app scrolling
-  // stays 100% on the browser's compositor thread on mobile devices.
+  /** 锁屏上滑解锁手势（原顶部下拉/推回控制中心手势已随控制中心一并移除）。 */
+  let gesture = null;
   let touchMoveActive = false;
   const onGestureTouchMove = e => {
     const t = e.touches[0];
-    if (t && gesture && gestureMove(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+    if (t && gestureMove(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
   };
   const armTouchMove = on => {
     if (on === touchMoveActive) return;
@@ -1365,15 +1313,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     gesture = null;
     armTouchMove(false);
     if (disposed || !panelVisible) return;
-    if (locked && !sheet) { if (target.closest('.lockscreen')) { gesture = {kind: 'unlock', x, y}; if (touch) armTouchMove(true); } return; }
-    if (sheet?.control && target.closest('.overlay.top') && !target.closest('input,select,textarea')) {
-      const body = target.closest('.sheet-body');
-      if (!body || body.scrollHeight <= body.clientHeight + 1) { gesture = {kind: 'close', x, y, d: sheet}; if (touch) armTouchMove(true); }
-      return;
-    }
-    if (sheet || locked || target.closest('.stage-bar')) return;
-    const top = y - screen.getBoundingClientRect().top;
-    if (target.closest('.status-icons,.pull-tab') || top >= 0 && top < Math.max(34, $('.safe-probe').offsetHeight + 26)) { gesture = {kind: 'open', x, y}; if (touch) armTouchMove(true); }
+    if (locked && !sheet && target.closest('.lockscreen')) { gesture = {kind: 'unlock', x, y}; if (touch) armTouchMove(true); }
   }
   /** Returns true while the drag is ours, so the page does not scroll under it. */
   function gestureMove(x, y) {
@@ -1385,30 +1325,15 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       if (Math.abs(dx) > Math.abs(dy)) { gesture = null; return false; }
       g.decided = true;
     }
-    if (g.kind === 'unlock') return true;
-    if (!g.pulling) {
-      if (g.kind === 'open' && dy > 8) g.d = control({pulling: true});
-      else if (g.kind === 'close' && dy < -8) pullTo(g.d, 1);
-      else return true;
-      g.pulling = true;
-      g.h = g.d.overlay.querySelector('.sheet')?.offsetHeight || 400;
-    }
-    if (!g.d.live) { gesture = null; return false; }
-    const h = g.h || 400;
-    g.amount = g.kind === 'open' ? (dy + 30) / h : 1 + dy / h;
-    pullTo(g.d, g.amount);
-    return true;
+    return g.kind === 'unlock';
   }
   function gestureEnd(x, y, cancelled = false) {
     armTouchMove(false);
     const g = gesture;
     gesture = null;
-    if (!g) return;
+    if (!g || g.kind !== 'unlock') return;
     const dx = x - g.x, dy = y - g.y;
-    if (g.kind === 'unlock') { if (!cancelled && Math.abs(dx) <= 70 && dy < -45) unlock(); return; }
-    if (!g.pulling) return;
-    pulledAt = Date.now();
-    settle(g.d, g.kind === 'open' ? !cancelled && (g.amount > .3 || dy > 90) : cancelled || !(g.amount < .75 || dy < -80));
+    if (!cancelled && Math.abs(dx) <= 70 && dy < -45) unlock();
   }
 
   // ---------- Events ----------
@@ -1434,11 +1359,10 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
           else open('listen', undefined, b);
           break;
         }
-        case 'control': if (Date.now() - pulledAt > 400) control(); break;
         case 'size': b.textContent = api.panelSize?.() || b.textContent; break;
         case 'toggle': api.toggle(); break;
         case 'stop': api.stop(); break;
-        case 'help': help('桌面左右滑动翻页，图标打开对应应用；长按图标可以拖动换位置，拖到屏幕左右边缘停一下会翻页（第二页的 App 可以拖到第一页）；第一页再往右滑是「今天」小组件页，点「编辑」或长按小组件可以添加、移除、拖动换位置；底部横条或左上角返回键回到桌面。\n从屏幕顶端往下拉（或点右上角的信号和电量）打开控制中心，往上推收起。侧键可以看锁屏，锁屏随时可以跳过。\n\n信号和电量是你设备上的真实状态（有的浏览器不提供电量，比如 Safari、Firefox）。语音只在点击台词、播放或试听时生成。'); break;
+        case 'help': help('桌面左右滑动翻页，图标打开对应应用；长按图标（桌面或底部 Dock 栏里的都能按）拖动换位置：拖到屏幕左右边缘停一下会翻页，拖到最下面的 Dock 栏可以放到底栏（最多 5 个），从 Dock 栏也能拖回桌面；第一页再往右滑是「今天」小组件页。\n底部横条或左上角返回键回到桌面；锁屏点机身侧边电源键或上滑跳过；日间/夜间切换在「设置」外观页的「日夜」里。'); break;
       }
     });
   }, {signal});
@@ -1446,18 +1370,19 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   installHomeSwipe($('.home-pages'),{signal});
   // 二创：桌面图标长按拖动排序（可以跨页：拖到屏幕左右边缘停一下翻页）；松手后把新顺序存进手机设置的 home。
   installHomeDrag({
-    pagesEl: $('.home-pages'), mount, win, doc, signal,
-    onDrop: pages => {
-      // 隐藏的应用不在桌面 DOM 里：保存顺序时把它们的 id 补回最后一页，之后恢复时位置不丢。
-      const hidden = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
-      const visibleNow = pages.map(page => page.filter(id => !hidden.has(id))).filter((page, i) => i === 0 || page.length);
-      if (JSON.stringify(layoutPages()) === JSON.stringify(visibleNow)) return;
-      if (hidden.size) {
-        const seen = new Set(pages.flat());
-        const keep = [...hidden].filter(id => APPS[id] && !seen.has(id));
-        if (keep.length) pages = pages.map((page, i) => i === pages.length - 1 ? [...page, ...keep] : page);
-      }
-      return api.savePhone({home: {pages}}).catch(error => { renderHome(); throw error; });
+    pagesEl: $('.home-pages'), dockEl: $('.phone-dock'), homeEl: home, mount, win, doc, signal,
+    onDrop: ({pages, dock, dockFull}) => {
+      const hidden = new Set([...(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []), ...TTS_APP_IDS]);
+      const dockSet = new Set(dock);
+      const visibleNow = pages.map(page => page.filter(id => !hidden.has(id) && !dockSet.has(id))).filter((page, i) => i === 0 || page.length);
+      // 隐藏的应用不在桌面 DOM 里也不在 Dock 里：保存顺序时补回最后一页，恢复时不丢位置
+      const seen = new Set([...pages.flat(), ...dock]);
+      const keep = [...hidden].filter(id => APPS[id] && !TTS_APP_IDS.has(id) && !seen.has(id));
+      let nextPages = pages.map(page => [...page]);
+      if (keep.length) nextPages = nextPages.map((page, i) => i === nextPages.length - 1 ? [...page, ...keep] : page);
+      const tipFull = () => { if (dockFull) notify(`Dock 栏最多放 ${MAX_DOCK} 个图标，先拖出一个再加新的`); };
+      if (JSON.stringify(layoutPages()) === JSON.stringify(visibleNow) && JSON.stringify(dockApps()) === JSON.stringify(dock)) { tipFull(); return; }
+      return api.savePhone({home: {pages: nextPages, dock}}).then(() => tipFull()).catch(error => { renderHome(); throw error; });
     },
     onError: error => notify(error?.message || '桌面图标位置没保存上', {error: true}),
   });

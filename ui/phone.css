@@ -101,7 +101,7 @@ button[aria-pressed=true] small,.primary small{color:inherit;opacity:.85}
 .statusbar{position:absolute;top:0;left:0;right:0;height:48px;padding:13px 26px 0 32px;display:flex;justify-content:space-between;align-items:flex-start;font-size:14px;font-weight:800;z-index:30;color:var(--wall-ink,var(--ink));pointer-events:none}
 .statusbar>*{pointer-events:auto}
 .screen[data-view=app] .statusbar{color:var(--ink);background:linear-gradient(var(--bg) 70%,transparent)}
-.status-icons{display:flex;align-items:center;gap:5px;min-height:30px;padding:0 4px}
+.status-icons{display:flex;align-items:center;gap:5px;min-height:30px;padding:0 4px;cursor:default}
 .status-icons svg{width:18px;height:13px}
 .battery{width:24px;height:12px;border:1.6px solid currentColor;border-radius:4px;padding:1.5px;position:relative}
 .battery:before{content:"";display:block;height:100%;width:var(--level,100%);background:currentColor;border-radius:1.5px}
@@ -139,7 +139,7 @@ button[aria-pressed=true] small,.primary small{color:inherit;opacity:.85}
 .home-pages{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
 .home-pages::-webkit-scrollbar{display:none}
 .home-page{flex:0 0 100%;scroll-snap-align:start;padding:52px 0 calc(var(--home-foot) + 8px);overflow-y:auto;scrollbar-width:none}
-.clock-block{text-align:center;padding:12px 0 16px}
+.clock-block{text-align:center;padding:4px 0 8px}
 .home-date{font-size:15px;font-weight:800;letter-spacing:.05em}
 .home-clock{font-size:72px;font-weight:900;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .screen[data-clock-style=stroke] .home-clock,.screen[data-clock-style=stroke] .home-date{color:#fff;-webkit-text-stroke:var(--stroke-w,7px) var(--clock-stroke);paint-order:stroke fill}
@@ -189,9 +189,12 @@ button[aria-pressed=true] small,.primary small{color:inherit;opacity:.85}
    stretch the dot over its neighbour (transform does not move the dots after it). Kept as width. */
 .dots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.3;transition:width .25s,opacity .25s}
 .dots i[data-on]{opacity:.9;width:18px;border-radius:4px}
-.phone-dock{margin:0 12px 24px;padding:12px 4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));border-radius:32px;flex-shrink:0;background:rgba(255,255,255,.36);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.phone-dock{margin:0 12px 24px;padding:10px 6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));align-items:center;min-height:82px;border-radius:32px;flex-shrink:0;background:rgba(255,255,255,.36);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55);transition:box-shadow .18s,background-color .18s}
 .phone-dock .app-icon{min-height:60px}
 .phone-dock .app-label{display:none}
+.phone-dock:empty::after{content:"长按上方图标拖到这里放到底栏";grid-column:1/-1;text-align:center;font-size:11px;font-weight:700;opacity:.62;pointer-events:none;color:var(--wall-ink,var(--ink))}
+.phone-dock[data-drop=yes]{box-shadow:0 0 0 2.5px rgba(79,123,255,.85),0 8px 24px rgba(79,123,255,.26);background:rgba(79,123,255,.16)}
+.phone-dock[data-drop=full]{box-shadow:0 0 0 2.5px rgba(210,55,55,.75)}
 
 /* ---------- App frame ---------- */
 .app-frame{position:absolute;inset:0;overflow:hidden}
@@ -2307,6 +2310,7 @@ summary:has(.fold-note):after{margin-left:8px;flex-shrink:0}
   .home-pages[data-reordering] .home-page .apps-grid .app-icon:not(.home-drag-origin) .icon-tile{animation:home-jiggle .3s ease-in-out infinite}
   .home-pages[data-reordering] .home-page .apps-grid .app-icon:nth-child(2n):not(.home-drag-origin) .icon-tile{animation-duration:.34s;animation-delay:-.1s}
   .home-pages[data-reordering] .home-page .apps-grid .app-icon:nth-child(3n):not(.home-drag-origin) .icon-tile{animation-duration:.27s;animation-delay:-.06s}
+  .phone-dock[data-reordering] .app-icon:not(.home-drag-origin) .icon-tile{animation:home-jiggle .3s ease-in-out infinite}
 }
 
 /* 软键盘让位（二创）：有些手机浏览器弹键盘时不会把可视区变小（键盘直接盖在页面上），

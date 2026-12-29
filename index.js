@@ -14,7 +14,7 @@ import {withRoles, isNonStoryRole} from './core/routes.js';
 import {roleInSpace} from './core/chat.js';
 import {readingPlan,browserSpeech,NARRATOR} from './core/narration.js';
 import {createNoteIsland,watchMoments} from './note-island.js';
-import { TTSBackend } from './core/backend.js';
+import { TTSBackend } from './core/backend.js?v=4.9.20';
 import { modelRules, NAMESPACE } from './core/state.js';
 import { DEFAULT_FORMAT, parseDialogue, renderDialogue, plainDialogue, promptPlan, isPlaceholderRole, knownFormats, dialogueProblems, escapeHTML, unwaveFramed, markDialogue, waveMarks, unmark, KEEP_REPLY } from './core/protocol.js';
 import { FloatingPlayer } from './core/floating.js?v=4.9.15';

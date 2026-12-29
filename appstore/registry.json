@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.19",
+  "version": "4.9.20",
   "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.20",
+      "date": "2026-12-30",
+      "title": "删除控制中心与首页保活小组件、图标上移，支持长按拖动自定义 Dock 栏",
+      "notes": [
+        "彻底移除「控制中心」：删掉右上角信号电量的点击入口、手机顶端下拉手势与下拉小横条，面板本身及下拉跟随手势一并清除（切日夜主题仍在设置外观页「日夜」，锁屏仍可用机身侧边电源键）",
+        "首页 NOW PLAYING / Silence Player 开关小组件已删掉，时钟下方留白收紧，桌面图标整体往上移；保活开关请用右侧悬浮三灯胶囊里的「静音保活」开关",
+        "支持自定义 Dock 栏：长按桌面图标拖进底部 Dock 栏（最多 5 个，放下时高亮提示），也可调整 Dock 内顺序、把 Dock 图标拖回任意桌面页；顺序保存在手机设置的 home.dock 中并纳入备份校验"
+      ]
+    },
     {
       "version": "4.9.19",
       "date": "2026-12-30",
@@ -402,7 +412,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.19",
+      "version": "4.9.20",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
