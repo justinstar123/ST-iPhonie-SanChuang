@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.16",
+  "version": "4.9.17",
   "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.17",
+      "date": "2026-12-30",
+      "title": "故事神谕再压两处漏网间距：参谋设置折叠条与提案卡逐拍列表",
+      "notes": [
+        "参谋设置折叠条：压掉标题行被全局样式撑出的 54px 最小高度与上下各 15px 内边距，去掉右侧多余箭头与白色大卡背景，收紧上下容器内边距",
+        "序列提案卡逐拍列表（.so-seq-card-beat）：修复仍显示为大白圆角卡、每拍之间隔 24px 的问题，改为透明细分隔线行（拍间距约 2px、行高约 24px），底部「开始序列引导」按钮压扁至 25px"
+      ]
+    },
     {
       "version": "4.9.16",
       "date": "2026-12-30",
@@ -372,7 +381,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.16",
+      "version": "4.9.17",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

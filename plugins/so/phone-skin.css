@@ -461,3 +461,134 @@
   border-radius: 6px !important;
 }
 .so-local-dialog :is(.so-hint, .so-lead) { display: none !important; }
+
+
+/* =====================================================================
+ * v4.9.17 用户截图圈点补压（两处漏网间距）
+ * 1) 「参谋设置」折叠条：details#so-adv-collapse.so-mode-collapse
+ *    漏压内部 summary（小手机全局 summary 给了 min-height:54px;padding:15px 0），
+ *    且 #so-adv-bar 自带 padding:9px 12px、summary 右侧多出全局 :after 大箭头。
+ * 2) 方案提案卡里的逐拍折叠行：details.so-seq-card-beat（在 .so-plan-card.so-seq-card 内）
+ *    之前只压了运行列表 .so-seq-row，漏了提案卡这组 details，仍被全局 details 撑成
+ *    大白圆角卡（margin:12px 0 导致拍间距 24px、summary 上下各 15px 空白）。
+ * ===================================================================== */
+.view[data-app=oracle] #so-window #so-adv-bar {
+  padding: 2px 8px !important;
+  gap: 0 !important;
+  background: transparent !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse,
+.view[data-app=oracle] #so-window #so-adv-collapse {
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(120, 135, 165, 0.16) !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse > summary,
+.view[data-app=oracle] #so-window .so-mode-collapse > summary {
+  min-height: 23px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  gap: 4px !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse > summary::after {
+  display: none !important;
+  content: none !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse > summary::before {
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse .so-mode-collapse-body {
+  gap: 3px !important;
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+.view[data-app=oracle] #so-window details.so-mode-collapse > .so-mode-collapse-body {
+  padding-bottom: 3px !important;
+}
+
+/* 引导条标题与目标行之间再收紧（胶囊与「那个赌…」文字行不再隔一截） */
+.view[data-app=oracle] #so-window #so-plan-bar {
+  gap: 2px !important;
+  padding: 3px 8px 4px !important;
+}
+.view[data-app=oracle] #so-window #so-plan-bar .so-plan-head {
+  gap: 1px 5px !important;
+  align-items: center !important;
+}
+.view[data-app=oracle] #so-window #so-plan-bar .so-plan-collapse-btn {
+  padding: 0 2px !important;
+}
+
+/* 方案提案卡（含序列卡 .so-seq-card）里的逐拍折叠行：去掉大白卡与 24px 拍间距 */
+.view[data-app=oracle] #so-window .so-plan-cards {
+  gap: 4px !important;
+  margin-top: 3px !important;
+  padding-top: 4px !important;
+}
+.view[data-app=oracle] #so-window .so-plan-card.so-seq-card,
+.view[data-app=oracle] #so-window .so-plan-card {
+  gap: 2px !important;
+  padding: 5px 7px !important;
+  border-radius: 7px !important;
+}
+.view[data-app=oracle] #so-window .so-seq-card-title {
+  font-size: 11.5px !important;
+  line-height: 1.25 !important;
+}
+.view[data-app=oracle] #so-window details.so-seq-card-beat {
+  margin: 1px 0 !important;
+  padding: 0 4px !important;
+  border-radius: 5px !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(120, 135, 165, 0.16) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.view[data-app=oracle] #so-window details.so-seq-card-beat:last-of-type {
+  border-bottom: 0 !important;
+}
+.view[data-app=oracle] #so-window details.so-seq-card-beat > summary {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 22px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.28 !important;
+  gap: 4px !important;
+}
+.view[data-app=oracle] #so-window details.so-seq-card-beat > summary::after {
+  display: none !important;
+  content: none !important;
+}
+.view[data-app=oracle] #so-window details.so-seq-card-beat > .so-seq-card-beatbody,
+.view[data-app=oracle] #so-window .so-seq-card-beatbody {
+  margin: 0 !important;
+  padding: 1px 0 3px 12px !important;
+  font-size: 10.5px !important;
+  line-height: 1.32 !important;
+}
+.view[data-app=oracle] #so-window .so-plan-card-actions {
+  margin-top: 2px !important;
+  gap: 4px !important;
+}
+.view[data-app=oracle] #so-window .so-plan-card .so-apply-btn {
+  min-height: 25px !important;
+  height: 25px !important;
+  padding: 2px 10px !important;
+  font-size: 11px !important;
+  line-height: 1.1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}

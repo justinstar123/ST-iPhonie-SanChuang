@@ -64,7 +64,7 @@ const APP_STYLES = {
   gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261228a', false]],
   probe: ['../plugins/probe/phone-skin.css?v=20261229b', false],
   store: ['appstore.css?v=20261226a', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.16', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.17', false],
   baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
   wings: ['../plugins/bcw/phone-skin.css?v=20261225b', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
