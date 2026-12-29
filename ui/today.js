@@ -54,11 +54,15 @@ export function todayPage(deps) {
     return `<div class="tw-row">${face()}<span class="tw-stack"><b class="tw-time">${d.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false})}</b><small class="tw-dim">${d.toLocaleDateString('zh-CN', {month: 'long', day: 'numeric', weekday: 'long'})}</small></span></div>`;
   }
   function playingBody(size) {
+    const sOn = deps.silence?.isPlaying?.() || false;
+    if (sOn) {
+      return `<span class="tw-head"><span class="tw-eyebrow">Silence Player · 运行中</span>${wave}</span><span class="tw-line">防后台休眠已开启</span>${size === 'm' ? '<small class="tw-dim">锁屏或切后台酒馆不易被杀 · 点一下关闭</small>' : '<small class="tw-dim">点一下关闭</small>'}`;
+    }
     const p = deps.playback(), on = ['generating', 'playing', 'paused', 'waiting'].includes(p.phase) && p.speaker;
     const head = `<span class="tw-head"><span class="tw-eyebrow">正在播放</span>${on ? wave : ''}</span>`;
-    if (!on) return head + `<span class="tw-line">还没有在播放</span>${size === 'm' ? '<small class="tw-dim">点聊天里的声波，或打开听取</small>' : ''}`;
+    if (!on) return head + `<span class="tw-line">还没有在播放</span><small class="tw-dim">${size === 'm' ? '点一下开启 Silence Player 防后台休眠' : '点一下开启防休眠'}</small>`;
     const said = p.line?.translation ? '“' + p.line.translation + '”' : p.message || '';
-    return head + `<span class="tw-who">${avatar(p.speaker, deps.engineOf(p.speaker), size === 's' ? 26 : 30)}${size === 's' ? `<b>${esc(p.speaker)}</b>` : plate(p.speaker)}</span><span class="tw-line">${esc(said)}</span>`;
+    return head + `<span class="tw-who">${avatar(p.speaker, deps.engineOf(p.speaker), size === 's' ? 26 : 30)}${size === 's' ? `<b>${esc(p.speaker)}</b>` : plate(p.speaker)}</span><span class="tw-line">${esc(said)}</span><small class="tw-dim">点一下开启防后台休眠</small>`;
   }
   function threadRow(t) {
     const face = t.type === 'group' ? avatar(t.name, 'none', 32) : avatar(t.members?.[0] || t.name, deps.engineOf(t.members?.[0] || t.name), 32);
@@ -283,6 +287,8 @@ export function todayPage(deps) {
     if (thread) { e.stopPropagation(); deps.openThread(thread.dataset.thread, thread.querySelector('.avatar') || thread); return; }
     // Buttons inside (a role in 角色) are the phone's to handle.
     if (b) return;
+    // 左上角「正在播放」小组件：直接开关 Silence Player 防后台休眠，不再跳去听取
+    if (tw.dataset.kind === 'playing' && deps.toggleSilence) { deps.toggleSilence(tw); return; }
     const app = WIDGETS[tw.dataset.kind]?.app;
     // The photo widget opens the album on that photo (0.9.47; it used to open the album at its top).
     if (app) open(app, tw.dataset.kind === 'photo' && data.photoId ? data.photoId : undefined, tw);

@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.2",
+  "version": "4.9.3",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.3",
+      "date": "2026-12-29",
+      "title": "Silence Player 集成进小手机：点左上角小组件一键防后台休眠",
+      "notes": [
+        "不用再打开扩展抽屉找 Silence Player 了：点桌面左上角「还没有在播放」小组件（或「今天」页里的同款小组件），立刻开启静音循环保活，再点一下关闭",
+        "保活播放器挂在酒馆主页面，关掉小手机悬浮窗后照样运行，切后台或锁屏时酒馆不容易被手机浏览器杀掉",
+        "控制中心也加了「Silence Player 防后台休眠」开关卡片；开启后小组件会显示运行状态，原扩展抽屉的静音条不会被重复播放"
+      ]
+    },
     {
       "version": "4.9.2",
       "date": "2026-12-29",
@@ -241,7 +251,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.2",
+      "version": "4.9.3",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

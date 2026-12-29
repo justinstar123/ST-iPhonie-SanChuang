@@ -17,7 +17,8 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js';
+import {todayPage} from './today.js?v=20261229b';
+import {silencePlayer} from '../core/silence-player.js?v=20261229b';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
 
@@ -200,6 +201,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   const slowSaid = new Set();
   let clearIcons = new Set(), lastPhase = '', preferences = null, appearanceKey = '', appearanceEpoch = 0, toastTimer, animation, openTimer, unread = 0, unreadTimer, fresh = 0, freshTimer;
   let playback = api.status();
+  const silence = silencePlayer(win);
 
   mount.innerHTML = `
     <div class="stage">
@@ -949,15 +951,43 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     clock();
     renderWidgets();
   }
+  /** 开关 Silence Player（防后台休眠循环静音）。必须在手指点击里同步调用，iPhone 才允许出声。 */
+  function toggleSilence() {
+    silence.toggle();
+    paintSilenceUI();
+    if (silence.isPlaying()) notify('Silence Player 已开启：循环静音防后台休眠，关掉小手机也会继续（再点这块小组件关闭）');
+    else if (silence.error()) notify(silence.error(), {error: true});
+    else notify('正在启动 Silence Player……如果声音没出来，再点一下这块小组件');
+  }
+  function paintSilenceUI() {
+    renderWidgets('playing');
+    today?.paint?.(['playing']);
+    const on = silence.isPlaying();
+    for (const tile of mount.querySelectorAll('[data-silence-tile]')) {
+      tile.setAttribute('aria-pressed', String(on));
+      const line = tile.querySelector('[data-silence-line]');
+      if (line) line.textContent = on ? '运行中 · 防后台休眠已开启（点一下关闭）' : '未开启 · 点一下开启（循环静音保活）';
+    }
+  }
+  const unsubSilence = silence.subscribe(() => { if (!disposed) paintSilenceUI(); });
+
   function renderWidgets(only = null) {
     const playing = (!only || only === 'playing') ? $('[data-widget=playing]') : null;
     const cast = (!only || only === 'cast') ? $('[data-widget=cast]') : null;
     if (playing) {
+      const sOn = silence.isPlaying();
       const line = playback.line, speaker = playback.speaker, on = ACTIVE_PHASES.includes(playback.phase) && speaker;
-      playing.dataset.engine = on ? engineOf(speaker) : 'none';
-      playing.innerHTML = `<span class="widget-head"><span class="eyebrow">Now Playing</span>${wave}</span>${on
-        ? `<span class="who">${avatar(speaker, engineOf(speaker), 30)}${plate(speaker)}</span><span class="widget-line">${esc(line?.translation ? '“' + line.translation + '”' : playback.message || '')}</span>`
-        : '<span class="widget-line">还没有在播放</span><small>点聊天里的声波，或打开听取</small>'}`;
+      playing.dataset.silence = sOn ? 'on' : 'off';
+      playing.setAttribute('aria-label', sOn ? 'Silence Player 防后台休眠已开启，点一下关闭' : '还没有在播放，点一下开启 Silence Player 防后台休眠');
+      if (sOn) {
+        playing.dataset.engine = 'none';
+        playing.innerHTML = `<span class="widget-head"><span class="eyebrow">Silence Player</span>${wave}</span><span class="widget-line">防后台休眠运行中</span><small>${on ? '语音也在播放 · 点一下关防休眠' : '锁屏或切后台酒馆不掉线 · 点一下关闭'}</small>`;
+      } else {
+        playing.dataset.engine = on ? engineOf(speaker) : 'none';
+        playing.innerHTML = `<span class="widget-head"><span class="eyebrow">Now Playing</span>${wave}</span>${on
+          ? `<span class="who">${avatar(speaker, engineOf(speaker), 30)}${plate(speaker)}</span><span class="widget-line">${esc(line?.translation ? '“' + line.translation + '”' : playback.message || '')}</span>`
+          : '<span class="widget-line">还没有在播放</span><small>点一下开启 Silence Player（防后台休眠）</small>'}`;
+      }
     }
     if (cast) {
       const routes = api.getState().routes.slice(0, 4);
@@ -1266,6 +1296,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       <div class="control-tile wide cc-device"><span class="net" data-net></span><span data-net-label></span><span class="cc-battery"><span class="battery" data-battery aria-hidden="true"></span><span data-battery-label></span></span></div>
       <div class="control-tile wide live-wave" data-engine="${on ? engineOf(playback.speaker) : 'none'}">${on ? avatar(playback.speaker, engineOf(playback.speaker), 42) : wave}<div><strong data-playing-speaker></strong><small data-playing-message></small></div><button class="play-round" data-system="toggle" aria-label="暂停或继续">${icon('play', true)}</button></div>
       ${musicTile('control')}
+      <button type="button" class="control-tile wide" data-silence-tile data-control="silence" aria-pressed="${silence.isPlaying()}"><span class="bubble">${icon('music')}</span><div><strong>Silence Player 防后台休眠</strong><small data-silence-line>${silence.isPlaying() ? '运行中 · 防后台休眠已开启（点一下关闭）' : '未开启 · 点一下开启（循环静音保活）'}</small></div></button>
       <div class="control-tile wide" style="flex-direction:column;align-items:stretch"><div class="meter-label"><span>播放音量</span><output>${Math.round(p.volume * 100)}%</output></div><input class="slider" data-control="volume" type="range" min="0" max="100" value="${Math.round(p.volume * 100)}" aria-label="播放音量"></div>
       <div class="control-tile wide cc-toggles">${toggles.map(([key, glyphKey, label, value]) => `<button class="cc-toggle" data-control="${key}" aria-pressed="${value}"><span class="bubble">${icon(glyphKey)}</span>${label}</button>`).join('')}<button class="cc-toggle" data-system="power" aria-pressed="true"><span class="bubble">${icon('lock')}</span>锁屏</button></div>
       <div class="control-tile wide" style="flex-direction:column;align-items:stretch"><span>主题</span><div class="segmented">${[['system', '跟随系统'], ['light', '日间'], ['dark', '夜间']].map(([key, label]) => `<button data-theme="${key}" aria-pressed="${p.theme === key}">${label}</button>`).join('')}</div></div>
@@ -1284,6 +1315,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
           await api.savePhone({theme: el.dataset.theme});
           if (d.live) for (const b of d.body.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b === el));
         }
+        if (el.dataset.control === 'silence') { toggleSilence(); return; }
         const flip = {floating: 'floatingEnabled', waves: 'waveformEnabled', motion: 'wallpaperMotion'}[el.dataset.control];
         if (flip) {
           const enabled = el.getAttribute('aria-pressed') !== 'true';
@@ -1401,6 +1433,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
         case 'power': locked ? unlock() : lock(); break;
         case 'unlock': unlock(); break;
         case 'island': {
+          if (b.hasAttribute('data-widget')) { toggleSilence(); break; }
           const pending = playback.phase === 'waiting' && api.pendingRole();
           if (pending) openPendingRole(pending);
           else if (b.hasAttribute('data-active') && b.classList.contains('island')) { if (card().hidden) openCard(); else closeCard(); }
@@ -1642,6 +1675,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     pendingViewCallbacks.clear();
     appearanceEpoch++;
     unsubscribe();
+    unsubSilence();
     controller.abort();
     closeSheets();
     inert.dispose();
@@ -1668,7 +1702,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     if (win.stTtsBack) delete win.stTtsBack;
   }
   win.addEventListener('pagehide', dispose, {signal});
-  today = todayPage({doc, win, api, open, confirm, dialog, notify, signal, engineOf, appIcon, playback: () => playback, battery: () => batteryState(battery),
+  today = todayPage({doc, win, api, open, confirm, dialog, notify, signal, engineOf, appIcon, playback: () => playback, battery: () => batteryState(battery), silence, toggleSilence: () => toggleSilence(),
     openThread: (id, from) => { open('chat', undefined, from); withView('chat', v => v.openThread?.(id)); }});
   applyThemeMode();
   renderHome();

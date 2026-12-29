@@ -8,7 +8,7 @@ export const SIZE_NAMES = Object.freeze({s: '小', m: '中', l: '大'});
 export const WIDGETS = Object.freeze({
   calendar: {name: '日历', about: '今天的日期；大号显示这个月。', sizes: ['s', 'l'], app: ''},
   clock: {name: '时钟', about: '表盘；中号带上数字时间和日期。', sizes: ['s', 'm'], app: ''},
-  playing: {name: '正在播放', about: '谁在说、正在读的这一句。点一下打开听取。', sizes: ['s', 'm'], app: 'listen'},
+  playing: {name: '正在播放', about: '点一下开启/关闭 Silence Player 防后台休眠（循环静音保活）。', sizes: ['s', 'm'], app: 'listen'},
   chat: {name: '消息', about: '未读消息和最近的聊天，点一段直接打开。', sizes: ['s', 'm', 'l'], app: 'chat'},
   cast: {name: '角色', about: '登记过的角色，点头像打开 TA 的配音。', sizes: ['m', 'l'], app: 'roles'},
   photo: {name: '相册', about: '相册里的一张照片，每小时换一张。', sizes: ['s', 'm', 'l'], app: 'gallery'},
