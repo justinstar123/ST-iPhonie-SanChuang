@@ -1,11 +1,22 @@
 {
   "schema": 1,
-  "version": "4.9.17",
+  "version": "4.9.18",
   "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.18",
+      "date": "2026-12-30",
+      "title": "清理小手机内全部配音（TTS）相关内容与设置入口",
+      "notes": [
+        "桌面与 Dock：移除「角色配音」「音频收藏」图标及 Dock 栏「听取」（Dock 图标改为自动均分居中），主页 Cast 配音角色小组件与锁屏语音播放卡移除；「今天」负一屏搜索与添加小组件列表同步过滤配音项",
+        "引擎 App 只保留图像、文字、音乐三个卡包，彻底去掉「语音」卡包与配音引擎详情跳转；预设 App 去掉「配音」页签，默认落在「聊天」，保留聊天与绘图规则",
+        "设置页删除「正文语音」「整篇朗读」「台词小窗」、声波动效、播放音量与语音缓存设置；控制中心去掉语音播放条、音量条、声波动画与听取/停止按钮（完整保留音乐磁贴与 Silence Player 静音保活）；伴侣后端去掉 Edge-TTS 地址按钮",
+        "仅隐藏和移除界面入口，不删除本地已存数据，不影响静音保活、生图、聊天与剧情功能"
+      ]
+    },
     {
       "version": "4.9.17",
       "date": "2026-12-30",
@@ -381,7 +392,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.17",
+      "version": "4.9.18",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

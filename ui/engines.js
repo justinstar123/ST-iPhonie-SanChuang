@@ -743,10 +743,10 @@ export function enginesApp(ctx) {
     const vaultCard = vault?.needsUnlock
       ? `<div class="vault-banner" data-engines-vault><span class="vault-banner-ico" aria-hidden="true">${icon('lock')}</span><div class="vault-banner-copy"><strong>酒馆里有加密保存的 ${vault.remote?.count || 0} 个密钥</strong><small>${vault.passwordChanged ? '另一台设备已更换主密码，重新输入主密码即可恢复。' : '不用一个个重填，输入主密码一键恢复全部引擎密钥。'}</small></div>${btn('vault-unlock', icon('unlock') + '恢复密钥', 'chip-button')}</div>`
       : '';
-    v.draw(heading('引擎', help('卡片分四个卡包：音乐（写歌时唱歌的服务，在音乐 App 的「写歌」里用；ElevenLabs 和 MiniMax 也能唱，用语音卡的密钥）、图像（绘图用的 NovelAI、通用生图、ComfyUI，绘图 App 里选用哪个画）、语音（Fish Audio、MiniMax、ElevenLabs、小米 MiMo）、文字（写手机里的字的文字模型，和给聊天记忆找旧聊天的向量模型）。点一张卡片把它抽到这个卡包的最前面，再点一下打开，查看连接和全部参数。ElevenLabs 和 Fish 的卡片上显示剩余额度。\n卡片只显示密钥是否保存，不显示内容；“已保存”不代表鉴权成功。'), `Wallet · ${String(GROUPS.reduce((n, g) => n + g.ids.length, 0)).padStart(2, '0')}`)
+    v.draw(heading('引擎', help('卡片分三个卡包：音乐（写歌时唱歌的服务）、图像（绘图用的 NovelAI、通用生图、ComfyUI）、文字（写手机里的字的文字模型，和给聊天记忆找旧聊天的向量模型）。点一张卡片把它抽到这个卡包的最前面，再点一下打开，查看连接和全部参数。\n卡片只显示密钥是否保存，不显示内容；“已保存”不代表鉴权成功。'), `Wallet · ${String(GROUPS.filter(g => g.id !== 'voice').reduce((n, g) => n + g.ids.length, 0)).padStart(2, '0')}`)
       + keyStoreBanner()
       + vaultCard
-      + GROUPS.map(g => {
+      + GROUPS.filter(g => g.id !== 'voice').map(g => {
         const [note, count] = pocketNote(g), stack = g.ids.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
         return `<section class="card-pocket" data-pocket="${g.id}" data-engine="${stack.at(-1)}" aria-label="${g.title}卡包">
           <header class="pocket-head"><span class="pocket-icon">${icon(g.glyph)}</span><span class="pocket-title"><b>${g.title}<i>${g.en}</i></b><small>${esc(note)}</small></span><span class="pocket-count" title="已经能用的">${count}</span></header>
@@ -1300,6 +1300,7 @@ export function enginesApp(ctx) {
   const render = () => song(engine) ? renderSong() : engine === 'nai' ? renderNovelAI() : engine === 'gpt' ? renderGpt() : engine === 'comfy' ? renderComfy() : engine === 'llm' ? renderText() : engine === 'embed' ? renderEmbed() : engine ? renderDetail() : renderList();
   function edit(id) {
     resetGptModels();
+    if (groupOf(id)?.id === 'voice') { engine = null; render(); v.root.scrollTop = 0; return; }
     engine = id;
     if (!order.length || order.at(-1) !== id) order = [...order.filter(x => x !== id), id];
     if (id === 'llm') { textDraft = structuredClone(api.getState().text); textProfilePick = false; dirty = false; render(); v.root.scrollTop = 0; return; }

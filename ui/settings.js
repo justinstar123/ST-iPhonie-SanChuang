@@ -2,7 +2,7 @@ import {storyDrawSource} from '../core/draw.js';
 import {REFERENCE_ANLAS} from '../core/novelai.js';
 import {KEY_ENGINES} from '../core/keys.js';
 import {storyLinkSheet as openStoryPhone, storyLinkNote} from './story-phone.js';
-import {openCompanionSheet, companionNote} from './companion-settings.js';
+import {openCompanionSheet, companionNote} from './companion-settings.js?v=4.9.18';
 import {createView, esc, btn, field, input, select, textArea, toggle, heading, size, languageField, typedLanguages, groupTitle, help, copyText, bindCombos, captureScroll, restoreScroll} from './common.js';
 import {buildReport} from '../core/diagnostics.js';
 import {saveFile, zipFiles} from '../download.js';
@@ -251,7 +251,7 @@ export function settingsApp(ctx) {
     const s = api.getState(), n = (value, unit) => value === null || value === undefined ? '读不到' : `${value} ${unit}`;
     const big = bytes => bytes ? ` · 约 ${size(bytes)}` : '';
     const rowCounts = more ? {forum: `${more.forum} 个帖子`, peek: `${more.peek} 部手机`, music: `${more.playlists} 个歌单 · ${more.songs} 首本机的歌${big(more.musicBytes)}`, sounds: `${more.sounds} 个声音${big(more.soundBytes)}`, paint: `${more.works} 幅${big(more.workBytes)}`, ledger: `${more.ledger} 天的用量`, wardrobe: `${more.wardrobe} 件衣服和搭配`, theater: `${more.theater} 段小剧场`, looks: `${more.looks} 个${big(more.lookBytes)}`, games: more.games?.length ? more.games.map(g => `${GAME_NAMES[g.game] || g.game} · 第 ${g.day} 天`).join('、') : '还没有存档'} : {forum: '读不到', peek: '读不到', music: '读不到', sounds: '读不到', paint: '读不到', ledger: '读不到', wardrobe: '读不到', theater: '读不到', looks: '读不到', games: '读不到'};
-    const counts = {...rowCounts, settings: `${s.routes.length} 个角色 · ${s.presets.length} 个配音预设`, vnFiles: vnFileCount(s), chats: n(threads?.length, '段'), memories: '各段聊天的摘要、阶段总结和长期总览', assistant: n(assistant?.length, '段会话'), moments: n(moments?.length, '条'), notes: n(library?.notes, '条'), photos: n(library?.photos, '张'), favorites: n(library?.favorites, '段'), vibes: library ? `${library.vibes} 个 · ${s.draw.vibe.groups.length} 组` : '读不到', books: n(library?.books, '本'), keys: savedKeys() ? `这台浏览器里的 ${savedKeys()} 个密钥` : '这台浏览器里还没有密钥'};
+    const counts = {...rowCounts, settings: `预设与参数`, vnFiles: vnFileCount(s), chats: n(threads?.length, '段'), memories: '各段聊天的摘要、阶段总结和长期总览', assistant: n(assistant?.length, '段会话'), moments: n(moments?.length, '条'), notes: n(library?.notes, '条'), photos: n(library?.photos, '张'), favorites: n(library?.favorites, '段'), vibes: library ? `${library.vibes} 个 · ${s.draw.vibe.groups.length} 组` : '读不到', books: n(library?.books, '本'), keys: savedKeys() ? `这台浏览器里的 ${savedKeys()} 个密钥` : '这台浏览器里还没有密钥'};
     v.draw(heading('备份', help('备份是一个 .json 文件，可以存在电脑、手机或网盘里。相册、本机的歌和画画的作品都在文件里，可能很大：每项下面写了大约多大，不要的可以关掉。\n视觉小说的立绘和模型存在酒馆里，设置只记着它们在哪；勾上「视觉小说的立绘和模型」才会把图片和模型文件一起放进备份，换个酒馆或者后来删了也能恢复。\n聊天记录和聊天记忆可以分别选择；助手会话连同各自的记忆一起保存。助手已发送的图片和文字附件随会话保存，生成的图片需同时勾选「相册」。向量检索缓存不备份，恢复后需要时重建。\n密钥默认不放进去；打开「密钥」后会用你设的密码加密，恢复时输入同一个密码才能取出来，没有密码的人拿到文件也看不到密钥。\n语音缓存不备份，需要时会重新生成。相册、收藏和 Vibe 多的话，文件会比较大。'), 'Backup')
       + `<div class="group">${Object.entries(api.backupParts()).map(([key, label]) => key === 'keys' && !savedKeys() ? `<div class="setting-row"><span class="row-text"><strong>${esc(label)}</strong><small>这台浏览器里还没有密钥</small></span></div>` : partRow(key, label, counts[key], backup.parts.has(key))).join('')}</div>`
       + (backup.parts.has('keys') ? keyPasswordFields() : '')
@@ -270,7 +270,7 @@ export function settingsApp(ctx) {
   // Restore: what the chosen file holds, which parts to take, and whether to merge or replace.
   function renderRestore() {
     const {info, parts, replace} = restore, sum = info.summary, labels = api.backupParts();
-    const counts = {forum: sum.forum != null && `${sum.forum} 项`, peek: sum.peek != null && `${sum.peek} 部手机`, music: sum.music != null && `${sum.music} 项`, sounds: sum.sounds != null && `${sum.sounds} 个声音`, paint: sum.paint != null && `${sum.paint} 幅`, ledger: sum.ledger != null && `${sum.ledger} 项`, wardrobe: sum.wardrobe != null && `${sum.wardrobe} 项`, theater: sum.theater != null && `${sum.theater} 段`, looks: sum.looks != null && `${sum.looks} 个主题`, games: sum.games != null && `${sum.games} 个存档`, settings: sum.settings && `${sum.settings.roles} 个角色 · ${sum.settings.presets} 个配音预设`, vnFiles: sum.vnFiles != null && `${sum.vnFiles} 个文件（酒馆里缺的才放回去）`, chats: sum.chats !== null && `${sum.chats} 段`, memories: sum.memories != null && `${sum.memories} 份记忆`, assistant: sum.assistant != null && `${sum.assistant} 段会话`, moments: sum.moments != null && `${sum.moments} 条`, notes: sum.notes !== null && `${sum.notes} 条`, photos: sum.photos !== null && `${sum.photos} 张`, favorites: sum.favorites !== null && `${sum.favorites} 段`, vibes: sum.vibes != null && `${sum.vibes.vibes} 个 · ${sum.vibes.groups} 组`, books: sum.books != null && `${sum.books} 本`, keys: sum.keys != null && `${sum.keys} 个密钥（要输入备份时的密码）`};
+    const counts = {forum: sum.forum != null && `${sum.forum} 项`, peek: sum.peek != null && `${sum.peek} 部手机`, music: sum.music != null && `${sum.music} 项`, sounds: sum.sounds != null && `${sum.sounds} 个声音`, paint: sum.paint != null && `${sum.paint} 幅`, ledger: sum.ledger != null && `${sum.ledger} 项`, wardrobe: sum.wardrobe != null && `${sum.wardrobe} 项`, theater: sum.theater != null && `${sum.theater} 段`, looks: sum.looks != null && `${sum.looks} 个主题`, games: sum.games != null && `${sum.games} 个存档`, settings: sum.settings && `预设与参数`, vnFiles: sum.vnFiles != null && `${sum.vnFiles} 个文件（酒馆里缺的才放回去）`, chats: sum.chats !== null && `${sum.chats} 段`, memories: sum.memories != null && `${sum.memories} 份记忆`, assistant: sum.assistant != null && `${sum.assistant} 段会话`, moments: sum.moments != null && `${sum.moments} 条`, notes: sum.notes !== null && `${sum.notes} 条`, photos: sum.photos !== null && `${sum.photos} 张`, favorites: sum.favorites !== null && `${sum.favorites} 段`, vibes: sum.vibes != null && `${sum.vibes.vibes} 个 · ${sum.vibes.groups} 组`, books: sum.books != null && `${sum.books} 本`, keys: sum.keys != null && `${sum.keys} 个密钥（要输入备份时的密码）`};
     const when = info.createdAt ? new Date(info.createdAt).toLocaleString('zh-CN', {hour12: false}) : '未知';
     v.draw(heading('恢复', '', 'Restore')
       + `<div class="group pad"><p class="help-copy">备份时间：${esc(when)}${info.version ? ` · 插件 ${esc(info.version)}` : ''}</p></div>`
@@ -409,14 +409,13 @@ export function settingsApp(ctx) {
   function storageFold(cache, library, drawn, chatPictures, budget, kept) {
     const row = (label, note, amount, extra = '') => `<div class="setting-row"><span class="row-text"><strong>${label}</strong>${note ? `<small>${note}</small>` : ''}</span><small class="part-size">${amount}</small>${extra}</div>`;
     const parts = [
-      cache.available && cache.count ? row('语音缓存', `${cache.count} 段`, size(cache.bytes)) : '',
-      ...(library ? [['photos', '相册', '张'], ['favorites', '语音收藏', '段'], ['references', '参考音频', '段'], ['vibes', 'Vibe 参考图', '张'], ['notes', '备忘录', '条']].filter(([k]) => library[k])
+      ...(library ? [['photos', '相册', '张'], ['vibes', 'Vibe 参考图', '张'], ['notes', '备忘录', '条']].filter(([k]) => library[k])
         .map(([k, label, unit]) => row(label, `${library[k]} ${unit}${k === 'photos' && drawn?.count ? `，画出来的 ${drawn.count} 张` : ''}`, size(library.sizes?.[k] || 0),
           k === 'vibes' && (library.sizes?.vibes || 0) > 300 * 1024 * library.vibes ? btn('vibes-compact', '压缩原图', 'chip-button') : '')) : []),
       kept?.length ? row('我的主题', `${kept.length} 个`, size(kept.reduce((n, look) => n + (look.size || 0), 0))) : '',
       chatPictures?.count ? row('当前聊天的正文图片', `${chatPictures.count} 张`, '存在酒馆') : '',
       // How much there is: a share of what this browser gives the site, so a computer keeps more than a phone.
-      library ? row('最多能存', `只是上限，不会先占着：手机里实际只用上面这些。相册和收藏这些最多 ${size(library.limit)}，语音缓存最多 ${size(cache.limit || 0)}（满了先清最早的）${budget?.quota ? `；按浏览器给小手机所在网站的 ${size(budget.quota)} 算的` : ''}${budget?.persisted ? '，已设为长期保存' : ''}。`, '') : ''
+      library ? row('最多能存', `只是上限，不会先占着：手机里实际只用上面这些。相册和资料最多 ${size(library.limit)}${budget?.quota ? `；按浏览器给小手机所在网站的 ${size(budget.quota)} 算的` : ''}${budget?.persisted ? '，已设为长期保存' : ''}。`, '') : ''
     ].filter(Boolean);
     const total = library ? `已用 ${size(library.bytes + (cache.available ? cache.bytes : 0))} · 最多 ${size(library.limit + (cache.available ? cache.limit || 0 : 0))}` : '无法读取';
     return `<details class="storage-fold" data-group="storage-parts"><summary><span>本地资料</span><small>${total}</small></summary>${parts.join('') || '<div class="setting-row"><span>什么都没有存</span></div>'}</details>`;
@@ -556,12 +555,10 @@ export function settingsApp(ctx) {
     const chatPictures = api.chatPictureStats?.() || null, st = api.syncStatus?.();
     const s = api.getState();
     v.draw(heading('存储空间', '', 'Storage')
-      + `<div class="group">${toggle('cacheEnabled', '保存语音缓存', s.general.cacheEnabled, '已生成的音频用于重播。清缓存不会删除收藏、相册、备忘录或参考音频。')}
-          ${st?.available && !st?.enabled ? `<div class="setting-row"><span class="row-text"><strong>防清缓存丢失</strong><small>当前资料仅保存在浏览器中，开启保存到酒馆可自动备份到酒馆目录</small></span>${btn('sync-quick-enable', '开启同步', 'chip-button')}</div>` : ''}
+      + `<div class="group">          ${st?.available && !st?.enabled ? `<div class="setting-row"><span class="row-text"><strong>防清缓存丢失</strong><small>当前资料仅保存在浏览器中，开启保存到酒馆可自动备份到酒馆目录</small></span>${btn('sync-quick-enable', '开启同步', 'chip-button')}</div>` : ''}
           ${storageFold(cache, library, drawn, chatPictures, budget, kept)}</div>`
       + groupTitle('清理')
       + `<div class="group">
-          <div class="setting-row"><span class="row-text"><strong>语音缓存</strong><small>收藏和其他资料会保留</small></span>${btn('clear-cache', icon('trash') + '清理', 'chip-button')}</div>
           <div class="setting-row"><span class="row-text"><strong>相册照片</strong><small>清理未收藏、未归入相簿的散图，或管理绘图副本</small></span>${btn('clear-drawn', icon('trash') + '清理', 'chip-button', library?.photos ? '' : 'disabled')}</div>
           <div class="setting-row"><span class="row-text"><strong>压缩相册里的旧图</strong><small>${pack?.count ? `${pack.count} 张 PNG 可以压；` : ''}画出来的 PNG 压成看起来一样的 WebP，一般省下九成</small></span>${btn('pack-old', '压缩', 'chip-button', pack?.count ? '' : 'disabled')}</div>
           ${chatPictures ? `<div class="setting-row"><span class="row-text"><strong>当前聊天的正文图片</strong><small>存在酒馆里，出图标签还在，可以再画</small></span>${btn('clear-chat-pictures', icon('trash') + '清除', 'chip-button', chatPictures.count ? '' : 'disabled')}</div>` : ''}
@@ -610,18 +607,13 @@ export function settingsApp(ctx) {
       + groupTitle('正文')
       // 正文语音 / 正文出图 / 整篇朗读 / 正文和手机: 2×2 Bento status tiles, zero duplicate list rows.
       + `<div class="set-bento">
-          ${bentoTile('voice-sheet', 'wave', '正文语音', voiceNote(s), s.general.voiceEnabled !== false)}
           ${bentoTile('draw-sheet', 'image', '正文出图', drawNote(s), !!s.draw.enabled)}
-          ${s.general.voiceEnabled !== false ? bentoTile('narration', 'book', '整篇朗读', narrationNote(s), !!s.narration.enabled) : ''}
           ${bentoTile('story-phone', 'chat', '正文和手机', storyLinkNote(s, storyThreads), storyPhoneOn)}
         </div>
-        <div class="group">${toggle('voiceIsland', '台词小窗', s.general.voiceIsland === true, '在酒馆页面上浮一个小窗，列出最新一条回复里的台词，点哪句念哪句（再点暂停），「整条」从头念到尾。正文里的声波点不到时（比如手机上在看视觉小说，立绘盖住了正文）、或者想按自己的节奏一句句听时打开。可以拖到不挡视线的地方；✕ 收起到下一条回复。')}</div>
-        <details data-group="voice-more"><summary>更多<small class="fold-note">输出标签、按钮、声波、音量</small></summary><div class="fold-body">
+        <details data-group="voice-more"><summary>更多<small class="fold-note">输出标签与楼层按钮</small></summary><div class="fold-body">
           ${toggle('shortTags', '使用小手机短标签', s.general.shortTags === true, '新输出使用 i-img、i-tts 和 iphonie。关闭可沿用 img、tts 和 phone。已有楼层始终兼容，自定义格式按预设输出。')}
           ${toggle('hideStoryWaves', '隐藏正文点击按钮', s.general.hideStoryWaves === true, '正文不插入声波、图片操作、音效和音乐按钮，已生成的图片仍显示。楼层工具栏也隐藏。可在小手机的「听取」里播放，在绘图和视觉小说 App 继续操作，适合与美化卡一起使用。')}
-          ${toggle('storyTools', '楼层工具按钮', s.general.storyTools !== false, '每层回复右侧的工具按钮，可给这层楼生图、配音或打开视觉小说等。开启「隐藏正文点击按钮」时，楼层工具也会暂时停用。', {disabled: s.general.hideStoryWaves === true})}
-          ${toggle('waveformEnabled', '声波动效', s.general.waveformEnabled, '台词旁和手机里的声波随真实音频跳动。系统开启减少动态效果时保持静止。\n\n正文声波的颜色跟随酒馆主题：\n· 虚线小点：这个角色还没配音（斜体色）\n· 淡色：还没生成（正文色）\n· 引号色：已生成，可以播放\n· 引号色加底色：正在播放\n· 下划线色：已经播放过')}
-          <div class="field"><div class="meter-label"><span>播放音量</span><output>${Math.round(phone.volume * 100)}%</output></div><input class="slider" type="range" data-field="volume" data-setting-slider="volume" min="0" max="100" value="${Math.round(phone.volume * 100)}" aria-label="播放音量"></div>
+          ${toggle('storyTools', '楼层工具按钮', s.general.storyTools !== false, '每层回复右侧的工具按钮，可给这层楼生图或打开视觉小说等。开启「隐藏正文点击按钮」时，楼层工具也会暂时停用。', {disabled: s.general.hideStoryWaves === true})}
         </div></details>`
       + groupTitle('手机')
       + `<div class="group">${toggle('floatingEnabled', '悬浮入口', s.general.floatingEnabled, '在酒馆里显示可以拖动的入口：电脑上是小球，手机上是贴在屏幕边的小方条。点一下展开，再点一次进入手机。')}
@@ -632,7 +624,7 @@ export function settingsApp(ctx) {
       + `<div class="group">${syncRows()}
           <button class="list-row" data-action="backup">${rowIco('download')}<span><strong>备份到文件</strong><small>换设备或误删时能找回</small></span>${icon('next')}</button>
           <button type="button" class="list-row" data-action="restore-sheet">${rowIco('upload')}<span><strong>从文件恢复</strong><small>选一个 ST-iPhonie 备份文件</small></span>${icon('next')}</button>
-          <button class="list-row" data-action="storage">${rowIco('layers')}<span><strong>存储空间</strong><small>${used ? '用了 ' + used + ' · ' : ''}语音缓存、清理</small></span>${icon('next')}</button></div>`
+          <button class="list-row" data-action="storage">${rowIco('layers')}<span><strong>存储空间</strong><small>${used ? '用了 ' + used + ' · ' : ''}照片与文件、清理</small></span>${icon('next')}</button></div>`
       + groupTitle('关于')
       + `<div class="group">
           <button class="list-row" data-action="guide">${rowIco('book')}<span><strong>使用指南与教程</strong><small>5 条起步路线 · 28 个 App 详细板块 · 排障</small></span>${icon('next')}</button>

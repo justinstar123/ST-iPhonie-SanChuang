@@ -6,7 +6,7 @@
 // list in its preferences and calls refresh / paint / setList when what the widgets show changes.
 import {esc, avatar, plate} from './common.js';
 import {icon, wave} from './icons.js';
-import {APPS} from './apps.js';
+import {APPS, TTS_APP_IDS} from './apps.js?v=4.9.18';
 import {preview} from './chat-preview.js';
 import {previewBlob} from './thumbs.js';
 import {nudge, moving} from './carry.js';
@@ -216,7 +216,7 @@ export function todayPage(deps) {
   function gallery() {
     const d = dialog('添加小组件', '');
     const showAll = () => {
-      d.body.innerHTML = `<div class="pick-list">${Object.entries(WIDGETS).map(([kind, m]) => `<button type="button" class="list-row" data-pick="${kind}"><span class="tw-mini" data-kind="${kind}">${icon(KIND_ICONS[kind])}</span><span><strong>${esc(m.name)}</strong><small>${esc(m.about)}</small></span>${icon('next')}</button>`).join('')}</div>`;
+      d.body.innerHTML = `<div class="pick-list">${Object.entries(WIDGETS).filter(([kind]) => kind !== 'cast').map(([kind, m]) => `<button type="button" class="list-row" data-pick="${kind}"><span class="tw-mini" data-kind="${kind}">${icon(KIND_ICONS[kind])}</span><span><strong>${esc(m.name)}</strong><small>${esc(m.about)}</small></span>${icon('next')}</button>`).join('')}</div>`;
     };
     const showOne = (kind, size) => {
       const m = WIDGETS[kind];
@@ -263,7 +263,7 @@ export function todayPage(deps) {
     grid.hidden = !!q;
     root.querySelector('.today-foot').hidden = !!q || editing;
     if (!q) { results.innerHTML = ''; return; }
-    const found = Object.keys(APPS).filter(id => APPS[id].name.toLowerCase().includes(q) || id.includes(q));
+    const found = Object.keys(APPS).filter(id => !TTS_APP_IDS.has(id) && (APPS[id].name.toLowerCase().includes(q) || id.includes(q)));
     results.innerHTML = found.length ? `<div class="apps-grid">${found.map(deps.appIcon).join('')}</div>` : `<p class="today-empty">没有找到「${esc(q)}」</p>`;
   }
   search.addEventListener('input', () => searchFor(search.value));

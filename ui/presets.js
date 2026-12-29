@@ -40,7 +40,7 @@ export function readPresetFile(text, shownKind) {
 export function presetsApp(ctx) {
   const {api} = ctx, v = createView(ctx, 'presets'), drafts = new Map();
   v.on('click', '[data-action=system-rules]', () => promptRulesSheet(ctx));
-  let current = null, currentKind = 'tts', kind = 'tts';
+  let current = null, currentKind = 'chat', kind = 'chat';
   v.pagePath = () => current ? ['editor'] : [];
   // Drafts changed since they were opened or saved: their bar says 未保存, also after the page is drawn again.
   const dirty = new Set(), draftKey = () => currentKind + ':' + (current?.id || 'new');
@@ -70,7 +70,7 @@ export function presetsApp(ctx) {
 
   function renderList() {
     const [, label, app] = KINDS.find(k => k[0] === kind);
-    const tabs = `<div class="segmented">${KINDS.map(([k, l]) => `<button data-action="kind" data-kind="${k}" aria-pressed="${k === kind}">${l}</button>`).join('')}</div>`;
+    const tabs = `<div class="segmented">${KINDS.filter(([k]) => k !== 'tts').map(([k, l]) => `<button data-action="kind" data-kind="${k}" aria-pressed="${k === kind}">${l}</button>`).join('')}</div>`;
     let body;
     {
       const o = ops(kind), active = o.active();
@@ -370,7 +370,7 @@ export function presetsApp(ctx) {
     render();
     if (k === 'chat' && modeOf(current) === 'exact') loadExactInfo();
   }
-  v.showKind = k => { current = null; kind = k; render(); };
+  v.showKind = k => { current = null; kind = k === 'tts' ? 'chat' : k; render(); };
   v.back = () => { if (!current) return false; current = null; render(); return true; };
   v.refresh = () => { if (!current) render(); };
 
@@ -451,7 +451,7 @@ export function presetsApp(ctx) {
   v.on('click', '[data-action]', async el => {
     const index = Number(el.dataset.index);
     switch (el.dataset.action) {
-      case 'kind': kind = el.dataset.kind; render(); break;
+      case 'kind': kind = el.dataset.kind === 'tts' ? 'chat' : el.dataset.kind; render(); break;
       // ＋: a new preset, or one from a file (a label holds the file input, so phones open the picker on the tap).
       case 'add-menu': {
         const label = KINDS.find(k => k[0] === kind)[1];

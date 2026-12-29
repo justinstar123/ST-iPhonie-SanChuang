@@ -7,7 +7,7 @@ import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT} from './apps.js';
+import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.18';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -17,7 +17,7 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js?v=20261229b';
+import {todayPage} from './today.js?v=4.9.18';
 import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
@@ -30,10 +30,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js').then(m => m.rolesApp), engines: () => import('./engines.js').then(m => m.enginesApp),
-  presets: () => import('./presets.js').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.18').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.18').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.18').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -213,7 +213,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
           <div class="statusbar"><time data-clock="small"></time><button class="status-icons" data-system="control" aria-label="打开控制中心，或向下拖动"><span class="net" data-net></span><span class="battery" data-battery aria-hidden="true"></span></button></div>
           <button class="pull-tab" data-system="control" aria-label="打开控制中心，也可以从屏幕顶端往下拉"></button><span class="safe-probe" aria-hidden="true"></span>
           <button class="island" data-system="island" aria-label="打开听取"><span class="island-avatar"></span><span class="island-title"></span><span class="island-wave" hidden>${wave}</span><span class="camera"></span></button>
-          <div class="island-card" role="dialog" aria-label="正在播放" hidden><div class="ic-head"><span class="ic-avatar"></span><div><strong data-playing-speaker></strong><small data-playing-message></small></div><span class="island-wave ic-wave">${wave}</span></div><div class="ic-actions"><button data-system="toggle" aria-label="暂停或继续"></button><button data-system="stop" aria-label="停止播放">${icon('stop', true)}</button><button class="ic-open" data-app="listen">打开听取</button></div></div>
+          <div class="island-card" role="dialog" aria-label="正在播放" hidden><div class="ic-head"><span class="ic-avatar"></span><div><strong data-playing-speaker></strong><small data-playing-message></small></div><span class="island-wave ic-wave">${wave}</span></div><div class="ic-actions"><button data-system="toggle" aria-label="暂停或继续"></button><button data-system="stop" aria-label="停止播放">${icon('stop', true)}</button></div></div>
           <main class="home"><div class="today-veil" aria-hidden="true"></div>
             <button class="home-close" data-system="close" aria-label="返回酒馆">${icon('close')}</button>
             <div class="home-pages"></div>
@@ -900,7 +900,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   /** 二创：桌面每一页的图标顺序。默认用 apps.js 的 HOME；长按拖动排过就按保存的 phone.home.pages 来，以后更新新增的 App 会补到最后一页。
    *  `phone.hiddenApps` 里的是在应用商城「系统应用」里移除的 App：只是不画在桌面（位置还留在保存的顺序里），随时能恢复。 */
   function layoutPages() {
-    const hidden = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
+    const hidden = new Set([...(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []), ...TTS_APP_IDS]);
     const defaults = HOME.pages.map(ids => ids.filter(id => id !== SLOT && APPS[id])).filter((ids, index) => index === 0 || ids.length);
     const saved = preferences?.home?.pages;
     let pages;
@@ -930,9 +930,9 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   function renderHome() {
     const shown = layoutPages();
     const hiddenNow = new Set(Array.isArray(preferences?.hiddenApps) ? preferences.hiddenApps : []);
-    const dockIds = HOME.dock.filter(id => !hiddenNow.has(id));
+    const dockIds = HOME.dock.filter(id => !hiddenNow.has(id) && !TTS_APP_IDS.has(id));
     const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
-      ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div><div class="widgets"><button class="widget live-wave" data-system="island" data-widget="playing"></button><div class="widget" data-widget="cast"></div></div>`
+      ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div><div class="widgets"><button class="widget live-wave" data-system="island" data-widget="playing"></button></div>`
       : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
     // 今天 (ui/today.js) stays first and is not drawn again; the app pages after it are.
     const pagesEl = $('.home-pages'), made = doc.createElement('template'), coming = [...pagesEl.querySelectorAll('.home-page')].findIndex(p => p.hasAttribute('data-in'));
@@ -1040,7 +1040,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   function renderLock() {
     const on = ACTIVE_PHASES.includes(playback.phase) && playback.speaker;
     lockscreen.innerHTML = `${icon('lock')}<p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p>
-      <div class="widget live-wave" data-engine="${on ? engineOf(playback.speaker) : 'none'}"><span class="widget-head"><span class="eyebrow">Now Playing</span>${wave}</span>${on ? `<span class="who">${avatar(playback.speaker, engineOf(playback.speaker), 30)}${plate(playback.speaker)}</span>` : ''}<span class="widget-line" data-playing-message>${esc(playback.line?.translation || playback.message || '点击台词开始')}</span></div>
       ${musicTile('lock')}
       <div class="lock-bottom"><button class="primary" data-system="unlock">点这里进入</button><button class="chip-button" data-system="unlock">跳过锁屏</button></div>`;
     clock();
@@ -1290,17 +1289,13 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   function control({pulling = false} = {}) {
     const s = api.getState(), p = preferences || {volume: api.getVolume(), theme: s.theme};
     const on = ACTIVE_PHASES.includes(playback.phase) && playback.speaker;
-    const toggles = [['floating', 'float', '悬浮入口', s.general.floatingEnabled], ['waves', 'wave', '声波动画', s.general.waveformEnabled], ['motion', 'image', '动态壁纸', s.general.wallpaperMotion !== false]];
+    const toggles = [['floating', 'float', '悬浮入口', s.general.floatingEnabled], ['motion', 'image', '动态壁纸', s.general.wallpaperMotion !== false]];
     const d = dialog('控制中心', `<div class="control-grid">
       <div class="control-tile wide cc-device"><span class="net" data-net></span><span data-net-label></span><span class="cc-battery"><span class="battery" data-battery aria-hidden="true"></span><span data-battery-label></span></span></div>
-      <div class="control-tile wide live-wave" data-engine="${on ? engineOf(playback.speaker) : 'none'}">${on ? avatar(playback.speaker, engineOf(playback.speaker), 42) : wave}<div><strong data-playing-speaker></strong><small data-playing-message></small></div><button class="play-round" data-system="toggle" aria-label="暂停或继续">${icon('play', true)}</button></div>
       ${musicTile('control')}
       <button type="button" class="control-tile wide" data-silence-tile data-control="silence" aria-pressed="${silence.isPlaying()}"><span class="bubble">${icon('music')}</span><div><strong>Silence Player 防后台休眠</strong><small data-silence-line>${silence.isPlaying() ? '运行中 · 防后台休眠已开启（点一下关闭）' : '未开启 · 点一下开启（循环静音保活）'}</small></div></button>
-      <div class="control-tile wide" style="flex-direction:column;align-items:stretch"><div class="meter-label"><span>播放音量</span><output>${Math.round(p.volume * 100)}%</output></div><input class="slider" data-control="volume" type="range" min="0" max="100" value="${Math.round(p.volume * 100)}" aria-label="播放音量"></div>
       <div class="control-tile wide cc-toggles">${toggles.map(([key, glyphKey, label, value]) => `<button class="cc-toggle" data-control="${key}" aria-pressed="${value}"><span class="bubble">${icon(glyphKey)}</span>${label}</button>`).join('')}<button class="cc-toggle" data-system="power" aria-pressed="true"><span class="bubble">${icon('lock')}</span>锁屏</button></div>
       <div class="control-tile wide" style="flex-direction:column;align-items:stretch"><span>主题</span><div class="segmented">${[['system', '跟随系统'], ['light', '日间'], ['dark', '夜间']].map(([key, label]) => `<button data-theme="${key}" aria-pressed="${p.theme === key}">${label}</button>`).join('')}</div></div>
-      <button class="control-tile" data-control="stop" aria-pressed="true"><span class="bubble">${icon('stop', true)}</span>停止播放<small>清空当前队列</small></button>
-      <button class="control-tile" data-app="listen" aria-pressed="true"><span class="bubble">${icon('wave')}</span>打开听取<small>整条播放与记录</small></button>
     </div>`, {top: true});
     d.control = true;
     if (pulling) pullTo(d, 0);

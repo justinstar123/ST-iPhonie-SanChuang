@@ -110,7 +110,6 @@ export function openCompanionSheet(ctx, { onChanged = () => {}, over = false } =
           ${storageStats ? `<p class="hint" style="margin:0 0 8px">硬盘语音缓存：<strong>${storageStats.voice?.count || 0}</strong> 条（${mb(storageStats.voice?.bytes)}） · 快照：<strong>${storageStats.snapshots?.count || 0}</strong> 份</p>` : ''}
           <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
             ${btn('comp-snap', icon('download') + (busy === 'snap' ? '正在备份…' : '立即存一份硬盘快照'), 'secondary small', busy ? 'disabled' : '')}
-            ${health?.capabilities?.includes('tts') ? btn('comp-copy-tts', icon('copy') + '复制免费 Edge-TTS 接口地址', 'secondary small') : ''}
           </div>
         </div>`
       : '';
