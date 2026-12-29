@@ -1,9 +1,9 @@
 // Silence Player（防后台休眠）内置到小手机。
 // 原理：循环播放 Extension-Silence 扩展目录里的静音音频 silence.m4a，让手机浏览器把这个标签页当作
 // “正在放声音”的页面，切到后台或锁屏时不轻易杀掉/冻结酒馆。
-// 为什么挂在酒馆主页面（top.document.body）而不是小手机窗口里：
-//   关掉小手机悬浮窗、甚至小手机内嵌页刷新，这个播放器都还在酒馆主页面继续跑，保活不中断。
-// 注意：调用 start/toggle 必须由用户手指点击直接触发（iOS Safari 规定，否则浏览器拒绝播放）。
+// 做法：优先直接接管原扩展在酒馆主页面里已有的 <audio>（#silence_container audio），不另开第二条流去抢下载；
+// 若原扩展还没渲染出那个标签，才自己在酒馆主页面 body 建一个兜底（关掉小手机悬浮窗也照常播放）。
+// 注意：start/toggle 必须由用户手指点击直接同步调用（iOS Safari 规定，否则浏览器拒绝播放）。
 
 const HOST_KEY = '__stttsSilenceKeepAlive';
 const AUDIO_ID = 'sttts-silence-keepalive';
@@ -19,46 +19,56 @@ export function silencePlayer(win) {
   if (host[HOST_KEY]?.api) return host[HOST_KEY].api;
 
   const subs = new Set();
+  let audioEl = null;
   let lastError = '';
-
-  function isPlaying() {
-    const a = ensureAudio();
-    return !a.paused && !a.ended;
-  }
 
   function notifySubs() {
     const on = isPlaying();
     for (const fn of [...subs]) { try { fn(on, lastError); } catch { /* 单个监听出错不影响其它 */ } }
   }
 
-  function ensureAudio() {
-    let a = host.document.getElementById(AUDIO_ID);
+  function bindOnce(a) {
+    if (a.dataset.stttsBound === '1') return;
+    a.dataset.stttsBound = '1';
+    for (const ev of ['play', 'playing', 'pause', 'ended']) a.addEventListener(ev, notifySubs);
+    a.addEventListener('error', () => {
+      // 被暂停/切换源时旧 error 也可能触发，只在确实没在播时记错误
+      if (a.paused) {
+        lastError = '静音音频加载失败：请确认酒馆里 Silence Player 插件还在';
+        notifySubs();
+      }
+    });
+  }
+
+  function getAudio() {
+    if (audioEl && audioEl.isConnected) { bindOnce(audioEl); return audioEl; }
+    // 1) 已有兜底播放器 2) 原扩展抽屉里的 <audio autoplay loop controls>
+    let a = host.document.getElementById(AUDIO_ID) || host.document.querySelector('#silence_container audio');
     if (!a) {
       a = host.document.createElement('audio');
       a.id = AUDIO_ID;
-      a.preload = 'auto';
-      a.loop = true;
-      a.src = new URL(SRC_PATH, host.location.origin).href;
-      // 不用 display:none（个别机型隐藏后限制播放），挪到屏幕外隐藏即可
+      a.controls = true;
       a.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;';
       a.setAttribute('aria-hidden', 'true');
+      a.src = new URL(SRC_PATH, host.location.origin).href;
       (host.document.body || host.document.documentElement).appendChild(a);
     }
-    if (a.dataset.stttsBound !== '1') {
-      a.dataset.stttsBound = '1';
-      for (const ev of ['play', 'playing', 'pause', 'ended']) a.addEventListener(ev, notifySubs);
-      a.addEventListener('error', () => {
-        lastError = '静音音频加载失败：请确认酒馆里 Silence Player 插件还在';
-        notifySubs();
-      });
-    }
+    a.preload = 'auto';
+    a.loop = true;
+    bindOnce(a);
+    audioEl = a;
     return a;
   }
 
+  function isPlaying() {
+    const a = getAudio();
+    return !a.paused && !a.ended;
+  }
+
   function start() {
-    const a = ensureAudio();
+    const a = getAudio();
     lastError = '';
-    // 原扩展抽屉里如果也开了一个同名音频，停掉它，避免两条静音一起跑
+    // 若兜底播放器与原扩展的音频同时存在，只留一个在跑，避免两条静音抢流
     try {
       host.document.querySelectorAll('#silence_container audio').forEach(x => {
         if (x !== a && !x.paused) x.pause();
@@ -82,7 +92,7 @@ export function silencePlayer(win) {
   }
 
   function stop() {
-    ensureAudio().pause();
+    getAudio().pause();
     notifySubs();
   }
 
@@ -98,6 +108,7 @@ export function silencePlayer(win) {
   }
 
   const api = {isPlaying, start, stop, toggle, subscribe, error: () => lastError};
-  host[HOST_KEY] = {audio: ensureAudio(), api};
+  host[HOST_KEY] = {api};
+  getAudio();
   return api;
 }

@@ -18,7 +18,7 @@ import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
 import {todayPage} from './today.js?v=20261229b';
-import {silencePlayer} from '../core/silence-player.js?v=20261229b';
+import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
 

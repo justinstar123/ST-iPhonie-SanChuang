@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.3",
+  "version": "4.9.4",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.4",
+      "date": "2026-12-29",
+      "title": "Silence Player 接管原音频条，秒切播放/暂停不重复下载",
+      "notes": [
+        "直接接管原 Silence Player 扩展在酒馆页面里的那条循环音频，不再另开第二条 13MB 音频流抢缓冲，开关秒响应",
+        "扩展抽屉里的原生播放条与小手机小组件状态实时同步：不管你从哪里开关，两边显示一致",
+        "若原扩展带 autoplay 被手指点击自动放行播放，左上角小组件会自动亮起「防后台休眠运行中」"
+      ]
+    },
     {
       "version": "4.9.3",
       "date": "2026-12-29",
@@ -251,7 +261,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.3",
+      "version": "4.9.4",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
