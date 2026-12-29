@@ -1,15 +1,15 @@
-// 悬浮窗三灯状态集成（二创 v4.9.10 起）：
-//   一级：小竖条 / 悬浮球上半部分内置三颗指示灯（合一窄胶囊、无白边，占地小）：
-//         上 = 故事神谕推进（绿点数字=第几拍；灰点留数字=暂停；灰✓=全部跑完；暗点·=未开启序列）
+// 悬浮窗三灯状态集成（二创 v4.9.11 起）：
+//   一级：屏幕上只保留三颗一样大的指示灯（9×9 圆点合一窄胶囊，原小手机悬浮球/小竖条已撤掉）：
+//         上 = 故事神谕推进（绿=自动推进中，灰=暂停或已全部结束，暗=未开启；第几拍看悬停提示与二级卡片）
 //         中 = 探针正文生成状态（空闲绿 / 生成中黄 / 完成蓝 / 失败红；绘图与 tag 任务已拆走，不抢这盏灯）
 //         下 = 生图状态（忙时蓝紫呼吸，空闲暗灰）
-//   二级：点任意一颗指示灯（或长按悬浮球）弹出小卡片，里面可分别打开对应的「小悬浮窗」：
-//         · 神谕小浮窗：恢复神谕自己的 #so-plan-float 展开卡（用户喜欢的那张）
-//         · 探针小窗：走探针自己的开关打开/收起 #diag-console-win 原生小窗
-//         · 生图小浮窗：独立可拖动的 #sttts-draw-win 小窗（拆出来，不再塞在神谕卡片里）
-// 不碰神谕计时器与元数据写入；自动推进开关仍直接点神谕自己的按钮。
+//   二级：点任意一颗指示灯弹出小卡片：
+//         · 神谕区：看第几拍进度、开/关自动、打开神谕 App（神谕原生 #so-plan-float 悬浮窗已按用户要求彻底隐藏）
+//         · 探针区：走探针自己的开关打开/收起 #diag-console-win 原生小窗
+//         · 生图区：独立可拖动的 #sttts-draw-win 小窗
+// 不碰神谕计时器与元数据写入；自动推进开关仍直接点神谕自己的按钮（display:none 不影响程序 click）。
 
-import { createDrawFloat } from './draw-float.js?v=4.9.10';
+import { createDrawFloat } from './draw-float.js?v=4.9.11';
 
 const SEQ_KEY = 'storyOracle_seq';
 const SO_SETTINGS = 'storyOracle';
@@ -65,9 +65,24 @@ export function createLauncherStatus(floating, opts = {}) {
   const track = loadTrack();
   let disposed = false, cardOpen = false, timer = 0, unsubBackend = 0, hlTimer = 0;
 
-  // 旧版曾给 body 加 st-iphonie-so-merge 藏神谕折叠小圆点；现在神谕自己的小浮窗完全交还给它自己管，清掉旧痕迹
+  // 彻底隐藏神谕原生悬浮窗（展开卡片与折叠小罗盘圆点同属 #so-plan-float，一并不再出现）：
+  // 用 !important 压住神谕 placePlanBar() 每次写的 inline display:flex；不删 DOM、不改神谕状态，避免影响序列逻辑。
   doc.body?.classList.remove('st-iphonie-so-merge');
   doc.getElementById('sttts-so-dot-merge')?.remove();
+  const SO_FLOAT_OFF_ID = 'sttts-so-float-off';
+  const soFloatOffStyles = [];
+  const docsToHideSo = [doc];
+  try { if (window.top && window.top.document && window.top.document !== doc) docsToHideSo.push(window.top.document); } catch { /* 跨域忽略 */ }
+  for (const d of docsToHideSo) {
+    let st = d.getElementById(SO_FLOAT_OFF_ID);
+    if (!st && d.head) {
+      st = d.createElement('style');
+      st.id = SO_FLOAT_OFF_ID;
+      st.textContent = '#so-plan-float{display:none!important}';
+      d.head.appendChild(st);
+      soFloatOffStyles.push(st);
+    }
+  }
 
   // 二级小卡片
   const card = doc.createElement('div');
@@ -84,7 +99,6 @@ export function createLauncherStatus(floating, opts = {}) {
       <div class="fp-beats" data-so-beats></div>
       <div class="fp-btns" data-so-btns>
         <button type="button" data-act="so-auto"></button>
-        <button type="button" data-act="so-float">神谕小浮窗</button>
         <button type="button" class="fp-btn-soft" data-act="so-open">神谕 App</button>
       </div>
     </div>
@@ -263,30 +277,15 @@ export function createLauncherStatus(floating, opts = {}) {
     return { busy, text, stateLabel: busy ? (r3Busy ? stateLabel || '绘图中' : '手机生图') : '空闲', breakdown, progress, hasTrigger: !!trig, r3Busy, phoneCount, phoneJobs };
   }
 
-  // 打开神谕自己的小浮窗（展开用户喜欢的「剧情引导」卡片；不再替神谕做主折叠或隐藏）
-  function openSoFloat() {
-    try { window.__soPlacePlanBar?.(); } catch { /* 忽略 */ }
-    const pf = doc.getElementById('so-plan-float');
-    if (!pf) { opts.openPhone?.('oracle'); return; }
-    if (pf.classList.contains('so-collapsed')) {
-      pf.querySelector('#so-plan-float-collapse')?.click();
-    }
-    if (pf.style.display === 'none' || getComputedStyle(pf).display === 'none') {
-      try { window.__soPlacePlanBar?.(); } catch { /* 忽略 */ }
-    }
-    if (pf.style.display === 'none' || getComputedStyle(pf).display === 'none') {
-      opts.openPhone?.('oracle');
-    }
-  }
-
   let lastCardSig = '', lastPosKey = '';
   function positionCard() {
     if (!cardOpen || card.hidden) return;
-    const r = floating.orb.getBoundingClientRect();
+    const anchor = floating.dots || floating.box || floating.root;
+    const r = anchor.getBoundingClientRect();
     const cw = card.offsetWidth || 248, ch = card.offsetHeight || 340;
     const vw = doc.documentElement.clientWidth || window.innerWidth;
     const vh = window.visualViewport?.height || window.innerHeight;
-    const side = floating.side || 'right';
+    const side = floating.side || (r.left + r.width / 2 < vw / 2 ? 'left' : 'right');
     let left = side === 'right' ? r.left - cw - 10 : r.right + 10;
     left = clamp(left, 8, Math.max(8, vw - cw - 8));
     let top = clamp(r.top + r.height / 2 - ch / 2, 10, Math.max(10, vh - ch - 10));
@@ -323,7 +322,7 @@ export function createLauncherStatus(floating, opts = {}) {
       const nEl = beatEl.querySelector('.fn');
       if (nEl && nEl.textContent !== txt) nEl.textContent = txt;
       beatEl.classList.toggle('is-pulse', !!so.pulse && so.mode === 'running');
-      beatEl.title = `${so.title}（点我看小浮窗入口）`;
+      beatEl.title = `${so.title}（点我看神谕状态）`;
     }
     if (genEl) {
       genEl.dataset.state = gen.phase;
@@ -429,6 +428,7 @@ export function createLauncherStatus(floating, opts = {}) {
   const onDotsClick = e => {
     e.preventDefault();
     e.stopPropagation();
+    if (floating.swallowClick) { floating.swallowClick = false; return; } // 只吞拖动松手那一次 click
     const fd = e.target.closest?.('[data-fdot]');
     if (!fd && !e.target.closest?.('.float-dots')) return;
     const map = { beat: 'so', gen: 'gen', draw: 'draw' };
@@ -449,7 +449,6 @@ export function createLauncherStatus(floating, opts = {}) {
     else if (act === 'open-phone') { closeCard(); opts.openPhone?.(); }
     else if (act === 'so-open') { closeCard(); opts.openPhone?.('oracle'); }
     else if (act === 'so-auto') { clickSoAuto(doc, getCtx); setTimeout(tick, 0); setTimeout(tick, 160); }
-    else if (act === 'so-float') { closeCard(); openSoFloat(); }
     else if (act === 'gen-open') { closeCard(); opts.openPhone?.('probe'); }
     else if (act === 'gen-float') {
       const orb = doc.getElementById('diag-orb');
@@ -503,7 +502,7 @@ export function createLauncherStatus(floating, opts = {}) {
   tick();
 
   return {
-    toggleCard, closeCard,
+    toggleCard, closeCard, positionCard,
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -518,6 +517,7 @@ export function createLauncherStatus(floating, opts = {}) {
       doc.removeEventListener('pointerdown', onDocPointer, true);
       doc.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', positionCard);
+      for (const st of soFloatOffStyles) { try { st.remove(); } catch { /* 忽略 */ } }
       card.remove();
     },
   };

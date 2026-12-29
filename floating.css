@@ -5,7 +5,10 @@
    made, plays or waits paused: its voice engine's colour, the two colours fading over. */
 @property --sttts-c1{syntax:'<color>';inherits:true;initial-value:#9ad8ff}
 @property --sttts-c2{syntax:'<color>';inherits:true;initial-value:#3a9cf0}
-#sttts-floating{all:initial;position:fixed;z-index:30010;width:58px;height:58px;contain:size layout style;display:block;color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none}
+#sttts-floating{all:initial;position:fixed;left:0;top:0;z-index:30010;width:0;height:0;contain:none;display:block;color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none}
+/* v4.9.11：原小手机悬浮球/小竖条撤掉，只保留三灯列 */
+#sttts-floating .float{display:contents}
+#sttts-floating .orb,#sttts-floating .shape,#sttts-floating .waves,#sttts-floating .hit,#sttts-floating .pill,#sttts-floating .lift,#sttts-floating .spark,#sttts-floating .pulse,#sttts-floating .hint,#sttts-floating .edge-mark{display:none!important}
 #sttts-floating *,#sttts-floating *:before,#sttts-floating *:after{box-sizing:border-box}
 /* The root keeps layout inside it (contain above): the wave's bars moving while a line plays, and the phone's bar changing
    shape, made the browser lay the whole tavern page out again every frame (20–30 ms a frame). The bar's root stays 1 px
@@ -90,19 +93,21 @@
 #sttts-floating .float[data-form=bar] .hint.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#sttts-floating .float,#sttts-floating .orb,#sttts-floating .edge-mark,#sttts-floating .spark,#sttts-floating .hint,#sttts-floating .orb svg.wave{transition:none}#sttts-floating .pulse,#sttts-floating .shine{animation:none!important}}
 
-/* ---- 二创：一级三灯合一指示胶囊（嵌在小竖条/悬浮球上半部分，无白边，占地小） ---- */
-#sttts-floating .float-dots{position:absolute;z-index:12;left:15px;top:-24px;width:26px;height:50px;margin:0;padding:5px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:pointer;transition:left .24s ease,top .24s ease,opacity .2s ease}
-#sttts-floating .float[data-dragging=true] .float-dots{opacity:.45}
-#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;border-radius:999px;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+/* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，三颗灯同为 9×9 圆点，可拖动换位置） ---- */
+#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:22px;margin:0;padding:7px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.26);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
+#sttts-floating .float-dots.is-dragging{cursor:grabbing;opacity:.88;box-shadow:0 8px 20px rgba(10,20,40,.34)}
+#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;width:9px;height:9px;min-width:9px;min-height:9px;padding:0;display:block;border-radius:50%;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+/* 手指点按热区放大到 20×16（不改变圆点本身 9×9 外观与相邻灯间距） */
+#sttts-floating .fdot:after{content:"";position:absolute;left:50%;top:50%;width:20px;height:16px;transform:translate(-50%,-50%);border-radius:50%}
 #sttts-floating .fdot:active{transform:scale(.86)}
-/* 上：神谕拍数（绿=自动推进，灰=暂停，灰✓=跑完，暗·=未开启） */
-#sttts-floating .fbeat{width:18px;height:14px;border-radius:7px;color:#fff;background:#2fbf71;font:800 9.5px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:-.2px}
-#sttts-floating .fbeat[data-state=running]{background:#2fbf71}
+/* 上：神谕状态（与下两灯同为 9×9 圆点：绿=自动推进中，灰=暂停/跑完，暗=未开启；拍数看悬停与二级卡片） */
+#sttts-floating .fbeat{background:rgba(255,255,255,.22)}
+#sttts-floating .fbeat[data-state=running]{background:#2fbf71;box-shadow:0 0 6px rgba(47,191,113,.55)}
 #sttts-floating .fbeat[data-state=grey]{background:#9aa3ad}
-#sttts-floating .fbeat[data-state=none]{background:rgba(255,255,255,.15);color:rgba(255,255,255,.5)}
-#sttts-floating .fbeat .fn{pointer-events:none;display:block;line-height:14px}
+#sttts-floating .fbeat[data-state=none]{background:rgba(255,255,255,.22)}
+#sttts-floating .fbeat .fn{display:none}
 #sttts-floating .fbeat.is-pulse{animation:sttts-fbeat-breathe 1.8s ease-in-out infinite}
-@keyframes sttts-fbeat-breathe{0%,100%{opacity:1}50%{opacity:.78}}
+@keyframes sttts-fbeat-breathe{0%,100%{opacity:1}50%{opacity:.68}}
 /* 中：探针正文生成状态（JS 写入绿/黄/蓝/红纯色与柔和同色光晕，无白圈） */
 #sttts-floating .fgen{width:9px;height:9px;background:#3fb950}
 #sttts-floating .fgen.is-busy{animation:sttts-gen-blink 1.3s ease-in-out infinite}
