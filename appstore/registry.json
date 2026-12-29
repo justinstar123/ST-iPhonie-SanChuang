@@ -1,11 +1,19 @@
 {
   "schema": 1,
-  "version": "4.9.7",
+  "version": "4.9.8",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.8",
+      "date": "2026-12-29",
+      "title": "状态卡片按钮隐藏细节补齐",
+      "notes": [
+        "未开启神谕序列时，二级卡片里的自动推进开关彻底隐藏，不再多出空按钮"
+      ]
+    },
     {
       "version": "4.9.7",
       "date": "2026-12-29",
@@ -288,7 +296,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.7",
+      "version": "4.9.8",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

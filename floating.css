@@ -119,7 +119,7 @@
 
 /* ---- 二创：二级状态小卡片（独立于 #sttts-floating，挂在 body 下） ---- */
 #sttts-float-pop{all:initial;position:fixed;z-index:30020;box-sizing:border-box;width:236px;padding:11px 12px 12px;border-radius:18px;background:rgba(255,255,255,.97);color:#1d273a;font:13px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.18);box-shadow:0 14px 36px -10px rgba(25,45,90,.28),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
-#sttts-float-pop[hidden]{display:none!important}
+#sttts-float-pop[hidden],#sttts-float-pop [hidden]{display:none!important}
 #sttts-float-pop[data-theme=dark]{background:rgba(28,33,54,.96);color:#eef2ff;border-color:rgba(140,165,255,.24);color-scheme:dark}
 #sttts-float-pop *{box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif}
 @keyframes sttts-fpop-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}

@@ -208,7 +208,7 @@ export function createLauncherStatus(floating, opts = {}) {
     if (soDot) soDot.classList.toggle('is-pulse', so.mode === 'running');
     if (soText) soText.textContent = so.mode === 'none' ? '故事神谕 · 未开启序列' : (so.mode === 'done' ? '故事神谕 · 全部拍已结束' : `第 ${so.num} / ${so.total} 拍 · ${so.label}`);
     if (soAutoBtn) {
-      soAutoBtn.style.display = (so.mode === 'running' || so.mode === 'paused') ? '' : 'none';
+      soAutoBtn.hidden = !(so.mode === 'running' || so.mode === 'paused');
       soAutoBtn.textContent = so.mode === 'running' ? '关闭自动推进' : '开启自动推进';
     }
     if (soBeats) {
