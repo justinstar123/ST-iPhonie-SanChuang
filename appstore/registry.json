@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.15",
+  "version": "4.9.16",
   "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.16",
+      "date": "2026-12-30",
+      "title": "故事神谕 / 衣柜 / 生成器三插件界面极致极简紧凑改造",
+      "notes": [
+        "故事神谕：修复小手机全局 details 样式导致每一拍（第1拍、第2拍…）上下各 12px 大间距和大圆角卡片框的问题，拍行距压缩到约 2px；方案条、顶部标签、消息气泡、底部输入框和设置折叠组全面紧凑化；所有功能说明文字（.so-hint/.so-lead/*-hint/*-help）全部隐藏",
+        "衣柜：模板里直接删除所有 help 大说明按钮、风格说明和备选提示；隐藏衣架木杆、挂钩、LOOK 标、造型台英文头和「待写描述」等装饰提示；头像条、正在穿卡、筛选胶囊、三列网格、分段标签与表单行距全部极致压缩",
+        "生成器（人设生成器）：删除 HELP 说明按钮和长段操作说明（保留报错提示）；去掉打字机滚筒尺、英文 kicker、档案袋外凸标签、场记板条纹、跑马灯灯泡、ROUTE 轨道线等装饰；四个标签页签改成 27px 单行小标签，卡片、输入框与按钮全面紧凑化"
+      ]
+    },
     {
       "version": "4.9.15",
       "date": "2026-12-30",
@@ -362,7 +372,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.15",
+      "version": "4.9.16",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

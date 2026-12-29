@@ -889,3 +889,79 @@
   color:var(--accent-ink);
   white-space:normal;
 }
+
+
+/* =====================================================================
+ * v4.9.16 衣柜 · 极简紧凑改造（去功能说明、去衣架装饰、行距极致压缩）
+ * ===================================================================== */
+.view[data-app=wardrobe]{padding:0 8px 22px!important}
+.view[data-app=wardrobe] [data-help]{display:none!important}
+.view[data-app=wardrobe] .page-heading{margin:0 0 4px!important;align-items:center!important}
+.view[data-app=wardrobe] .page-heading .eyebrow{font-size:10px!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink2)!important;font-weight:600!important}
+.view[data-app=wardrobe] .page-heading h1{font-size:16px!important;font-weight:800!important;line-height:1.2!important;letter-spacing:0!important}
+.view[data-app=wardrobe] .page-heading h1 span{background:none!important;padding:0!important}
+.view[data-app=wardrobe] .page-heading h1 svg{display:none!important}
+.view[data-app=wardrobe] .page-heading .heading-actions .round-button{width:26px!important;height:26px!important;min-height:26px!important;border-radius:7px!important}
+
+/* 人物头像条：一行滑过，极小占位 */
+.view[data-app=wardrobe] .wardrobe-owners{margin:0 0 4px!important;padding:1px 0 2px!important;gap:6px!important}
+.view[data-app=wardrobe] .wardrobe-owner{width:46px!important;gap:2px!important;font-size:10px!important;font-weight:600!important}
+.view[data-app=wardrobe] .wardrobe-owner .avatar{width:32px!important;height:32px!important;--s:32px!important;box-shadow:0 0 0 1px var(--line)!important;transform:none!important}
+.view[data-app=wardrobe] .wardrobe-owner[aria-pressed=true] .avatar{box-shadow:0 0 0 2px var(--accent-btn)!important}
+.view[data-app=wardrobe] .wardrobe-owner>span:not(.avatar){padding:0 3px!important;font-size:10px!important}
+
+/* 通用衣柜入口条 */
+.view[data-app=wardrobe] .wardrobe-library-entry{margin-bottom:4px!important;gap:4px!important}
+.view[data-app=wardrobe] .wardrobe-library-entry>.secondary{min-height:28px!important;height:28px!important;padding:0 8px!important;border-radius:7px!important;font-size:11px!important;box-shadow:inset 0 0 0 1px var(--line)!important;background:var(--card)!important}
+.view[data-app=wardrobe] .wardrobe-library-status{font-size:10px!important;margin-left:auto}
+.view[data-app=wardrobe] .wardrobe-library-entry>.round-button{width:28px!important;height:28px!important;min-height:28px!important}
+
+/* 正在穿卡片：去掉 LOOK 标、条纹背景和粗左条，变一行极简卡 */
+.view[data-app=wardrobe] .wardrobe-wear{margin:0 0 5px!important;padding:5px 7px 5px 9px!important;border-radius:8px!important;gap:5px!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=wardrobe] .wardrobe-wear::before{width:2px!important}
+.view[data-app=wardrobe] .wardrobe-wear-tag{display:none!important}
+.view[data-app=wardrobe] .wardrobe-wear small{font-size:10px!important;font-weight:600!important}
+.view[data-app=wardrobe] .wardrobe-wear p{margin:2px 0 0!important;font-size:12px!important;line-height:1.35!important}
+.view[data-app=wardrobe] .wardrobe-wear-actions{margin-top:3px!important;gap:8px!important}
+.view[data-app=wardrobe] .wardrobe-wear-actions button,.view[data-app=wardrobe] .wardrobe-wear-off{min-height:20px!important;padding:0 2px!important;font-size:11px!important}
+
+/* 分段标签与筛选胶囊 */
+.view[data-app=wardrobe] .segmented,.view[data-app=wardrobe] .wardrobe-tabs{padding:2px!important;gap:3px!important;margin:0 0 4px!important;border-radius:8px!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=wardrobe] .segmented button,.view[data-app=wardrobe] .segmented button[aria-pressed=true]{min-height:25px!important;height:25px!important;padding:2px 6px!important;font-size:11.5px!important;border-radius:6px!important;box-shadow:none!important;font-weight:600!important}
+.view[data-app=wardrobe] details.wardrobe-refine{margin:0 0 4px!important;padding:0 7px!important;border-radius:7px!important;box-shadow:inset 0 0 0 1px var(--line)!important;background:var(--card)!important}
+.view[data-app=wardrobe] .wardrobe-refine>summary{min-height:24px!important;padding:2px 0!important;font-size:11px!important;font-weight:600!important}
+.view[data-app=wardrobe] .wardrobe-refine details{margin:3px 0!important;padding:0 6px!important;border-radius:6px!important;box-shadow:none!important}
+.view[data-app=wardrobe] .wardrobe-refine summary:after{width:6px!important;height:6px!important;border-width:0 1.5px 1.5px 0!important}
+.view[data-app=wardrobe] .wardrobe-filters{margin:0 0 3px!important;padding:0 0 1px!important;gap:4px!important}
+.view[data-app=wardrobe] .wardrobe-filter{height:23px!important;min-height:23px!important;padding:0 8px!important;font-size:11px!important;font-weight:600!important;border-radius:6px!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=wardrobe] .wardrobe-filter::before{display:none!important}
+.view[data-app=wardrobe] .group-title{margin:6px 1px 3px!important;font-size:11px!important;font-weight:700!important;letter-spacing:0!important}
+
+/* 衣架杆和挂钩装饰全删，只留干净 3 列卡片 */
+.view[data-app=wardrobe] .wardrobe-rack{margin:0 0 4px!important;padding:2px 0!important;border-radius:6px!important;background:none!important}
+.view[data-app=wardrobe] .wardrobe-rod,.view[data-app=wardrobe] .wardrobe-hook{display:none!important}
+.view[data-app=wardrobe] .wardrobe-grid{gap:5px!important;margin:0!important}
+.view[data-app=wardrobe] .wardrobe-item,.view[data-app=wardrobe] .wardrobe-catalog-item{gap:1px!important}
+.view[data-app=wardrobe] .wardrobe-pic{border-radius:7px!important;box-shadow:none!important}
+.view[data-app=wardrobe] .wardrobe-name{padding:1px 2px 0!important;font-size:11px!important;font-weight:600!important}
+.view[data-app=wardrobe] .wardrobe-todo{display:none!important}
+.view[data-app=wardrobe] .wardrobe-catalog-label{padding:1px 1px 0!important;gap:0!important}
+.view[data-app=wardrobe] .wardrobe-catalog-label strong{font-size:11px!important;font-weight:600!important}
+.view[data-app=wardrobe] .wardrobe-catalog-label small{font-size:9.5px!important;line-height:1.2!important}
+.view[data-app=wardrobe] .wardrobe-more{min-height:28px!important;font-size:11.5px!important;border-radius:7px!important;margin:2px 0 6px!important}
+
+/* 造型台与套装列表压缩 */
+.view[data-app=wardrobe] .wardrobe-studio-head{display:none!important}
+.view[data-app=wardrobe] .wardrobe-studio-card{padding:6px!important;margin:0 0 5px!important;border-radius:8px!important;box-shadow:none!important}
+.view[data-app=wardrobe] .field{gap:3px!important;margin:5px 0!important}
+.view[data-app=wardrobe] .field>span:first-child{font-size:11px!important;font-weight:600!important;color:var(--ink2)!important}
+.view[data-app=wardrobe] textarea[data-field],.view[data-app=wardrobe] input[data-field]:not([type=checkbox]){min-height:30px!important;padding:4px 8px!important;border-radius:7px!important;font-size:16px!important;line-height:1.35!important}
+.view[data-app=wardrobe] textarea[data-field][rows]{min-height:48px!important}
+.view[data-app=wardrobe] .actions{gap:5px!important;margin:5px 0 0!important}
+.view[data-app=wardrobe] .actions button,.view[data-app=wardrobe] button.secondary,.view[data-app=wardrobe] button.primary{min-height:28px!important;padding:3px 8px!important;font-size:11.5px!important;border-radius:7px!important;box-shadow:none!important}
+.view[data-app=wardrobe] .actions button.text-button,.view[data-app=wardrobe] button.text-button{min-height:22px!important;padding:0 3px!important;font-size:11px!important}
+.view[data-app=wardrobe] .wardrobe-sets,.view[data-app=wardrobe] .group{border-radius:8px!important;margin:0 0 6px!important;padding:0 7px!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=wardrobe] .list-row{padding:5px 0!important;min-height:34px!important;gap:6px!important}
+.view[data-app=wardrobe] .wardrobe-set small{font-size:10.5px!important;line-height:1.25!important}
+.view[data-app=wardrobe] .wardrobe-select-bar,.view[data-app=wardrobe] .select-bar{padding:6px!important;border-radius:8px!important;margin:4px 0!important}
+.view[data-app=wardrobe] .hint{margin:4px 0!important;font-size:11px!important;line-height:1.3!important}

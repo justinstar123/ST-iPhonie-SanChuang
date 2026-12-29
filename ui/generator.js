@@ -90,7 +90,7 @@ export function generatorApp(ctx) {
           <div class="gen-revise">${input('o-wish', o.wish, 'text', 'placeholder="照这句改一改：比如 少一点旁白"')}${btn('o-revise', busy === 'opening' ? '在改…' : '改一改', 'secondary', busy ? 'disabled' : '')}</div>
         </div>
         <div class="actions">${btn('o-write', '写入聊天', 'primary', can ? '' : 'disabled')}</div>
-        ${can ? `<p class="hint">${c.greetingOnly ? '会加成开场白的新一版，左右滑能换回原来的' : c.messages ? `聊天里已经有 ${c.messages} 条消息，写入前会先问你` : '会成为这段聊天的第一条消息'}</p>` : ''}</section>`);
+        </section>`);
   }
   function personaPage() {
     const c = card();
@@ -116,7 +116,7 @@ export function generatorApp(ctx) {
         ${field('名字', input('p-name', p.name, 'text', 'maxlength="40"'))}
         ${field('人设', textArea('p-text', p.description, 'rows="10"'))}
         <div class="actions">${p.saved ? btn('p-use', '换上这个人设', 'primary') : btn('p-save', '存成酒馆人设', 'primary')}</div>
-        ${p.saved ? `<p class="hint">已存成酒馆人设「${esc(p.saved.name)}」，酒馆的人设管理里也能选</p>` : ''}</section>`);
+        </section>`);
   }
   function directionPage() {
     const picked = x => !!steering && steering.text === x.text;
@@ -339,7 +339,7 @@ export function generatorApp(ctx) {
     theaterSwipe?.dispose();
     theaterSwipe = null;
     const c = card(), name = c.name;
-    v.draw(heading('生成器', help(HELP) + btn('gen-settings', icon('sliders'), 'round-button', 'aria-label="生成器设置"'), name ? `Generator · ${name}` : 'Generator')
+    v.draw(heading('生成器', btn('gen-settings', icon('sliders'), 'round-button', 'aria-label="生成器设置"'), name || '')
       + `<div class="gen-tabs" role="group" aria-label="写什么">${TABS.map(([key, label, ic]) => `<button type="button" data-action="tab" data-value="${key}" aria-pressed="${key === tab}">${icon(ic)}<span>${esc(label)}</span></button>`).join('')}</div>`
       + ({opening: openingPage, persona: personaPage, direction: directionPage, theater: theaterPage})[tab]());
     mountCard();

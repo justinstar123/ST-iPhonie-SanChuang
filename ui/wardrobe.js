@@ -288,8 +288,7 @@ export function wardrobeApp(ctx) {
     const groups = visible.length
       ? `<section class="wardrobe-rack-section" data-catalog-group="${esc(catalogTop)}">${groupTitle((summary || '全部') + ' · ' + visible.length + ' 件')}<div class="wardrobe-rack">${ROD_BAR}<div class="wardrobe-grid"${picked.size ? ' data-picking' : ''}>${shown.map(catalogTile).join('')}</div></div></section>${more}`
       : (items.length ? empty('没有符合筛选的衣物', '', 'hanger') + btn('catalog-reset','清除筛选','secondary') : empty('通用衣柜还是空的','','hanger'));
-    const tools = help('点 ⋯ 添加衣物或导入、导出衣柜包。最上面按 全部/女装/男装/单件 筛：女装、男装里是整套（只能穿一套），单件（上衣、裤装、配饰等）可以多件叠穿、也能搭在一套上面。下面先选风格/配饰，再选品类；点图片穿上/脱下，点名字查看和编辑，长按打开快捷菜单。')
-      + btn('catalog-menu', icon('more'), 'round-button', 'aria-label="通用衣柜操作" title="通用衣柜操作" aria-haspopup="dialog"');
+    const tools = btn('catalog-menu', icon('more'), 'round-button', 'aria-label="通用衣柜操作" title="通用衣柜操作" aria-haspopup="dialog"');
     const tabs = ['', '女装', '男装', '单件'].map(cut => seg('catalog-cut', cut, cut || '全部', catalogCut)).join('');
     v.draw(heading('通用衣柜', tools, `Shared Wardrobe · ${items.length} 件`)
       + `<div class="segmented wardrobe-tabs" role="group" aria-label="衣物款式">${tabs}</div>`
@@ -307,7 +306,7 @@ export function wardrobeApp(ctx) {
       <div data-preferences ${pref.on ? '' : 'hidden'}>
       ${field('款式',select('borrow-cut',pref.cut || '',cuts,'data-cut'),'自动按角色外貌选款式，未识别时使用中性款。')}
       ${field('年龄段',select('borrow-age',pref.age || '',[['','全部'],...ages.map(k => [k,k])],'data-age'))}
-      ${groups.length ? `<div class="field"><span>风格标签${help('可多选，留空时使用所有风格。')}</span><div class="wardrobe-cats">${groupButtons}</div></div>` : ''}
+      ${groups.length ? `<div class="field"><span>风格标签</span><div class="wardrobe-cats">${groupButtons}</div></div>` : ''}
       <small data-borrow-count aria-live="polite"></small></div><div class="actions">${btn('apply','保存','primary')}</div></div>`);
     const q = selector => d.body.querySelector(selector);
     const draftPrefs = () => ({
@@ -386,7 +385,7 @@ export function wardrobeApp(ctx) {
     const sets = all.sets.filter(x => refs.has(x.id) && valid.has(x.id));
     return groupTitle('备选') + (items.length ? '<div class="wardrobe-rack">' + ROD_BAR + '<div class="wardrobe-grid"' + (picked.size ? ' data-picking' : '') + '>' + items.map(tile).join('') + '</div></div>' : '')
       + (sets.length ? '<div class="group wardrobe-sets">' + sets.map(setRow).join('') + '</div>' : '')
-      + (!items.length && !sets.length ? '<p class="hint">长按衣物或打开搭配菜单，可以加入备选。</p>' : '')
+      + ''
       + (picked.size ? bar() : '');
   }
   function outfit(list, sets) {
@@ -415,7 +414,7 @@ export function wardrobeApp(ctx) {
       ${btn('shared-closet',icon('hanger') + '<span>通用衣柜 · ' + all.items.filter(item => item.shared).length + ' 件</span>'
         + '<small class="wardrobe-library-status">' + (sharedOn ? icon('check') + '已启用' : '未启用') + '</small>', 'secondary')}
       ${btn('shared-settings',icon('sliders'),'round-button','aria-label="通用衣柜设置" title="通用衣柜设置"')}</div>`;
-    v.draw(heading('衣柜', help(HELP) + btn('wardrobe-menu', icon('more'), 'round-button', 'aria-label="衣柜操作" title="衣柜操作" aria-haspopup="dialog"'), `Wardrobe · ${items.length} 件`)
+    v.draw(heading('衣柜', btn('wardrobe-menu', icon('more'), 'round-button', 'aria-label="衣柜操作" title="衣柜操作" aria-haspopup="dialog"'), `${items.length} 件`)
       + ownersRow(list) + libraryEntry + (wear ? wearCard(wear) : '')
       + `<div class="segmented wardrobe-tabs" role="group" aria-label="衣柜或搭配">${seg('tab', 'closet', '衣柜', tab)}${seg('tab', 'outfit', '搭配', tab)}</div>`
       + (tab === 'closet'

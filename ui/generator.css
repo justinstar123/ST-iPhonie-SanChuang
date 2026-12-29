@@ -174,3 +174,91 @@
 @media (prefers-reduced-motion:reduce){
   .gen-tabs button,.gen-direction{transition:none}
 }
+
+
+/* =====================================================================
+ * v4.9.16 生成器 · 极简紧凑改造（去说明、去打字机/档案袋/场记板/跑马灯装饰）
+ * ===================================================================== */
+.view[data-app=generator]{padding:0 8px 22px!important}
+.view[data-app=generator] [data-help]{display:none!important}
+.view[data-app=generator] .page-heading{margin:0 0 4px!important;align-items:center!important}
+.view[data-app=generator] .page-heading .eyebrow{font-size:10px!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink2)!important;font-weight:600!important}
+.view[data-app=generator] .page-heading h1{font-size:16px!important;font-weight:800!important;line-height:1.2!important;letter-spacing:0!important}
+.view[data-app=generator] .page-heading h1 span{background:none!important;padding:0!important}
+.view[data-app=generator] .page-heading h1 svg{display:none!important}
+.view[data-app=generator] .page-heading .heading-actions .round-button{width:26px!important;height:26px!important;min-height:26px!important;border-radius:7px!important}
+
+/* 四个主标签从 54px 竖排大卡压成 28px 横排小标签 */
+.view[data-app=generator] .gen-tabs{gap:4px!important;margin:0 0 5px!important}
+.view[data-app=generator] .gen-tabs button{flex-direction:row!important;gap:4px!important;min-height:27px!important;height:27px!important;padding:2px 4px!important;border-radius:7px!important;font-size:11.5px!important;font-weight:600!important;box-shadow:none!important}
+.view[data-app=generator] .gen-tabs button svg{width:13px!important;height:13px!important}
+.view[data-app=generator] .gen-tabs button[aria-pressed=true]{box-shadow:none!important}
+
+/* 去掉英文 kicker 装饰字、打字机滚筒尺子、胶带、条纹、打孔、场记条纹、跑马灯灯泡 */
+.view[data-app=generator] :is(.gen-kicker, .gen-platen, .gen-folder-tab, .gen-tape, .gen-punch, .gen-slate-stripes, .gen-bulbs, .gen-piece-kicker, .gen-id-photo){display:none!important}
+
+.view[data-app=generator] .gen-surface{margin:0 0 6px!important;border-radius:10px!important;box-shadow:none!important;border:1px solid var(--line)!important}
+.view[data-app=generator] .gen-paper-pad{padding:7px 8px!important;gap:5px!important;background:none!important}
+.view[data-app=generator] .gen-paper-pad::before{display:none!important}
+.view[data-app=generator] .gen-brief-head{padding-bottom:0!important;border-bottom:0!important;justify-content:flex-end!important}
+.view[data-app=generator] .gen-pill{padding:2px 6px!important;font-size:10px!important}
+
+/* 人设档案袋：去掉外凸标签，压成紧凑单卡，名字行变小 */
+.view[data-app=generator] .gen-surface-persona{background:var(--card)!important;border:1px solid var(--line)!important}
+.view[data-app=generator] .gen-folder-body{padding:7px 8px!important;gap:5px!important;border-radius:10px!important;border:0!important;box-shadow:none!important}
+.view[data-app=generator] .gen-dossier-banner{padding:4px 6px!important;gap:6px!important;border-radius:6px!important;background:var(--card2)!important;border:0!important}
+.view[data-app=generator] .gen-dossier-meta{gap:1px!important}
+.view[data-app=generator] .gen-dossier-meta strong{font-size:12.5px!important;line-height:1.2!important}
+.view[data-app=generator] .gen-dossier-meta small{font-size:10.5px!important;line-height:1.2!important}
+.view[data-app=generator] .gen-stamp{padding:1px 5px!important;font-size:10px!important;border-radius:4px!important;transform:none!important;box-shadow:none!important}
+
+/* 场记板与跑马灯头部只剩一条极薄的状态/工具行 */
+.view[data-app=generator] .gen-slate-bar{padding:3px 8px!important;justify-content:flex-end!important}
+.view[data-app=generator] .gen-slate-status{font-size:10.5px!important}
+.view[data-app=generator] .gen-slate-body{padding:7px 8px!important;gap:5px!important}
+.view[data-app=generator] .gen-steer{padding:4px 6px!important;gap:5px!important;border-radius:6px!important}
+.view[data-app=generator] .gen-steer p{margin:1px 0 0!important;font-size:12px!important;line-height:1.35!important}
+.view[data-app=generator] .gen-marquee{padding:4px 8px!important}
+.view[data-app=generator] .gen-marquee-bar{justify-content:flex-end!important}
+.view[data-app=generator] .gen-marquee-title{display:none!important}
+.view[data-app=generator] .gen-marquee .chip-button{min-height:23px!important;padding:1px 8px!important;font-size:11px!important;border-radius:6px!important}
+.view[data-app=generator] .gen-theater-box{padding:7px 8px!important;gap:5px!important}
+.view[data-app=generator] .gen-own-note{padding:6px 8px!important;margin:5px 0 0!important;border-radius:8px!important;box-shadow:none!important}
+.view[data-app=generator] .gen-own-note .group-title{margin:0 0 4px!important}
+
+/* 走向列表：去掉左侧竖轨和圆点、ROUTE 标签栏，变成紧凑短卡 */
+.view[data-app=generator] .gen-directions{padding-left:0!important;gap:4px!important;margin:0 0 5px!important}
+.view[data-app=generator] .gen-directions::before,.view[data-app=generator] .gen-direction::before,.view[data-app=generator] .gen-route-bar{display:none!important}
+.view[data-app=generator] .gen-direction{padding:5px 8px!important;gap:2px!important;border-radius:8px!important;box-shadow:none!important}
+.view[data-app=generator] .gen-direction strong{font-size:12px!important;line-height:1.25!important}
+.view[data-app=generator] .gen-direction>span:last-child,.view[data-app=generator] .gen-direction span:not(.gen-route-bar){font-size:11.5px!important;line-height:1.35!important}
+
+/* 结果与修改框 */
+.view[data-app=generator] .gen-result{margin:4px 0 6px!important;padding:7px 8px!important;border-radius:9px!important;box-shadow:none!important}
+.view[data-app=generator] .gen-result .field{margin:3px 0!important}
+.view[data-app=generator] .gen-result textarea[data-field]{min-height:110px!important;line-height:1.45!important}
+.view[data-app=generator] .gen-versions{gap:5px!important;min-height:24px!important}
+.view[data-app=generator] .gen-versions .round-button{width:24px!important;height:24px!important;min-height:24px!important}
+.view[data-app=generator] .gen-revise-box{margin-top:5px!important;padding:5px 6px!important;border-radius:7px!important;gap:4px!important;border-style:solid!important}
+.view[data-app=generator] .gen-revise{gap:5px!important}
+.view[data-app=generator] .gen-revise .secondary{min-height:30px!important;padding:3px 9px!important;font-size:12px!important;border-radius:7px!important}
+.view[data-app=generator] .gen-piece{margin:4px 0 6px!important;padding:7px 8px!important;border-radius:9px!important;box-shadow:none!important}
+.view[data-app=generator] .gen-piece h3{font-size:13px!important;font-weight:700!important}
+.view[data-app=generator] .gen-script p{margin:3px 0!important;line-height:1.4!important;font-size:12px!important}
+
+/* 表单控件与按钮统一压缩 */
+.view[data-app=generator] .field{gap:3px!important;margin:4px 0!important}
+.view[data-app=generator] .field>span:first-child{font-size:11px!important;font-weight:600!important;color:var(--ink2)!important}
+.view[data-app=generator] .gen-for{font-size:11.5px!important;font-weight:600!important;margin:0 0 3px!important}
+.view[data-app=generator] textarea:is([data-field=o-brief],[data-field=p-wish],[data-field=t-wish]){min-height:44px!important}
+.view[data-app=generator] textarea[data-field],.view[data-app=generator] input[data-field]:not([type=checkbox]){min-height:30px!important;padding:4px 8px!important;border-radius:7px!important;font-size:16px!important;line-height:1.35!important;border-width:1px!important}
+.view[data-app=generator] .gen-seg{gap:3px!important;padding:2px!important;margin:0!important;border-radius:7px!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=generator] .gen-seg button,.view[data-app=generator] .gen-seg [data-action$="-length"]{min-height:24px!important;padding:2px 6px!important;font-size:11px!important;border-radius:5px!important;box-shadow:none!important}
+.view[data-app=generator] .actions{gap:5px!important;margin:5px 0 0!important}
+.view[data-app=generator] .actions button,.view[data-app=generator] button.secondary,.view[data-app=generator] button.primary{min-height:28px!important;padding:3px 8px!important;font-size:12px!important;border-radius:7px!important;box-shadow:none!important}
+.view[data-app=generator] button.text-button{min-height:22px!important;padding:0 3px!important;font-size:11px!important}
+.view[data-app=generator] .group-title{margin:7px 1px 3px!important;font-size:11px!important;font-weight:700!important;letter-spacing:0!important}
+.view[data-app=generator] .group,.view[data-app=generator] .gen-theaters{border-radius:8px!important;margin:0 0 6px!important;padding:0 7px!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+.view[data-app=generator] .list-row{min-height:32px!important;padding:4px 0!important}
+.view[data-app=generator] .setting-row{min-height:30px!important;padding:3px 0!important}
+.view[data-app=generator] .hint{margin:3px 0!important;font-size:11px!important;line-height:1.3!important}
