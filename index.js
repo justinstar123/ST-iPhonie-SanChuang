@@ -17,7 +17,7 @@ import {createNoteIsland,watchMoments} from './note-island.js';
 import { TTSBackend } from './core/backend.js';
 import { modelRules, NAMESPACE } from './core/state.js';
 import { DEFAULT_FORMAT, parseDialogue, renderDialogue, plainDialogue, promptPlan, isPlaceholderRole, knownFormats, dialogueProblems, escapeHTML, unwaveFramed, markDialogue, waveMarks, unmark, KEEP_REPLY } from './core/protocol.js';
-import { FloatingPlayer } from './core/floating.js';
+import { FloatingPlayer } from './core/floating.js?v=4.9.6';
 import { renderPictures, parsePictures, markPictures, pictureMarks, unmarkPictures, unframePictures, withoutPictures, hasSavedPicture, drawPromptPlan, tavernPicture } from './core/draw.js';
 import { outgoingChat, storyReply, unbakeStaleDom } from './core/outgoing.js';
 import {renderPhoneNotes} from './core/phone-tags.js';
@@ -841,7 +841,7 @@ function preparePanel(){if(panel||!active)return;const make=()=>{if(!panel&&acti
 // Saving to the tavern waits until the phone is up: done while it opened, it held up the first frames.
 // Older ST-TTS copies publish __stTtsPanelBridge (this one no longer does): both running doubles the waves and prompts.
 let oldCopyNoted=false;
-function openPanel(roleId,preserveView=false){setTimeout(()=>{callIsland?.refresh();msgIsland?.refresh();noteIsland?.refresh();musicIsland?.refresh();voiceIsland?.refresh();},0);floating?.setMode('docked');if(globalThis.__stTtsPanelBridge&&!oldCopyNoted){oldCopyNoted=true;notice('这个酒馆里还装着旧版「ST-TTS · 角色对白」，会和 ST-iPhonie 互相干扰：请在扩展管理里删除它，然后刷新页面');}if(settings?.sync?.enabled&&!panel?.open)setTimeout(()=>{const run=()=>backend?.syncNow().catch(()=>{}),idle=globalThis.requestIdleCallback;idle?idle(run,{timeout:1500}):run();},900);if(!panel)createPanel();if(!panel.open){placePanel();panel.show();if(!panel.classList.contains('floating')){floating?.cover(true);if(typeof syncHostCover==='function')syncHostCover();requestAnimationFrame(()=>{if(panel?.open)try{frame.focus({preventScroll:true});}catch{}});}frame.contentWindow?.stTtsPanelVisibility?.(true,{preserveView});settlePanelLayout();}armBack();if(roleId)frame.contentWindow?.stTtsOpenRole?.(roleId);}
+function openPanel(roleId,preserveView=false){setTimeout(()=>{callIsland?.refresh();msgIsland?.refresh();noteIsland?.refresh();musicIsland?.refresh();voiceIsland?.refresh();},0);floating?.closeStatusCard?.();floating?.setMode('docked');if(globalThis.__stTtsPanelBridge&&!oldCopyNoted){oldCopyNoted=true;notice('这个酒馆里还装着旧版「ST-TTS · 角色对白」，会和 ST-iPhonie 互相干扰：请在扩展管理里删除它，然后刷新页面');}if(settings?.sync?.enabled&&!panel?.open)setTimeout(()=>{const run=()=>backend?.syncNow().catch(()=>{}),idle=globalThis.requestIdleCallback;idle?idle(run,{timeout:1500}):run();},900);if(!panel)createPanel();if(!panel.open){placePanel();panel.show();if(!panel.classList.contains('floating')){floating?.cover(true);if(typeof syncHostCover==='function')syncHostCover();requestAnimationFrame(()=>{if(panel?.open)try{frame.focus({preventScroll:true});}catch{}});}frame.contentWindow?.stTtsPanelVisibility?.(true,{preserveView});settlePanelLayout();}armBack();if(roleId)frame.contentWindow?.stTtsOpenRole?.(roleId);}
 // 手机上从屏幕边缘滑（浏览器的返回）: while something of ours is open over the tavern (the phone, the 视觉小说 stage,
 // a 大游戏, a picture or the 改提示词 box on the tavern page) a single reusable history slot lies on top, so the browser's
 // back (the edge swipe, Android's back) steps back inside it — the way Esc does, one layer at a time.
@@ -1195,7 +1195,7 @@ function syncFloating(){
  if(!active)return;
  if(!settings.general.floatingEnabled){floating?.destroy();floating=null;return;}
  if(floating){floating.applyTheme();floating.animate();return;}
- floating=new FloatingPlayer({openSettings:()=>openPanel(),prepare:()=>preparePanel(),position:settings.floating,savePosition:p=>{settings.floating=p;persist(settings);},levels:()=>player.sink.levels(),loudness:()=>player.sink.loudness?.()??0,theme:()=>settings.theme,motion:()=>settings.general.waveformEnabled});
+ floating=new FloatingPlayer({openSettings:()=>{floating?.closeStatusCard();openPanel();},prepare:()=>preparePanel(),position:settings.floating,savePosition:p=>{settings.floating=p;persist(settings);},levels:()=>player.sink.levels(),loudness:()=>player.sink.loudness?.()??0,theme:()=>settings.theme,motion:()=>settings.general.waveformEnabled,status:{context:()=>context(),backend:()=>backend,openPhone:app=>{if(app){pendingApp=app;openPanel();frame?.contentWindow?.stTtsOpenApp?.();}else openPanel();},panelOpen:()=>!!panel?.open}});
  floating.cover(!!panel?.open&&!panel.classList.contains('floating'));
  floating.update({phase:player.phase,message:player.message,engine:player.engine,speaker:player.speaker});
 }
