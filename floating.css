@@ -90,35 +90,30 @@
 #sttts-floating .float[data-form=bar] .hint.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){#sttts-floating .float,#sttts-floating .orb,#sttts-floating .edge-mark,#sttts-floating .spark,#sttts-floating .hint,#sttts-floating .orb svg.wave{transition:none}#sttts-floating .pulse,#sttts-floating .shine{animation:none!important}}
 
-/* ---- 二创：一级状态小圆点（神谕拍数绿/灰点 + 生图小蓝紫点） ---- */
-#sttts-floating .float-dots{position:absolute;z-index:6;top:-6px;width:max-content;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.5,1)}
-#sttts-floating .float-dots[data-empty=true]{display:none}
-#sttts-floating .float[data-side=right] .float-dots{left:-8px;right:auto}
-#sttts-floating .float[data-side=left] .float-dots{right:-8px;left:auto}
-/* 贴边停靠时跟球一起往边里收一点，落在露出的小月牙上、避开小箭头 */
-#sttts-floating .float[data-mode=docked] .float-dots{transform:translateX(34px)}
-#sttts-floating .float[data-mode=docked][data-side=left] .float-dots{transform:translateX(-34px)}
-/* 手机细条形态：以细条/方块的正中心为基准往屏幕内侧放，不压细条本身 */
-#sttts-floating .float[data-form=bar] .float-dots{left:50%;right:auto;top:50%;transform:translate(calc(-50% + var(--dox,-23px)),-50%);z-index:8;flex-direction:column;gap:5px}
-#sttts-floating .float[data-form=bar][data-side=left] .float-dots{--dox:23px}
-#sttts-floating .float[data-form=bar][data-mode=docked] .float-dots{transform:translate(calc(-50% + var(--dox,-23px)),-50%)}
-#sttts-floating .float[data-form=bar][data-mode=docked][data-side=left] .float-dots{--dox:23px}
-#sttts-floating .float[data-dragging=true] .float-dots{opacity:.4;pointer-events:none}
-#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;border-radius:999px;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:transform .15s ease}
-#sttts-floating .fdot[hidden]{display:none!important}
-#sttts-floating .fdot:active{transform:scale(.88)}
-#sttts-floating .fbeat{min-width:18px;height:18px;padding:0 4px;color:#fff;background:#2fbf71;font:800 10.5px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:-.2px;box-shadow:0 0 0 2px var(--ring,#fff),0 2px 6px rgba(0,0,0,.24)}
+/* ---- 二创：一级三灯合一指示胶囊（嵌在小竖条/悬浮球上半部分，无白边，占地小） ---- */
+#sttts-floating .float-dots{position:absolute;z-index:12;left:15px;top:-24px;width:26px;height:50px;margin:0;padding:5px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:pointer;transition:left .24s ease,top .24s ease,opacity .2s ease}
+#sttts-floating .float[data-dragging=true] .float-dots{opacity:.45}
+#sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;border-radius:999px;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
+#sttts-floating .fdot:active{transform:scale(.86)}
+/* 上：神谕拍数（绿=自动推进，灰=暂停，灰✓=跑完，暗·=未开启） */
+#sttts-floating .fbeat{width:18px;height:14px;border-radius:7px;color:#fff;background:#2fbf71;font:800 9.5px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:-.2px}
+#sttts-floating .fbeat[data-state=running]{background:#2fbf71}
 #sttts-floating .fbeat[data-state=grey]{background:#9aa3ad}
-#sttts-floating .fbeat.is-check{font-size:10px;letter-spacing:0}
-#sttts-floating .fbeat .fn{pointer-events:none}
+#sttts-floating .fbeat[data-state=none]{background:rgba(255,255,255,.15);color:rgba(255,255,255,.5)}
+#sttts-floating .fbeat .fn{pointer-events:none;display:block;line-height:14px}
 #sttts-floating .fbeat.is-pulse{animation:sttts-fbeat-breathe 1.8s ease-in-out infinite}
-@keyframes sttts-fbeat-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
-#sttts-floating .fdraw{width:12px;height:12px;margin:1px 0;background:linear-gradient(135deg,#6bb6ff,#4f7bff);box-shadow:0 0 0 2px var(--ring,#fff),0 2px 5px rgba(0,0,0,.22)}
-#sttts-floating .fdraw:after{content:"";position:absolute;inset:-4.5px;border-radius:50%;border:1.5px solid transparent;border-top-color:#4f7bff;border-right-color:rgba(79,123,255,.5);animation:sttts-fdraw-spin 1.15s linear infinite;pointer-events:none}
-@keyframes sttts-fdraw-spin{to{transform:rotate(360deg)}}
+@keyframes sttts-fbeat-breathe{0%,100%{opacity:1}50%{opacity:.78}}
+/* 中：探针正文生成状态（JS 写入绿/黄/蓝/红纯色与柔和同色光晕，无白圈） */
+#sttts-floating .fgen{width:9px;height:9px;background:#3fb950}
+#sttts-floating .fgen.is-busy{animation:sttts-gen-blink 1.3s ease-in-out infinite}
+@keyframes sttts-gen-blink{0%,100%{opacity:1}50%{opacity:.5}}
+/* 下：生图状态（忙时蓝紫呼吸光晕，空闲暗灰） */
+#sttts-floating .fdraw{width:9px;height:9px;background:rgba(255,255,255,.2)}
+#sttts-floating .fdraw[data-busy="1"]{background:linear-gradient(135deg,#6bb6ff,#4f7bff);animation:sttts-draw-breathe 1.5s ease-in-out infinite}
+@keyframes sttts-draw-breathe{0%,100%{box-shadow:0 0 0 rgba(79,123,255,.2)}50%{box-shadow:0 0 8px rgba(96,140,255,.85)}}
 
-/* ---- 二创：二级状态小卡片（独立于 #sttts-floating，挂在 body 下） ---- */
-#sttts-float-pop{all:initial;position:fixed;z-index:30020;box-sizing:border-box;width:236px;padding:11px 12px 12px;border-radius:18px;background:rgba(255,255,255,.97);color:#1d273a;font:13px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.18);box-shadow:0 14px 36px -10px rgba(25,45,90,.28),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
+/* ---- 二创：二级状态小卡片（三灯对应三段，可打开各自的小浮窗） ---- */
+#sttts-float-pop{all:initial;position:fixed;z-index:30020;box-sizing:border-box;width:248px;padding:11px 12px 12px;border-radius:18px;background:rgba(255,255,255,.97);color:#1d273a;font:13px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.18);box-shadow:0 14px 36px -10px rgba(25,45,90,.28),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
 #sttts-float-pop[hidden],#sttts-float-pop [hidden],#sttts-float-pop .fp-btns button[hidden]{display:none!important}
 #sttts-float-pop[data-theme=dark]{background:rgba(28,33,54,.96);color:#eef2ff;border-color:rgba(140,165,255,.24);color-scheme:dark}
 #sttts-float-pop *{box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif}
@@ -127,26 +122,59 @@
 #sttts-float-pop .fp-title{font-size:11.5px;font-weight:700;letter-spacing:.3px;color:#6b7688}
 #sttts-float-pop[data-theme=dark] .fp-title{color:#9aa6c7}
 #sttts-float-pop button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#sttts-float-pop button:disabled{opacity:.45;cursor:default}
 #sttts-float-pop .fp-x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:15px;line-height:1;color:#8b95a5;background:rgba(120,135,160,.1)}
 #sttts-float-pop .fp-open{display:flex!important;align-items:center;justify-content:center;gap:7px;width:100%;height:36px;border-radius:11px;background:linear-gradient(135deg,#5b8cff,#4f7bff);color:#fff!important;font-size:13.5px;font-weight:700;box-shadow:0 4px 12px -4px rgba(79,123,255,.55)}
 #sttts-float-pop .fp-open:active{transform:scale(.98)}
 #sttts-float-pop .fp-open-ico{font-size:15px;line-height:1}
-#sttts-float-pop .fp-sec{margin-top:10px;padding-top:9px;border-top:1px solid rgba(120,140,180,.16)}
+#sttts-float-pop .fp-sec{margin:9px -7px 0;padding:8px 7px;border-top:1px solid rgba(120,140,180,.16);border-radius:10px;transition:background-color .25s ease,box-shadow .25s ease}
+#sttts-float-pop .fp-sec.is-hl{background:rgba(79,123,255,.1);box-shadow:0 0 0 1.5px rgba(79,123,255,.45)}
 #sttts-float-pop .fp-row{display:flex;align-items:center;gap:8px;min-height:20px}
-#sttts-float-pop .fp-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#9aa3ad;box-shadow:0 0 0 2px rgba(154,163,173,.16)}
+#sttts-float-pop .fp-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#9aa3ad;box-shadow:none}
 #sttts-float-pop .fp-dot.is-pulse{animation:sttts-fpop-dotp 2s ease-in-out infinite}
-@keyframes sttts-fpop-dotp{0%,100%{box-shadow:0 0 0 2px rgba(47,191,113,.2)}50%{box-shadow:0 0 0 4px rgba(47,191,113,.28)}}
-#sttts-float-pop .fp-dot.fp-dot-draw.on{background:linear-gradient(135deg,#6bb6ff,#4f7bff);box-shadow:0 0 0 3px rgba(79,123,255,.18)}
+@keyframes sttts-fpop-dotp{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+#sttts-float-pop .fp-dot.is-busy{animation:sttts-fpop-dotp 1.2s ease-in-out infinite}
+#sttts-float-pop .fp-dot.fp-dot-draw.on{background:linear-gradient(135deg,#6bb6ff,#4f7bff)}
 #sttts-float-pop .fp-text{flex:1;min-width:0;font-size:12px;font-weight:600;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sttts-float-pop .fp-beats{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:7px 0 0 18px}
 #sttts-float-pop .fp-b{display:block;width:6px;height:6px;border-radius:50%;background:rgba(150,162,182,.32)}
 #sttts-float-pop .fp-b-done{background:rgba(47,191,113,.55)}
-#sttts-float-pop .fp-b-cur{width:8px;height:8px;background:#2fbf71;box-shadow:0 0 0 2px rgba(47,191,113,.24)}
-#sttts-float-pop .fp-b-cur.hold{background:#9aa3ad;box-shadow:0 0 0 2px rgba(154,163,173,.26)}
-#sttts-float-pop .fp-btns{display:flex;gap:6px;margin:8px 0 0}
-#sttts-float-pop .fp-btns button{flex:1 1 0;min-width:0;height:28px;border-radius:8px;display:flex!important;align-items:center;justify-content:center;padding:0 8px;background:rgba(79,123,255,.12);color:#3a67d6!important;font-size:11.5px;font-weight:600;white-space:nowrap}
+#sttts-float-pop .fp-b-cur{width:8px;height:8px;background:#2fbf71}
+#sttts-float-pop .fp-b-cur.hold{background:#9aa3ad}
+#sttts-float-pop .fp-btns{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0}
+#sttts-float-pop .fp-btns button{flex:1 1 0;min-width:0;height:28px;border-radius:8px;display:flex!important;align-items:center;justify-content:center;padding:0 5px;background:rgba(79,123,255,.13);color:#3a67d6!important;font-size:11px;font-weight:600;white-space:nowrap}
 #sttts-float-pop[data-theme=dark] .fp-btns button{background:rgba(110,145,255,.2);color:#b9cbff!important}
 #sttts-float-pop .fp-btns button:active{transform:scale(.97)}
 #sttts-float-pop .fp-btns button.fp-btn-soft{background:rgba(120,135,160,.12);color:#4d5a70!important}
 #sttts-float-pop[data-theme=dark] .fp-btns button.fp-btn-soft{background:rgba(150,165,200,.14);color:#c6d0e6!important}
-@media(prefers-reduced-motion:reduce){#sttts-floating .fbeat.is-pulse,#sttts-floating .fdraw:after,#sttts-float-pop .fp-dot.is-pulse,#sttts-float-pop{animation:none!important}}
+
+/* ---- 二创：独立生图小浮窗（从二级卡片拆出来的可拖动小窗） ---- */
+#sttts-draw-win{all:initial;position:fixed;z-index:30025;box-sizing:border-box;width:248px;border-radius:16px;background:rgba(255,255,255,.97);color:#1d273a;font:12.5px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.22);box-shadow:0 14px 34px -10px rgba(25,45,90,.3),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;overflow:hidden;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
+#sttts-draw-win[hidden]{display:none!important}
+#sttts-draw-win[data-theme=dark]{background:rgba(28,33,54,.97);color:#eef2ff;border-color:rgba(140,165,255,.26);color-scheme:dark}
+#sttts-draw-win *{box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif}
+#sttts-draw-win button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#sttts-draw-win .dw-head{display:flex;align-items:center;gap:7px;padding:9px 10px 8px 12px;background:linear-gradient(135deg,rgba(91,140,255,.14),rgba(79,123,255,.06));border-bottom:1px solid rgba(79,123,255,.12);cursor:move;touch-action:none}
+#sttts-draw-win .dw-hdot{width:8px;height:8px;border-radius:50%;background:#9aa3ad;flex:0 0 auto}
+#sttts-draw-win .dw-hdot.on{background:#4f7bff;box-shadow:0 0 7px rgba(79,123,255,.6);animation:sttts-fpop-dotp 1.4s ease-in-out infinite}
+#sttts-draw-win .dw-title{font-size:12.5px;font-weight:700;flex:1;min-width:0}
+#sttts-draw-win .dw-badge{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(154,163,173,.18);color:#6b7688}
+#sttts-draw-win .dw-badge.on{background:rgba(79,123,255,.16);color:#3a67d6}
+#sttts-draw-win .dw-x{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;color:#8b95a5;background:rgba(120,135,160,.12)}
+#sttts-draw-win .dw-body{padding:10px 12px 8px}
+#sttts-draw-win .dw-summary{font-size:12px;font-weight:600;line-height:1.4;word-break:break-all}
+#sttts-draw-win .dw-bar{height:4px;border-radius:99px;background:rgba(79,123,255,.14);margin-top:8px;overflow:hidden}
+#sttts-draw-win .dw-bar[hidden]{display:none!important}
+#sttts-draw-win .dw-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6bb6ff,#4f7bff);transition:width .3s ease}
+#sttts-draw-win .dw-bar.indet i{animation:sttts-dw-indet 1.2s ease-in-out infinite}
+@keyframes sttts-dw-indet{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+#sttts-draw-win .dw-subhead{margin-top:10px;font-size:10.5px;font-weight:700;color:#7a8599;letter-spacing:.2px}
+#sttts-draw-win .dw-list{list-style:none;margin:5px 0 0;padding:0;max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+#sttts-draw-win .dw-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(79,123,255,.07)}
+#sttts-draw-win .dw-i-label{font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sttts-draw-win .dw-i-sub{flex:0 0 auto;font-size:10.5px;color:#5b78c8;font-weight:600}
+#sttts-draw-win .dw-empty{padding:8px 4px;font-size:11.5px;color:#8a94a6;text-align:center}
+#sttts-draw-win .dw-foot{display:flex;gap:7px;padding:4px 12px 11px}
+#sttts-draw-win .dw-btn{flex:1 1 0;height:29px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#5b8cff,#4f7bff);color:#fff;font-size:11.5px;font-weight:700}
+#sttts-draw-win .dw-btn-soft{flex:0 0 76px;background:rgba(120,135,160,.13);color:#4d5a70;font-weight:600}
+@media(prefers-reduced-motion:reduce){#sttts-floating .fbeat.is-pulse,#sttts-floating .fgen.is-busy,#sttts-floating .fdraw[data-busy="1"],#sttts-float-pop .fp-dot.is-pulse,#sttts-float-pop,#sttts-draw-win,#sttts-draw-win .dw-bar.indet i{animation:none!important}}

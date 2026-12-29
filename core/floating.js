@@ -10,7 +10,7 @@
 // painted again. Only what cannot be known ahead goes frame by frame (liveFrame): the voice and a finger carrying the bar.
 // The sound waves are drawn in a worker (waves.worker.js), which goes on with them by itself.
 import {WAVES_W, WAVES_H, clearWaves, paintWaves} from './floating-waves.js';
-import {createLauncherStatus} from './launcher-status.js?v=4.9.9';
+import {createLauncherStatus} from './launcher-status.js?v=4.9.10';
 
 const SPARK = '<svg class="spark" viewBox="-10 -10 20 20" fill="currentColor" aria-hidden="true"><path d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10z"/></svg>';
 const WAVE = '<svg class="wave" viewBox="0 0 32 32" aria-hidden="true"><g class="wave"><rect x="4" y="11" width="3" height="10" rx="1.5"/><rect x="9.25" y="6.5" width="3" height="19" rx="1.5"/><rect x="14.5" y="3" width="3" height="26" rx="1.5"/><rect x="19.75" y="8" width="3" height="16" rx="1.5"/><rect x="25" y="12" width="3" height="8" rx="1.5"/></g></svg>';
@@ -33,7 +33,7 @@ export const FLOAT_GLOW = Object.freeze({idle: '58,156,240', fish: '34,104,196',
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 function ensureStyle() {
-  const href = new URL('../floating.css?v=4.9.9', import.meta.url).href;
+  const href = new URL('../floating.css?v=4.9.10', import.meta.url).href;
   const exist = document.getElementById(STYLE_ID);
   if (exist) {
     if (exist.getAttribute('href') !== href) exist.setAttribute('href', href);
@@ -85,7 +85,7 @@ export class FloatingPlayer {
     this.root.id = 'sttts-floating';
     this.root.setAttribute('role', 'group');
     this.root.setAttribute('aria-label', 'ST-iPhonie');
-    this.root.innerHTML = `<div class="float" data-side="${this.side}" data-mode="rest" data-phase="idle" data-engine="fish"><canvas class="waves" aria-hidden="true"></canvas><span class="pulse"></span><span class="shape"><span class="lift"></span><span class="squash"><span class="pill"><span class="shine"></span></span></span><button class="orb" type="button" aria-label="打开小手机，可拖动"><span class="shine"></span>${WAVE}<span class="edge-mark"></span></button></span>${SPARK}<span class="hit" aria-hidden="true"></span><span class="hint" aria-hidden="true"></span><span class="float-dots" data-empty="true"><button type="button" class="fdot fbeat" data-fdot="beat" hidden aria-label="故事神谕拍数，点看详情"><span class="fn"></span></button><button type="button" class="fdot fdraw" data-fdot="draw" hidden aria-label="生图状态，点看详情"></button></span></div>`;
+    this.root.innerHTML = `<div class="float" data-side="${this.side}" data-mode="rest" data-phase="idle" data-engine="fish"><canvas class="waves" aria-hidden="true"></canvas><span class="pulse"></span><span class="shape"><span class="lift"></span><span class="squash"><span class="pill"><span class="shine"></span></span></span><button class="orb" type="button" aria-label="打开小手机，可拖动"><span class="shine"></span>${WAVE}<span class="edge-mark"></span></button></span>${SPARK}<span class="hit" aria-hidden="true"></span><span class="hint" aria-hidden="true"></span><span class="float-dots" data-empty="false"><button type="button" class="fdot fbeat" data-fdot="beat" data-state="none" aria-label="故事神谕推进状态，点看小浮窗入口"><span class="fn">·</span></button><button type="button" class="fdot fgen" data-fdot="gen" data-state="idle" aria-label="探针正文生成状态，点看小浮窗入口"></button><button type="button" class="fdot fdraw" data-fdot="draw" data-busy="0" aria-label="生图状态，点看小浮窗入口"></button></span></div>`;
     this.box = this.root.querySelector('.float');
     this.orb = this.root.querySelector('.orb');
     this.glyph = this.root.querySelector('svg.wave');
@@ -208,6 +208,7 @@ export class FloatingPlayer {
     this.root.style.top = Math.round(top) + 'px';
     this.root.style.left = this.side === 'left' ? '8px' : 'auto';
     this.root.style.right = this.side === 'right' ? '8px' : 'auto';
+    this.queueDotsSync();
   }
   /** The ball, or the phone's bar: what the script set for the other form goes, the bar starts where it belongs. */
   setForm(form) {
@@ -240,6 +241,7 @@ export class FloatingPlayer {
     for (const k of SHAPE) this.S[k].set(t[k]);
     if (!this.gpu) this.render();
     this.jolted = true;
+    this.queueDotsSync();
     this.kick();
   }
   arm(delay = 3200) {
@@ -274,6 +276,7 @@ export class FloatingPlayer {
       if (this.mode === 'docked') { this.hideHint(); this.restSoon(); } else this.wake();
       if (!this.launching) this.aim(feel || (this.mode === 'docked' ? 'settle' : 'pop'));
     }
+    this.queueDotsSync();
     this.arm();
   }
   down(e) {
@@ -639,6 +642,7 @@ export class FloatingPlayer {
     this.sync();
     const t = this.target(), [k, c] = FEEL[feel];
     for (const key of keys) if (this.reduced.matches) this.S[key].set(t[key]); else this.S[key].to(t[key], k, c);
+    this.queueDotsSync();
     this.kick();
   }
   press(value) { this.sync(); this.S.press.to(value, ...FEEL.press); this.kick(); }
@@ -744,6 +748,48 @@ export class FloatingPlayer {
       put(this.hint, 'top', (S.y.x - hh / 2 - top).toFixed(1) + 'px');
     }
   }
+  /** 三灯指示胶囊位置：在动画落定后量真实屏幕矩形对齐（不塞进每帧 render，避免布局抖动）。 */
+  queueDotsSync() {
+    if (!this.dots || this.dead) return;
+    if (!this._dotsQ1) this._dotsQ1 = setTimeout(() => { this._dotsQ1 = 0; this.syncDotsNow(); }, 40);
+    clearTimeout(this._dotsQ2);
+    this._dotsQ2 = setTimeout(() => { this._dotsQ2 = 0; this.syncDotsNow(); }, 560);
+  }
+  syncDotsNow() {
+    const d = this.dots;
+    if (!d || this.dead || !this.box.isConnected) return;
+    const CW = 26, CH = 50;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const right = this.side === 'right';
+    const orbR = this.orb.getBoundingClientRect(), boxR = this.box.getBoundingClientRect();
+    let sx, sy;
+    if (this.barForm) {
+      if (this.mode === 'docked' || orbR.width < 20) {
+        // 细条停靠：嵌在细条上部，留出下面一小截细条尾巴，像火柴头一样合一
+        const cx = orbR.left + orbR.width / 2;
+        sx = clamp(cx - CW / 2, 4, Math.max(4, vw - CW - 4));
+        sy = orbR.top - 18;
+      } else {
+        // 展开成方块：挂在方块朝屏幕内侧的上沿旁，不挡声波图标
+        sx = right ? (orbR.left - CW - 5) : (orbR.right + 5);
+        sy = orbR.top - 4;
+      }
+      sx = clamp(sx, 4, Math.max(4, vw - CW - 4));
+      sy = clamp(sy, 6, Math.max(6, vh - CH - 6));
+    } else if (this.mode === 'docked') {
+      const visL = Math.max(0, orbR.left), visR = Math.min(vw, orbR.right);
+      sx = right ? (visR - CW - 6) : (visL + 6);
+      sy = orbR.top - 6;
+    } else {
+      sx = orbR.left + orbR.width / 2 - CW / 2;
+      sy = orbR.top - 24;
+    }
+    const k = boxR.width > 2 && this.box.offsetWidth ? (boxR.width / this.box.offsetWidth) : 1;
+    d.style.left = ((sx - boxR.left) / k).toFixed(1) + 'px';
+    d.style.top = ((sy - boxR.top) / k).toFixed(1) + 'px';
+    d.style.transform = 'none';
+  }
   /** Writes a style unless render() already wrote that very value there. */
   put(el, prop, value) {
     let last = this.written.get(el);
@@ -808,6 +854,7 @@ export class FloatingPlayer {
   }
   destroy() {
     this.dead = true;
+    clearTimeout(this._dotsQ1); clearTimeout(this._dotsQ2);
     this.lpStop?.();
     this.statusCtl?.dispose();
     this.abort.abort();
