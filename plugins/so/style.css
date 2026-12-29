@@ -5856,3 +5856,188 @@ body.so-skin-background #so-live {
     #so-window .so-msg.so-thr-waiting .so-content { border-color: var(--so-accent); background: var(--SmartThemeBotMesBlurTintColor, rgba(255, 255, 255, 0.05)); }
     .so-thr-wait-pill { border: 1px solid var(--so-accent); }
 }
+
+/* ============================================================
+   二创：剧情引导浮窗（简化版）+ 自动落拍
+   · 浮窗只留：标题 / 自动落拍开关 / 拍名+进度 / 当前拍目标 / 落拍提示 / 完成 + 本拍先停
+   · 强度档、说明、注入内容、编辑、拍列表、找参谋改改、放弃 都收进故事神谕窗口里点（浮窗头部 🧭 按钮打开）
+   ============================================================ */
+#so-plan-float {
+    width: min(340px, calc(100vw - 16px));
+    border-radius: 18px;
+    font-size: calc(var(--mainFontSize, 15px) * 0.92);
+    line-height: 1.45;
+    border: 1px solid color-mix(in srgb, var(--so-adv-accent) 26%, var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.32)));
+    box-shadow: 0 16px 38px -18px rgba(var(--so-shadow-rgb, 0, 0, 0), 0.62), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+body.so-skin-aero #so-plan-float,
+body.so-skin-background #so-plan-float {
+    border-color: color-mix(in srgb, var(--so-adv-accent) 26%, var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.32)));
+}
+#so-plan-float-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 9px 8px 12px;
+    background: transparent;
+    border-bottom: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.12)) 62%, transparent);
+}
+#so-plan-float-head > .fa-compass { color: var(--so-adv-accent); font-size: 0.88em; }
+.so-plan-float-title { font-size: 0.84em; font-weight: 700; letter-spacing: 0.02em; opacity: 0.9; }
+#so-plan-float-open,
+#so-plan-float-collapse {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    opacity: 0.68;
+    font-size: 0.8em;
+    cursor: pointer;
+}
+#so-plan-float-open:hover,
+#so-plan-float-collapse:hover { opacity: 1; background: rgba(var(--so-ink), 0.08); }
+
+/* 自动落拍开关（只对序列引导出现） */
+#so-plan-float-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px 3px 7px;
+    margin-right: 2px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18)) 75%, transparent);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.74em;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.15s, border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+#so-plan-float-auto:hover { opacity: 1; }
+#so-plan-float-auto .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.5;
+    flex: 0 0 auto;
+}
+#so-plan-float-auto.on {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--so-adv-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--so-adv-accent) 12%, transparent);
+    color: color-mix(in srgb, var(--so-adv-accent) 78%, var(--SmartThemeBodyColor, #e6e6e6));
+}
+#so-plan-float-auto.on .dot {
+    opacity: 1;
+    background: var(--so-adv-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--so-adv-accent) 24%, transparent);
+}
+
+/* 浮窗里的方案条：去掉底纹和边框，只做一张干净的卡片内容 */
+#so-plan-float #so-plan-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px 12px;
+    background: transparent !important;
+    border-bottom: none !important;
+}
+#so-plan-float #so-plan-bar .so-plan-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+}
+#so-plan-float #so-plan-bar .so-plan-icon { display: none; }
+#so-plan-float #so-plan-bar .so-plan-label {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.66em;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+#so-plan-float #so-plan-bar #so-arc-diff-badge { font-size: 0.66em; }
+#so-plan-float #so-plan-bar #so-plan-goal {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 0.95em;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#so-plan-float #so-plan-bar #so-plan-progress {
+    margin: 0;
+    font-size: 0.76em;
+    line-height: 1.4;
+    opacity: 0.78;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 落拍提示：一块柔和的强调色小条 */
+#so-plan-float #so-plan-bar .so-seq-pulse-hint {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: normal;
+    opacity: 1;
+    background: color-mix(in srgb, var(--so-adv-accent) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--so-adv-accent) 34%, transparent);
+    color: color-mix(in srgb, var(--so-adv-accent) 74%, var(--SmartThemeBodyColor, #e6e6e6));
+}
+#so-plan-float #so-plan-bar .so-seq-pulse-hint.so-auto-soon {
+    animation: so-float-soon-kf 1.4s ease-in-out infinite;
+}
+@keyframes so-float-soon-kf {
+    0%, 100% { background: color-mix(in srgb, var(--so-adv-accent) 12%, transparent); }
+    50% { background: color-mix(in srgb, var(--so-adv-accent) 28%, transparent); }
+}
+
+/* 按钮：圆润药丸，主按钮实心强调色 */
+#so-plan-float #so-plan-bar .so-plan-actions {
+    gap: 6px;
+    flex-wrap: wrap;
+}
+#so-plan-float #so-plan-bar .so-plan-actions .so-plan-spacer { display: none; }
+#so-plan-float #so-plan-bar .so-plan-mini {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.4;
+    color: inherit;
+    background: rgba(var(--so-ink), 0.07);
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18)) 70%, transparent);
+}
+#so-plan-float #so-plan-bar .so-plan-mini.so-plan-done {
+    background: var(--so-adv-accent);
+    border-color: transparent;
+    color: var(--so-on-accent, #fff);
+}
+#so-plan-float #so-plan-bar .so-plan-mini.so-hold-on {
+    color: color-mix(in srgb, var(--so-adv-accent) 76%, var(--SmartThemeBodyColor, #e6e6e6));
+    border-color: color-mix(in srgb, var(--so-adv-accent) 58%, transparent);
+    background: color-mix(in srgb, var(--so-adv-accent) 12%, transparent);
+}
+
+/* 浮窗里收掉的次要内容：需要时打开故事神谕窗口操作 */
+#so-plan-float #so-plan-bar :is(#so-plan-caption, #so-plan-intensity, #so-arc-shaping,
+    #so-plan-show, #so-plan-directive, #so-plan-editwrap, #so-plan-edit,
+    #so-seq-sendback, #so-seq-list, #so-plan-drop) {
+    display: none !important;
+}
+
+/* 折叠成罗盘药丸时：自动开关也藏起来，只留那颗罗盘 */
+#so-plan-float.so-collapsed #so-plan-float-auto { display: none !important; }
