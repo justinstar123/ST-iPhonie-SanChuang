@@ -77539,12 +77539,15 @@ function soFloatWindowOf(el) {
 }
 function soEnsureFloatStyles() {
     const pd = soPhoneParentDoc();
-    if (!pd || !pd.head || pd.getElementById('so-plan-float-host-style')) return;
+    if (!pd || !pd.head) return;
+    const want = new URL('../plugins/so/style.css?v=20261229e', location.href).href;
     try {
+        const exist = pd.getElementById('so-plan-float-host-style');
+        if (exist) { if (exist.getAttribute('href') !== want) exist.setAttribute('href', want); return; }
         const link = pd.createElement('link');
         link.id = 'so-plan-float-host-style';
         link.rel = 'stylesheet';
-        link.href = new URL('../plugins/so/style.css?v=20261229d', location.href).href;
+        link.href = want;
         pd.head.appendChild(link);
     } catch (e) {}
 }
@@ -77684,9 +77687,10 @@ function positionPlanFloatDocked(sideOverride, persist = true) {
     if (!r.width) return;
     const collapsed = planFloat.classList.contains('so-collapsed');
     const side = (sideOverride === 'left' || sideOverride === 'right') ? sideOverride : planFloatDockSideNow();
-    const gap = collapsed ? 6 : 8;
+    // 折叠小圆点贴边 0 缝（圆点自带细边框，不遮字也不悬空）；展开卡片留 8px
+    const gap = collapsed ? 0 : 8;
     const left = side === 'left' ? gap : Math.max(gap, W - r.width - gap);
-    const top = Math.max(8, Math.min(Math.max(8, H - r.height - 8), r.top));
+    const top = Math.max(4, Math.min(Math.max(4, H - r.height - 4), r.top));
     const L = Math.round(left), T = Math.round(top);
     planFloat.style.left = L + 'px';
     planFloat.style.top = T + 'px';
@@ -77708,14 +77712,19 @@ function schedulePlanFloatDock(side) {
     if (_dockRaf) { try { (fw.cancelAnimationFrame || cancelAnimationFrame).call(fw, _dockRaf); } catch (e) {} _dockRaf = 0; }
     _dockRaf = raf(() => { _dockRaf = 0; if (_floatDragging) return; try { positionPlanFloatDocked(side); } catch (e) {} });
 }
-/** 拖动松手后：折叠态一定吸到最近那一侧；展开态贴近左右边（≤ 24px）才吸附，否则只记下靠哪边。 */
+/** 拖动松手后：折叠态按圆点落点中心选较近的一侧贴过去（拖到右边就贴右，不再按旧存档拉回左边）；
+ *  展开态贴近左右边（≤ 32px）才吸附，否则只记下靠哪边。 */
 function settlePlanFloatAfterDrag() {
     if (!planFloat) return;
-    if (planFloat.classList.contains('so-collapsed')) { positionPlanFloatDocked(); return; }
     const fw = soFloatWindowOf(planFloat);
     const W = (fw && fw.innerWidth) || window.innerWidth;
     const r = planFloat.getBoundingClientRect();
-    const nearLeft = r.left <= 24, nearRight = W - (r.left + r.width) <= 24;
+    if (planFloat.classList.contains('so-collapsed')) {
+        const side = (r.left + r.width / 2) <= W / 2 ? 'left' : 'right';
+        positionPlanFloatDocked(side);
+        return;
+    }
+    const nearLeft = r.left <= 32, nearRight = W - (r.left + r.width) <= 32;
     if (nearLeft) { positionPlanFloatDocked('left'); return; }
     if (nearRight) { positionPlanFloatDocked('right'); return; }
     const s = getSettings();

@@ -6043,13 +6043,15 @@ body.so-skin-background #so-plan-float {
 #so-plan-float.so-collapsed #so-plan-float-auto { display: none !important; }
 
 /* ============================================================
-   二创：浮窗贴边收纳成「小点点小灯」
-   · 收起后只是一颗小圆点贴在屏幕边上（点一下展开，按住可拖到另一边，松手自动吸边）
+   二创：浮窗贴边收纳成「小点点小灯」（迷你版 v4.8.3）
+   · 收起后只是一颗 14px 带小细边框的圆点，严丝合缝贴在屏幕左/右边（缝隙 0）
+   · 20×20 点击盒子（比旧版 34px 小一圈），按住可拖到另一边，松手吸到落点较近的那一侧
    · 绿色 = 自动推进中；灰色 = 暂停中（自动推进关掉 / 当前拍「本拍先停」）
    ============================================================ */
 #so-plan-float.so-collapsed {
     width: auto;
     min-width: 0;
+    max-width: none;
     border: 0;
     border-radius: 999px;
     background: transparent;
@@ -6061,9 +6063,13 @@ body.so-skin-background #so-plan-float {
 #so-plan-float.so-collapsed:hover,
 #so-plan-float.so-collapsed:active { opacity: 1; }
 #so-plan-float.so-collapsed #so-plan-float-head {
-    width: auto;
+    width: 20px;
+    height: 20px;
+    min-height: 0;
     padding: 0;
+    margin: 0;
     gap: 0;
+    justify-content: center;
     border: 0;
     border-radius: 999px;
     background: transparent;
@@ -6071,9 +6077,13 @@ body.so-skin-background #so-plan-float {
 #so-plan-float.so-collapsed #so-plan-float-slot { display: none; }
 #so-plan-float.so-collapsed #so-plan-float-collapse {
     position: relative;
-    width: 34px;
-    height: 34px;
+    width: 20px;
+    height: 20px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
     padding: 0;
+    border: 0;
     border-radius: 50%;
     background: transparent;
     color: transparent;
@@ -6095,26 +6105,20 @@ body.so-skin-background #so-plan-float {
     margin: -7px 0 0 -7px;
     border-radius: 50%;
     background: #2fbf71;
-    box-shadow: 0 0 0 3px rgba(47, 191, 113, 0.22), 0 0 10px 1px rgba(47, 191, 113, 0.55);
-    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
+    /* 小细边框：1.5px 浅边 + 外描边，任何底色上都看得清轮廓；不带发光 */
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 2px rgba(0, 0, 0, 0.28);
+    transition: background 0.2s ease, transform 0.18s ease;
 }
 /* 暂停中：灰灯 */
 #so-plan-float.so-collapsed.so-dot-paused #so-plan-float-collapse::after {
     background: #9aa3ad;
-    box-shadow: 0 0 0 3px rgba(154, 163, 173, 0.18), 0 0 6px 0 rgba(154, 163, 173, 0.35);
 }
-/* 落拍提示时绿点呼吸（替代原来整颗药丸的闪烁） */
+/* 落拍提示时绿点轻轻呼吸（幅度小，只动圆点本身，灰点不闪） */
 #so-plan-float.so-collapsed.so-pulse-flash { animation: none; }
 #so-plan-float.so-collapsed.so-pulse-flash:not(.so-dot-paused) #so-plan-float-collapse::after {
-    animation: so-dot-pulse-kf 1.6s ease-in-out infinite;
+    animation: so-dot-pulse-kf 1.8s ease-in-out infinite;
 }
 @keyframes so-dot-pulse-kf {
-    0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 3px rgba(47, 191, 113, 0.22), 0 0 10px 1px rgba(47, 191, 113, 0.55);
-    }
-    50% {
-        transform: scale(1.22);
-        box-shadow: 0 0 0 7px rgba(47, 191, 113, 0.12), 0 0 16px 4px rgba(47, 191, 113, 0.65);
-    }
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.16); }
 }
