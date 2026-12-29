@@ -47507,7 +47507,7 @@ const defaults = {
     // "ambient narrative intent" — too shallow railroads, too deep gets buried.
     advisorDepth: 4,
     seqPulse: true,
-    // 二创：自动落拍——落拍信号出现后自动进入下一拍，不用再点「完成」。想在某拍停住可在浮窗点「本拍先停」。
+    // 二创：自动推进——落拍信号出现后自动进入下一拍，不用再点「完成」。想在某拍停住可在浮窗点「本拍先停」。
     planAutoAdvance: true,
     // 🧭 数据库联动（1.78.0，ENABLE_DB_BRIDGE）：默认关——只有装了 SP·数据库 且开着「剧情推进」的人才需要勾。
     dbBridge: false,
@@ -55456,7 +55456,7 @@ function adoptSeq(parsed) {
     );
 }
 
-/* ---- 二创：自动落拍（落拍信号出现后自动进入下一拍；可整开关，也可单拍停住） ---- */
+/* ---- 二创：自动推进（落拍信号出现后自动进入下一拍；可整开关，也可单拍停住） ---- */
 let seqAutoTimer = 0, seqAutoToken = 0, seqAutoPending = false;
 
 function seqAutoAdvanceOn() {
@@ -55467,7 +55467,7 @@ function cancelAutoAdvanceSeq() {
     if (seqAutoTimer) { clearTimeout(seqAutoTimer); seqAutoTimer = 0; }
     seqAutoPending = false;
 }
-/** 条件齐全（自动开 · 当前拍没被停住 · 落拍提示在）就排一次自动落拍；等 1.2 秒再落，留出点「本拍先停」的空。 */
+/** 条件齐全（自动开 · 当前拍没被停住 · 落拍提示在）就排一次自动推进；等 1.2 秒再落，留出点「本拍先停」的空。 */
 function maybeAutoAdvanceSeq(delay = 1200) {
     cancelAutoAdvanceSeq();
     if (!ENABLE_PLAN_SEQ || !ENABLE_SEQ_PULSE) return false;
@@ -55491,7 +55491,7 @@ function maybeAutoAdvanceSeq(delay = 1200) {
     }, delay);
     return true;
 }
-/** 当前拍停住 / 恢复自动（只对这一拍有效；下一拍自动恢复自动落拍）。 */
+/** 当前拍停住 / 恢复自动（只对这一拍有效；下一拍自动恢复自动推进）。 */
 function seqToggleHoldBeat() {
     const seq = getSeq(), b = seq && seqActiveBeat(seq);
     if (!seq || !b) return;
@@ -55511,14 +55511,14 @@ function seqComplete(auto = false) {
         setSeq(null);
         applyPlanInjection();
         renderPlanBar();
-        addSystemNote(`${auto ? '自动落拍：' : ''}序列『${seq.title || '未命名'}』全部拍已完成，引导已停止——主聊天恢复原状。`);
+        addSystemNote(`${auto ? '自动推进：' : ''}序列『${seq.title || '未命名'}』全部拍已完成，引导已停止——主聊天恢复原状。`);
         return;
     }
     setSeq(seq);
     applyPlanInjection();
     renderPlanBar();
     const b = seqActiveBeat(seq);
-    addSystemNote(`${auto ? '自动落拍：' : ''}已进入${seqProgressLabel(seq)}：『${b.title || b.goal}』。`);
+    addSystemNote(`${auto ? '自动推进：' : ''}已进入${seqProgressLabel(seq)}：『${b.title || b.goal}』。`);
 }
 
 // 放弃整条序列（带确认——比单拍损失大；同弧线退出惯例）。
@@ -69792,7 +69792,7 @@ ${ENABLE_THEATER ? `
                 <input id="so-adv-depth" type="number" step="1" min="0">
             </label>
             ${ENABLE_SEQ_PULSE ? '<label class="so-check so-adv-check"><input id="so-seq-pulse" type="checkbox"><span>落拍感应（自动提示当前拍可能已完成）</span></label>' : ''}
-            ${ENABLE_SEQ_PULSE && ENABLE_PLAN_SEQ ? '<label class="so-check so-adv-check"><input id="so-seq-auto" type="checkbox"><span>自动落拍（落拍后自动进入下一拍，不用点完成）</span></label>' : ''}
+            ${ENABLE_SEQ_PULSE && ENABLE_PLAN_SEQ ? '<label class="so-check so-adv-check"><input id="so-seq-auto" type="checkbox"><span>自动推进（落拍后自动进入下一拍，不用点完成）</span></label>' : ''}
             ${ENABLE_DB_BRIDGE ? '<label class="so-check so-adv-check"><input id="so-adv-dbbridge" type="checkbox"><span>数据库联动（实验）——装了 SP·数据库 并开「剧情推进」时勾</span></label><div class="so-hint" id="so-adv-dbbridge-hint"></div>' : ''}${ENABLE_DB_BRIDGE && ENABLE_DB_BRIDGE_KEEP ? '<label class="so-check so-adv-check" id="so-adv-dbbridge-strip-row"><input id="so-adv-dbbridge-strip" type="checkbox"><span>发给主模型前剥掉引导块</span></label>' : ''}${ENABLE_NEXT_BEAT ? '<label class="so-check so-adv-check"><input id="so-adv-nbeat" type="checkbox"><span>下一拍建议：最新回复下方给出几条可点击发送的话</span></label><div class="so-hint" id="so-adv-nbeat-hint"></div><details class="so-adv-nbeat-more" id="so-adv-nbeat-more"><summary>下一拍建议 · 更多设置</summary><div class="so-adv-nbeat-body"><label class="so-check so-adv-check"><input id="so-adv-nbeat-auto" type="checkbox"><span>每条新回复自动生成（多花一次调用）</span></label><label class="so-field so-adv-field"><span>最新回复最多截取字数（100–20000）</span><input id="so-adv-nbeat-chars" type="number" step="100" min="100" max="20000"></label><label class="so-field so-adv-field"><span>选项写法（额外要求，可空）</span><textarea id="so-adv-nbeat-tpl" rows="8"></textarea></label><div class="so-adv-nbeat-btns"><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-reset">↺ 恢复默认</button><button type="button" class="so-plan-mini" id="so-adv-nbeat-tpl-clear">✕ 清空</button></div></div></details>' : ''}
             <button type="button" class="so-plan-mini" id="so-arc-new" title="实验性功能：把整条剧情弧线交给神谕做长程引导（仍在打磨）" style="display:none"><i class="fa-solid fa-route"></i> 新建弧线（手动·实验性）</button>
             <div id="so-arc-form" style="display:none">
@@ -77036,7 +77036,7 @@ function renderSeqBarBody(seq) {
     }
     if (pill && !hintOk) { pill.remove(); pill = null; }
     if (pill) {
-        // 二创：自动落拍开着且这一拍没被停住时，提示语换成「马上自动进入下一拍」；停住 / 关了自动才让点完成。
+        // 二创：自动推进开着且这一拍没被停住时，提示语换成「马上自动进入下一拍」；停住 / 关了自动才让点完成。
         const autoOn = seqAutoAdvanceOn(), held = !!(seqActiveBeat(seq) && seqActiveBeat(seq).hold);
         const autoSoon = hintOk && autoOn && !held && seqAutoPending;
         pill.textContent = autoSoon
@@ -77046,7 +77046,7 @@ function renderSeqBarBody(seq) {
         pill.title = `证据：「${seq.pulseHint.quote}」`;
     }
     planBarEl.querySelector('#so-plan-done').classList.toggle('so-pulse-glow', !!hintOk);
-    // 二创：本拍先停 / 恢复自动 按钮（只在自动落拍开着时出现）
+    // 二创：本拍先停 / 恢复自动 按钮（只在自动推进开着时出现）
     const holdBtn = planBarEl.querySelector('#so-seq-hold');
     if (holdBtn) {
         const autoOn = seqAutoAdvanceOn(), held = !!(seqActiveBeat(seq) && seqActiveBeat(seq).hold);
@@ -77055,7 +77055,7 @@ function renderSeqBarBody(seq) {
         holdBtn.classList.toggle('so-hold-on', held);
         holdBtn.setAttribute('aria-pressed', held ? 'true' : 'false');
         holdBtn.title = held
-            ? '这一拍停住了，不自动进入下一拍（点此恢复自动落拍）'
+            ? '这一拍停住了，不自动进入下一拍（点此恢复自动推进）'
             : '这一拍想多待一会儿：停住，不自动进入下一拍';
     }
     planBarEl.querySelector('#so-arc-diff-badge').style.display = 'none';
@@ -77544,7 +77544,7 @@ function soEnsureFloatStyles() {
         const link = pd.createElement('link');
         link.id = 'so-plan-float-host-style';
         link.rel = 'stylesheet';
-        link.href = new URL('../plugins/so/style.css?v=20261229c', location.href).href;
+        link.href = new URL('../plugins/so/style.css?v=20261229d', location.href).href;
         pd.head.appendChild(link);
     } catch (e) {}
 }
@@ -77587,7 +77587,7 @@ function ensurePlanFloat() {
             <i class="fa-solid fa-compass"></i>
             <span class="so-plan-float-title">剧情引导</span>
             <span class="so-plan-spacer"></span>
-            <button type="button" id="so-plan-float-auto" aria-pressed="true" title="自动落拍：落地后自动进入下一拍"><span class="dot" aria-hidden="true"></span>自动落拍</button>
+            <button type="button" id="so-plan-float-auto" aria-pressed="true" title="自动推进：落地后自动进入下一拍"><span class="dot" aria-hidden="true"></span>自动推进</button>
             <div class="so-iconbtn" id="so-plan-float-collapse" title="收起成小圆点贴在边上 / 展开"><i class="fa-solid fa-chevron-up"></i></div>
             <div class="so-iconbtn" id="so-plan-float-open" title="打开故事神谕"><i class="fa-solid fa-moon"></i></div>
         </div>
@@ -77661,7 +77661,7 @@ function applyPlanFloatCollapsed() {
     schedulePlanFloatDock();
 }
 
-/* ---- 二创：浮窗贴边收纳 + 小圆点状态灯（绿=自动落拍中，灰=暂停中） ---- */
+/* ---- 二创：浮窗贴边收纳 + 小圆点状态灯（绿=自动推进中，灰=暂停中） ---- */
 let _floatDragging = false, _dockRaf = 0;
 function planFloatDockSideNow() {
     if (!planFloat) return 'right';
@@ -77723,7 +77723,7 @@ function settlePlanFloatAfterDrag() {
     if (s.planFloatDockSide !== side) { s.planFloatDockSide = side; save(); }
 }
 
-/** 二创：浮窗头部的「自动落拍」开关（只对序列引导有意义）+ 状态同步。 */
+/** 二创：浮窗头部的「自动推进」开关（只对序列引导有意义）+ 状态同步。 */
 function syncFloatControls() {
     if (!planFloat) return;
     const btn = planFloat.querySelector('#so-plan-float-auto');
@@ -77735,9 +77735,9 @@ function syncFloatControls() {
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.title = on
-        ? '自动落拍已开：这一拍落地后自动进入下一拍（点一下关掉）'
-        : '自动落拍已关：落地后等你点「完成」（点一下打开）';
-    // 二创：小圆点状态灯——绿=自动落拍中，灰=暂停中（自动关掉 / 当前拍被「本拍先停」）
+        ? '自动推进已开：这一拍落地后自动进入下一拍（点一下关掉）'
+        : '自动推进已关：落地后等你点「完成」（点一下打开）';
+    // 二创：小圆点状态灯——绿=自动推进中，灰=暂停中（自动关掉 / 当前拍被「本拍先停」）
     let paused = false;
     if (isSeq) {
         try {
@@ -77750,7 +77750,7 @@ function syncFloatControls() {
     const cbtn = planFloat.querySelector('#so-plan-float-collapse');
     if (cbtn && planFloat.classList.contains('so-collapsed')) {
         const label = activeConstructLabel();
-        const stateTxt = paused ? '已暂停' : (isSeq ? '自动落拍中' : '引导中');
+        const stateTxt = paused ? '已暂停' : (isSeq ? '自动推进中' : '引导中');
         cbtn.title = `${stateTxt}${label ? ' · ' + label : ''}（点开）`;
     }
 }
