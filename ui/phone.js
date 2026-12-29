@@ -7,7 +7,7 @@ import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.18';
+import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.19';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -17,7 +17,7 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js?v=4.9.18';
+import {todayPage} from './today.js?v=4.9.19';
 import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
@@ -30,10 +30,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.18').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.18').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.19').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.19').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.19').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.18').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.19').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),

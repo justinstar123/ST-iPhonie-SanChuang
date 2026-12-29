@@ -6,7 +6,7 @@
 // list in its preferences and calls refresh / paint / setList when what the widgets show changes.
 import {esc, avatar, plate} from './common.js';
 import {icon, wave} from './icons.js';
-import {APPS, TTS_APP_IDS} from './apps.js?v=4.9.18';
+import {APPS, TTS_APP_IDS} from './apps.js?v=4.9.19';
 import {preview} from './chat-preview.js';
 import {previewBlob} from './thumbs.js';
 import {nudge, moving} from './carry.js';

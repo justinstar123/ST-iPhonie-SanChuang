@@ -46,7 +46,7 @@ export const SLOT = null;
 // shown, and a page with only reserved places is left out.
 export const HOME = {
   pages: [
-    ['engines', 'presets', 'gallery', 'notes', 'forum', 'peek'],
+    ['roles', 'engines', 'presets', 'gallery', 'notes', 'forum', 'peek'],
     ['sounds', 'assistant', 'music', 'games', 'paint', 'vn', 'logs', 'indie', 'picbook', 'ledger', 'wardrobe', 'generator'],
     ['store', 'bookshelf', 'browser', 'story', 'journal', 'oracle', 'baibai', 'wings', 'gaga', 'probe']
   ],
@@ -55,7 +55,7 @@ export const HOME = {
 
 export const appName = id => APPS[id]?.name || id;
 // 不玩 TTS：从桌面 / Dock / 搜索里彻底隐去的纯配音 App（引擎与预设因含出图、文字功能而保留，仅去内部配音区块）
-export const TTS_APP_IDS = new Set(['roles', 'library', 'listen']);
+export const TTS_APP_IDS = new Set(['library', 'listen']);
 
 // ---------- 酒馆插件入口（故事神谕 / 柏宝绘三创 / 焦香鸡翅 / 嘎嘎人设生成器） ----------
 // 小手机里的快捷入口：点「打开插件」→ 小手机先收起 → 插件自己的窗口弹在酒馆页面上 → 关掉插件窗口，小手机自动回来。
