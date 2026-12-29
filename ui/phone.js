@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.20';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.21';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.20';
+import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.21';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -17,7 +17,7 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js?v=4.9.20';
+import {todayPage} from './today.js?v=4.9.21';
 import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
@@ -30,10 +30,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.20').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.20').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.20').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.21').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.21').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.21').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.20').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.21').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -59,14 +59,14 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: ['wardrobe.css?v=4.9.16', true],
-  generator: ['generator.css?v=4.9.16', false],
-  gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261228a', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=20261229b', false],
-  store: ['appstore.css?v=20261226a', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.17', false],
-  baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
-  wings: ['../plugins/bcw/phone-skin.css?v=20261225b', false],
+  wardrobe: ['wardrobe.css?v=4.9.21', true],
+  generator: ['generator.css?v=4.9.21', false],
+  gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=4.9.21', false]],
+  probe: ['../plugins/probe/phone-skin.css?v=4.9.21', false],
+  store: ['appstore.css?v=4.9.21', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.21', false],
+  baibai: ['../plugins/r3/phone-skin.css?v=4.9.21', false],
+  wings: ['../plugins/bcw/phone-skin.css?v=4.9.21', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -88,6 +88,15 @@ const APP_STYLES = {
 const APP_STYLE_TIMEOUT_MS = 2500;
 const APP_STYLE_RETRY_MS = 2000;
 const APP_STYLE_STATE = new WeakMap();
+const IOS_THEME_HREF = 'ios-theme.css?v=4.9.21';
+/** iOS 总皮肤始终放在 <head> 最后，确保后插入的 App/插件样式不会把它顶回圆润风。 */
+function keepIosThemeLast(doc) {
+  const head = doc?.head;
+  if (!head) return;
+  const link = head.querySelector(`link[rel="stylesheet"][href="${IOS_THEME_HREF}"]`)
+    || [...head.querySelectorAll('link[rel="stylesheet"]')].find(el => (el.getAttribute('href') || '').startsWith('ios-theme.css'));
+  if (link && head.lastElementChild !== link) head.append(link);
+}
 function ensureAppStyle(doc, name, win = doc?.defaultView, {retry = false} = {}) {
   const entry = APP_STYLES[name];
   if (!entry || !doc?.head) return null;
@@ -116,6 +125,7 @@ function ensureAppStyle(doc, name, win = doc?.defaultView, {retry = false} = {})
         : null;
     if (anchor) anchor.before(link);
     else doc.head.append(link);
+    keepIosThemeLast(doc);
     if (!liveSheets || link.sheet) {
       state.set(href, {state: 'ready'});
       continue;
@@ -179,6 +189,13 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   const doc = win.document;
   const inert = inertController(mount);
   const controller = new win.AbortController(), signal = controller.signal;
+  // 观察 head 子节点变化（自定义配色注入 #custom-theme、App 动态插入样式表），始终把 iOS 总皮肤保持在最后。
+  doc.documentElement.dataset.ios = '1';
+  if (doc.head && win.MutationObserver) {
+    const iosHeadObserver = new win.MutationObserver(() => keepIosThemeLast(doc));
+    iosHeadObserver.observe(doc.head, {childList: true});
+    signal.addEventListener('abort', () => iosHeadObserver.disconnect(), {once: true});
+  }
   const views = new Map(), assets = new Map();
   let wallURL = '';
   const stopDiagnostics = installDiagnostics(win, (...args) => api.reportDiagnostic?.(...args));
@@ -856,9 +873,12 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   let sidePreview = null;
   function applyThemeMode() {
     const mode = preferences?.theme || api.getState().theme;
+    doc.documentElement.dataset.ios = '1';
+    keepIosThemeLast(doc);
     doc.documentElement.dataset.theme = sidePreview || (mode === 'system' ? (media.matches ? 'dark' : 'light') : mode);
     doc.documentElement.dataset.skin = preferences?.skin || 'sky';
     paintTheme(doc, preferences?.skin === 'custom' ? customTheme(preferences) : null);
+    keepIosThemeLast(doc);
   }
   function previewSide(side) { sidePreview = side; applyThemeMode(); if (preferences) run(() => appearance(preferences)); }
   /** The hue of 单色 icons, or null for grey: 'theme' goes with the colours in use. */

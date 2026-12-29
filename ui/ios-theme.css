@@ -1,0 +1,1132 @@
+/* ==========================================================================
+ * ST-iPhonie · iOS 极简扁平总皮肤（v4.9.21）
+ * 覆盖范围：机身外壳、桌面/Dock/锁屏、导航栏、通用组件、全部内置 App 与插件面板。
+ * 加载策略：index.html 最后一张静态样式表；phone.js 在每次动态插入 App 样式后
+ * 通过 keepIosThemeLast() 把本表移到 <head> 末尾，确保不被局部样式顶回可爱风。
+ * 只改视觉，不改 DOM 结构与交互逻辑；不覆盖用户自选照片图标(.photo-tile)。
+ * ========================================================================== */
+
+/* ---------- 1. iOS 设计令牌（日 / 夜） ---------- */
+html:root[data-skin][data-theme] {
+  --page: #f2f2f7 !important;
+  --bg: #f2f2f7 !important;
+  --card: #ffffff !important;
+  --card2: #f2f2f7 !important;
+  --ink: #1c1c1e !important;
+  --ink2: #8e8e93 !important;
+  --line: rgba(60, 60, 67, 0.12) !important;
+  --accent: #007aff !important;
+  --accent-ink: #007aff !important;
+  --accent-soft: rgba(0, 122, 255, 0.10) !important;
+  --accent-btn: #007aff !important;
+  --on-accent: #ffffff !important;
+  --pink: #ff2d55 !important;
+  --dot: transparent !important;
+  --shadow: none !important;
+  --danger: #ff3b30 !important;
+  --danger-soft: rgba(255, 59, 48, 0.10) !important;
+  --serif: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", system-ui, sans-serif !important;
+  --ios-bar: rgba(249, 249, 251, 0.92) !important;
+  --ios-thumb: #ffffff !important;
+  --ios-fill: rgba(118, 118, 128, 0.12) !important;
+  --ios-fill-dark: rgba(118, 118, 128, 0.18) !important;
+  --ios-group-border: rgba(60, 60, 67, 0.08) !important;
+  --ios-other-bubble: #e9e9eb !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", system-ui, sans-serif !important;
+  font-size: 14px !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] {
+  --page: #000000 !important;
+  --bg: #000000 !important;
+  --card: #1c1c1e !important;
+  --card2: #2c2c2e !important;
+  --ink: #f2f2f7 !important;
+  --ink2: #8e8e93 !important;
+  --line: rgba(84, 84, 88, 0.42) !important;
+  --accent: #0a84ff !important;
+  --accent-ink: #0a84ff !important;
+  --accent-soft: rgba(10, 132, 255, 0.16) !important;
+  --accent-btn: #0a84ff !important;
+  --on-accent: #ffffff !important;
+  --pink: #ff375f !important;
+  --dot: transparent !important;
+  --danger: #ff453a !important;
+  --danger-soft: rgba(255, 69, 58, 0.14) !important;
+  --ios-bar: rgba(18, 18, 20, 0.92) !important;
+  --ios-thumb: #636366 !important;
+  --ios-fill: rgba(118, 118, 128, 0.22) !important;
+  --ios-fill-dark: rgba(118, 118, 128, 0.28) !important;
+  --ios-group-border: rgba(255, 255, 255, 0.06) !important;
+  --ios-other-bubble: #262628 !important;
+}
+
+/* ---------- 2. 字体与文字层级（去衬线/斜体/宽字距/超粗 900） ---------- */
+html[data-ios="1"] body,
+html:root[data-skin][data-theme] .screen,
+html:root[data-skin][data-theme] .screen button,
+html:root[data-skin][data-theme] .screen input,
+html:root[data-skin][data-theme] .screen textarea,
+html:root[data-skin][data-theme] .screen select,
+html:root[data-skin][data-theme] .screen .overlay {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", system-ui, sans-serif !important;
+}
+html:root[data-skin][data-theme] .screen .page-heading h1,
+html:root[data-skin][data-theme] .screen .group-title,
+html:root[data-skin][data-theme] .screen .eyebrow,
+html:root[data-skin][data-theme] .screen .app-label,
+html:root[data-skin][data-theme] .screen .home-clock,
+html:root[data-skin][data-theme] .screen .home-date,
+html:root[data-skin][data-theme] .screen .th-title strong,
+html:root[data-skin][data-theme] .screen .card-name,
+html:root[data-skin][data-theme] .screen .pocket-title b,
+html:root[data-skin][data-theme] .screen .sheet-header h2,
+html:root[data-skin][data-theme] .screen .primary,
+html:root[data-skin][data-theme] .screen .secondary,
+html:root[data-skin][data-theme] .screen .danger,
+html:root[data-skin][data-theme] .screen .list-row strong,
+html:root[data-skin][data-theme] .screen .setting-row>span,
+html:root[data-skin][data-theme] .screen .nav-button,
+html:root[data-skin][data-theme] .screen summary {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", system-ui, sans-serif !important;
+  font-style: normal !important;
+}
+html:root[data-skin][data-theme] .screen .eyebrow,
+html:root[data-skin][data-theme] .screen .group-title,
+html:root[data-skin][data-theme] .screen .page-heading h1 span,
+html:root[data-skin][data-theme] .screen .pocket-title b i {
+  text-transform: none !important;
+  text-shadow: none !important;
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+}
+
+/* ---------- 3. 机身外壳与状态栏 ---------- */
+.stage-bar {
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+}
+.stage-bar .close {
+  border-radius: 8px !important;
+}
+html:root[data-skin][data-theme] .device {
+  border-radius: 46px !important;
+  padding: 7px !important;
+  background: #1c1c1e !important;
+  box-shadow: 0 16px 38px -18px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(0, 0, 0, 0.25) !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] .device {
+  background: #2c2c2e !important;
+}
+html:root[data-skin][data-theme] .screen,
+html:root[data-skin][data-theme] .power-key {
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen {
+  border-radius: 39px !important;
+  background: var(--bg) !important;
+}
+.power-key {
+  background: #48484a !important;
+}
+html:root[data-skin][data-theme] .screen .statusbar {
+  height: 44px !important;
+  padding: 12px 26px 0 28px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+html:root[data-skin][data-theme] .screen[data-view=app] .statusbar {
+  color: var(--ink) !important;
+  background: var(--ios-bar) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+}
+html:root[data-skin][data-theme] .screen .app-window {
+  background: var(--bg) !important;
+}
+html:root[data-skin][data-theme] .screen .view:before {
+  display: none !important;
+  content: none !important;
+}
+
+/* ---------- 4. App 顶部导航条（毛玻璃 + 细分隔线） ---------- */
+html:root[data-skin][data-theme] .screen .app-nav {
+  height: 78px !important;
+  padding: 44px 10px 0 !important;
+  background: var(--ios-bar) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  border-bottom: 0.5px solid var(--line) !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .nav-button {
+  width: 34px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .nav-button svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+html:root[data-skin][data-theme] .screen .nav-back-label {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+html:root[data-skin][data-theme] .screen .app-nav-right {
+  gap: 2px !important;
+}
+html:root[data-skin][data-theme] .screen .app-close {
+  color: var(--ink2) !important;
+}
+
+/* ---------- 5. 桌面 / Dock / 锁屏（iOS 图标与字重） ---------- */
+html:root[data-skin][data-theme] .screen .clock-block {
+  padding: 6px 0 12px !important;
+}
+html:root[data-skin][data-theme] .screen .home-clock {
+  font-size: 68px !important;
+  font-weight: 200 !important;
+  letter-spacing: -1.5px !important;
+  line-height: 1.04 !important;
+  text-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .home-date {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  margin-bottom: 2px !important;
+}
+.screen[data-clock-style=stroke] .home-clock,
+.screen[data-clock-style=stroke] .home-date {
+  -webkit-text-stroke: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .apps-grid {
+  gap: 14px 4px !important;
+  padding: 4px 14px 8px !important;
+}
+html:root[data-skin][data-theme] .screen .app-icon {
+  min-height: 76px !important;
+  gap: 6px !important;
+}
+html:root[data-skin][data-theme] .screen .icon-tile:not(.photo-tile) {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 13px !important;
+  background: var(--t2, var(--accent-btn)) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .icon-tile:after {
+  display: none !important;
+  content: none !important;
+}
+html:root[data-skin][data-theme] .screen .icon-tile .glyph {
+  width: 34px !important;
+  height: 34px !important;
+}
+html:root[data-skin][data-theme] .screen .app-label {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.2 !important;
+}
+html:root[data-skin][data-theme] .screen .phone-dock {
+  margin: 0 12px 22px !important;
+  padding: 10px 10px !important;
+  min-height: 74px !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.58) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(26px) !important;
+  backdrop-filter: saturate(180%) blur(26px) !important;
+  box-shadow: none !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.28) !important;
+  gap: 2px !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] .phone-dock {
+  background: rgba(28, 28, 30, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html:root[data-skin][data-theme] .screen .phone-dock .icon-tile:not(.photo-tile) {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 12px !important;
+}
+html:root[data-skin][data-theme] .screen .widget {
+  min-height: 108px !important;
+  padding: 12px !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.80) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  box-shadow: none !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+  text-shadow: none !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] .widget {
+  background: rgba(28, 28, 30, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.lockscreen .widget {
+  border-radius: 16px !important;
+}
+.lock-bottom .primary {
+  min-width: 180px !important;
+}
+
+/* ---------- 6. 页面标题 / 分组列表 / 通用卡片 ---------- */
+.view {
+  scrollbar-width: none !important;
+}
+html:root[data-skin][data-theme] .screen .page-heading {
+  align-items: center !important;
+  margin: 2px 0 10px !important;
+  gap: 8px !important;
+}
+html:root[data-skin][data-theme] .screen .page-heading h1 {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.4px !important;
+  line-height: 1.22 !important;
+  color: var(--ink) !important;
+}
+html:root[data-skin][data-theme] .screen .page-heading h1 .spark,
+html:root[data-skin][data-theme] .screen .page-heading .spark,
+html:root[data-skin][data-theme] .screen .bank-card .spark {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .eyebrow {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  color: var(--ink2) !important;
+  margin-bottom: 1px !important;
+  opacity: 0.9 !important;
+}
+html:root[data-skin][data-theme] .screen .heading-actions {
+  gap: 6px !important;
+}
+html:root[data-skin][data-theme] .screen .group {
+  background: var(--card) !important;
+  border-radius: 10px !important;
+  border: 0.5px solid var(--ios-group-border) !important;
+  box-shadow: none !important;
+  margin: 0 0 10px !important;
+  padding: 0 12px !important;
+}
+html:root[data-skin][data-theme] .screen .group.pad {
+  padding: 6px 12px 12px !important;
+}
+html:root[data-skin][data-theme] .screen .group-title {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: var(--ink2) !important;
+  letter-spacing: 0 !important;
+  margin: 12px 4px 5px !important;
+}
+html:root[data-skin][data-theme] .screen .list-row {
+  min-height: 44px !important;
+  padding: 8px 0 !important;
+  gap: 10px !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .list-row + .list-row,
+html:root[data-skin][data-theme] .screen .setting-row + .setting-row {
+  border-top: 0.5px solid var(--line) !important;
+}
+html:root[data-skin][data-theme] .screen .list-row strong {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.32 !important;
+}
+html:root[data-skin][data-theme] .screen .list-row small {
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  margin-top: 2px !important;
+  line-height: 1.38 !important;
+  color: var(--ink2) !important;
+}
+html:root[data-skin][data-theme] .screen .list-row > .icon {
+  width: 17px !important;
+  height: 17px !important;
+  color: var(--accent) !important;
+}
+html:root[data-skin][data-theme] .screen .setting-row {
+  min-height: 44px !important;
+  padding: 8px 0 !important;
+  gap: 10px !important;
+}
+html:root[data-skin][data-theme] .screen .setting-row > span,
+html:root[data-skin][data-theme] .screen .setting-row > .row-text strong,
+html:root[data-skin][data-theme] .screen .row-text strong {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 1.32 !important;
+}
+html:root[data-skin][data-theme] .screen .setting-row small {
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.38 !important;
+}
+html:root[data-skin][data-theme] .screen .hint {
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+  padding: 3px 2px !important;
+  margin: 2px 0 6px !important;
+  color: var(--ink2) !important;
+  background: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .banner {
+  border-radius: 10px !important;
+  padding: 9px 11px !important;
+  margin: 0 0 10px !important;
+  box-shadow: none !important;
+  background: var(--card2) !important;
+  border: 0.5px solid var(--line) !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+/* 各 App 大卡片统一去阴影、去渐变、收为 10px 圆角 */
+html:root[data-skin][data-theme] .screen .card,
+html:root[data-skin][data-theme] .screen .preset-card,
+html:root[data-skin][data-theme] .screen .qq-card,
+html:root[data-skin][data-theme] .screen .moments-feed,
+html:root[data-skin][data-theme] .screen .music-now,
+html:root[data-skin][data-theme] .screen .canvas-card,
+html:root[data-skin][data-theme] .screen .vibe-group,
+html:root[data-skin][data-theme] .screen .vibe-tile,
+html:root[data-skin][data-theme] .screen .set-tile,
+html:root[data-skin][data-theme] .screen .vault-banner,
+html:root[data-skin][data-theme] .screen .story-alert,
+html:root[data-skin][data-theme] .screen .story-hero,
+html:root[data-skin][data-theme] .screen .story-banner,
+html:root[data-skin][data-theme] .screen .story-mode-card,
+html:root[data-skin][data-theme] .screen .story-card,
+html:root[data-skin][data-theme] .screen .story-scene-box,
+html:root[data-skin][data-theme] .screen .story-draft-card,
+html:root[data-skin][data-theme] .screen .story-conflict-card,
+html:root[data-skin][data-theme] .screen .story-ladder,
+html:root[data-skin][data-theme] .screen .story-sum-branch,
+html:root[data-skin][data-theme] .screen .story-place-branch,
+html:root[data-skin][data-theme] .screen .story-gen-summary,
+html:root[data-skin][data-theme] .screen .story-preset-box,
+html:root[data-skin][data-theme] .screen .story-prompt-item,
+html:root[data-skin][data-theme] .screen .story-auto-card,
+html:root[data-skin][data-theme] .screen .story-chapter-book,
+html:root[data-skin][data-theme] .screen .story-layer-tile,
+html:root[data-skin][data-theme] .screen .story-ent-card,
+html:root[data-skin][data-theme] .screen .story-ent-hero,
+html:root[data-skin][data-theme] .screen .story-v3-paper,
+html:root[data-skin][data-theme] .screen .story-v3-letter,
+html:root[data-skin][data-theme] .screen .story-v3-ent-note-paper,
+html:root[data-skin][data-theme] .screen .story-details,
+html:root[data-skin][data-theme] .screen .extra-params-fold,
+html:root[data-skin][data-theme] .screen .gpt-tpl-btn,
+html:root[data-skin][data-theme] .screen .fish-account-facts,
+html:root[data-skin][data-theme] .screen .note-card,
+html:root[data-skin][data-theme] .screen .forum-card,
+html:root[data-skin][data-theme] .screen .ledger-card,
+html:root[data-skin][data-theme] .screen .store-card,
+html:root[data-skin][data-theme] .screen .app-card,
+html:root[data-skin][data-theme] .screen .jn-hud-bar,
+html:root[data-skin][data-theme] .screen .jn-camp-stage,
+html:root[data-skin][data-theme] .screen .jn-pending {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  background: var(--card) !important;
+  background-image: none !important;
+  border: 0.5px solid var(--ios-group-border) !important;
+  color: var(--ink) !important;
+  text-shadow: none !important;
+}
+.view[data-app=journal] .jn-camp-stage::before {
+  display: none !important;
+  content: none !important;
+}
+.view[data-app=journal] .jn-game-nav {
+  border-radius: 9px !important;
+  padding: 2px !important;
+  background: var(--ios-fill) !important;
+  box-shadow: none !important;
+  gap: 2px !important;
+}
+html:root[data-skin][data-theme] .screen .story-gen-summary,
+html:root[data-skin][data-theme] .screen .jn-pending {
+  background: var(--card) !important;
+}
+html:root[data-skin][data-theme] .screen .story-v3-paper,
+html:root[data-skin][data-theme] .screen .story-v3-letter,
+html:root[data-skin][data-theme] .screen .story-v3-ent-note-paper {
+  padding: 10px 12px !important;
+}
+html:root[data-skin][data-theme] .screen .view[data-app=story] [class*="tape"] {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .story-card,
+html:root[data-skin][data-theme] .screen .story-mode-card,
+html:root[data-skin][data-theme] .screen .story-layer-tile,
+html:root[data-skin][data-theme] .screen .story-ent-card,
+html:root[data-skin][data-theme] .screen .set-tile {
+  transition: background-color .15s ease, opacity .15s ease !important;
+}
+.view[data-app=journal] .jn-hud-bar {
+  padding: 8px 10px !important;
+  margin-bottom: 0 !important;
+}
+
+/* 设置宫格磁贴 */
+html:root[data-skin][data-theme] .screen .set-bento {
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile {
+  min-height: 76px !important;
+  padding: 10px !important;
+  gap: 6px !important;
+  background: var(--card) !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile[data-on=true] {
+  background: var(--card) !important;
+  border-color: rgba(0, 122, 255, 0.32) !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile-ico {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 7px !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile[data-on=false] .set-tile-ico {
+  background: var(--ios-fill) !important;
+  color: var(--ink2) !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile-body {
+  gap: 2px !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile-body strong {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html:root[data-skin][data-theme] .screen .set-tile-body small {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+/* ---------- 7. 按钮体系（去掉胶囊大药丸与 3D 厚底） ---------- */
+html:root[data-skin][data-theme] .screen .primary,
+html:root[data-skin][data-theme] .screen .secondary,
+html:root[data-skin][data-theme] .screen .danger {
+  min-height: 34px !important;
+  height: auto !important;
+  padding: 6px 13px !important;
+  border-radius: 9px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  background-image: none !important;
+  transition: opacity .15s ease, background-color .15s ease !important;
+}
+html:root[data-skin][data-theme] .screen .primary {
+  background: var(--accent-btn) !important;
+  color: #ffffff !important;
+}
+html:root[data-skin][data-theme] .screen .secondary {
+  background: var(--ios-fill) !important;
+  color: var(--accent-ink) !important;
+}
+html:root[data-skin][data-theme] .screen .danger {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+}
+html:root[data-skin][data-theme] .screen .primary:active:not(:disabled),
+html:root[data-skin][data-theme] .screen .secondary:active:not(:disabled),
+html:root[data-skin][data-theme] .screen .danger:active:not(:disabled),
+html:root[data-skin][data-theme] .screen .savebar .primary:active:not(:disabled) {
+  transform: none !important;
+  box-shadow: none !important;
+  opacity: 0.72 !important;
+}
+html:root[data-skin][data-theme] .screen .primary.small,
+html:root[data-skin][data-theme] .screen .secondary.small,
+html:root[data-skin][data-theme] .screen .primary.secondary {
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+html:root[data-skin][data-theme] .screen .text-button {
+  min-height: 30px !important;
+  padding: 4px 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--accent) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .chip-button {
+  min-height: 27px !important;
+  height: auto !important;
+  padding: 3px 9px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  color: var(--accent-ink) !important;
+  background: var(--accent-soft) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .chip-button[aria-pressed=true] {
+  background: var(--accent-btn) !important;
+  color: #fff !important;
+}
+html:root[data-skin][data-theme] .screen .chip-button svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+html:root[data-skin][data-theme] .screen .round-button {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 8px !important;
+  background: var(--ios-fill) !important;
+  color: var(--accent-ink) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .round-button svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+html:root[data-skin][data-theme] .screen .actions {
+  gap: 8px !important;
+  margin: 10px 0 6px !important;
+}
+html:root[data-skin][data-theme] .screen .savebar {
+  margin: 12px -14px 0 !important;
+  padding: 10px 12px 24px !important;
+  background: var(--ios-bar) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border-top: 0.5px solid var(--line) !important;
+  border-radius: 0 !important;
+  bottom: -28px !important;
+}
+html:root[data-skin][data-theme] .screen .music-main {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  background: var(--accent-btn) !important;
+}
+html:root[data-skin][data-theme] .screen .music-cover {
+  border-radius: 10px !important;
+}
+
+/* ---------- 8. 分段选择器 / 折叠组（iOS Segmented & Inset Group） ---------- */
+html:root[data-skin][data-theme] .screen .segmented,
+html:root[data-skin][data-theme] .screen .gen-seg,
+html:root[data-skin][data-theme] .screen .probe-tabs {
+  display: flex !important;
+  background: var(--ios-fill) !important;
+  background-image: none !important;
+  border-radius: 9px !important;
+  padding: 2px !important;
+  margin: 0 0 10px !important;
+  gap: 2px !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .segmented button,
+html:root[data-skin][data-theme] .screen .gen-seg button,
+html:root[data-skin][data-theme] .screen .gen-seg [data-action$="-length"],
+html:root[data-skin][data-theme] .screen .probe-tab {
+  min-height: 28px !important;
+  height: auto !important;
+  padding: 4px 8px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  color: var(--ink) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  opacity: 1 !important;
+}
+html:root[data-skin][data-theme] .screen .segmented button[aria-pressed=true],
+html:root[data-skin][data-theme] .screen .gen-seg button[aria-pressed=true],
+html:root[data-skin][data-theme] .screen .gen-seg [aria-pressed=true][data-action$="-length"],
+html:root[data-skin][data-theme] .screen .probe-tab.active {
+  background: var(--ios-thumb) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+  font-weight: 600 !important;
+}
+html:root[data-skin][data-theme] .screen details {
+  background: var(--card) !important;
+  border-radius: 10px !important;
+  margin: 0 0 8px !important;
+  padding: 0 12px !important;
+  box-shadow: none !important;
+  border: 0.5px solid var(--ios-group-border) !important;
+}
+html:root[data-skin][data-theme] .screen summary {
+  min-height: 40px !important;
+  padding: 9px 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  color: var(--ink) !important;
+}
+html:root[data-skin][data-theme] .screen details > div {
+  padding-bottom: 8px !important;
+}
+
+/* ---------- 9. 输入框 / 下拉 / 开关（iOS 灰底填充 + 绿色开关） ---------- */
+html:root[data-skin][data-theme] .screen .field {
+  gap: 4px !important;
+  margin: 8px 0 !important;
+}
+html:root[data-skin][data-theme] .screen .field > span:first-child {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--ink2) !important;
+  letter-spacing: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .field input,
+html:root[data-skin][data-theme] .screen .field textarea,
+html:root[data-skin][data-theme] .screen .select select,
+html:root[data-skin][data-theme] .screen input.search,
+html:root[data-skin][data-theme] .screen textarea[data-field],
+html:root[data-skin][data-theme] .screen input[data-field]:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),
+html:root[data-skin][data-theme] .screen .grid-entry input[type=text],
+html:root[data-skin][data-theme] .screen .grid-entry textarea,
+html:root[data-skin][data-theme] .screen .pos-guide input,
+html:root[data-skin][data-theme] .screen .model-picker-search {
+  min-height: 34px !important;
+  height: auto !important;
+  padding: 7px 10px !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+  border-radius: 9px !important;
+  color: var(--ink) !important;
+  background: var(--ios-fill) !important;
+  border: 0.5px solid var(--line) !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .field textarea,
+html:root[data-skin][data-theme] .screen textarea[data-field] {
+  min-height: 72px !important;
+}
+html:root[data-skin][data-theme] .screen .field input:focus,
+html:root[data-skin][data-theme] .screen .field textarea:focus,
+html:root[data-skin][data-theme] .screen .select select:focus,
+html:root[data-skin][data-theme] .screen input.search:focus,
+html:root[data-skin][data-theme] .screen input[data-field]:focus,
+html:root[data-skin][data-theme] .screen textarea[data-field]:focus {
+  outline: none !important;
+  border-color: rgba(0, 122, 255, 0.45) !important;
+  box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.12) !important;
+}
+html:root[data-skin][data-theme] .screen .switch {
+  width: 46px !important;
+  height: 27px !important;
+  border-radius: 999px !important;
+  background: #e9e9eb !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] .switch {
+  background: rgba(120, 120, 128, 0.32) !important;
+}
+html:root[data-skin][data-theme] .screen .switch:after {
+  top: 2px !important;
+  left: 2px !important;
+  width: 23px !important;
+  height: 23px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.22) !important;
+  transition: transform .2s ease !important;
+}
+html:root[data-skin][data-theme] .screen .switch:checked {
+  background: #34c759 !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme][data-theme=dark] .switch:checked {
+  background: #30d158 !important;
+}
+html:root[data-skin][data-theme] .screen .switch:checked:after {
+  transform: translateX(19px) !important;
+}
+html:root[data-skin][data-theme] .screen .info {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  font-size: 10px !important;
+  border-width: 1px !important;
+}
+
+/* ---------- 10. 标签与小胶囊收敛（改 6~7px 圆角小方块，减少糖果感） ---------- */
+html:root[data-skin][data-theme] .screen .story-pill,
+html:root[data-skin][data-theme] .screen .story-score-chip,
+html:root[data-skin][data-theme] .screen .story-section-val,
+html:root[data-skin][data-theme] .screen .story-ladder-node,
+html:root[data-skin][data-theme] .screen .story-scene-chip,
+html:root[data-skin][data-theme] .screen .story-rel-actor,
+html:root[data-skin][data-theme] .screen .story-subplace-chip,
+html:root[data-skin][data-theme] .screen .story-prompt-copy,
+html:root[data-skin][data-theme] .screen .story-v3-cat-btn,
+html:root[data-skin][data-theme] .screen .story-v3-tool-btn,
+html:root[data-skin][data-theme] .screen .story-v3-back-pill,
+html:root[data-skin][data-theme] .screen .xray-badge,
+html:root[data-skin][data-theme] .screen .xray-filter-pill,
+html:root[data-skin][data-theme] .screen .gen-pill,
+html:root[data-skin][data-theme] .screen .draw-pick-tag,
+html:root[data-skin][data-theme] .screen .draw-char-group-chip,
+html:root[data-skin][data-theme] .screen .draw-pick-state,
+html:root[data-skin][data-theme] .screen .sfx-chip,
+html:root[data-skin][data-theme] .screen .combo-chip,
+html:root[data-skin][data-theme] .screen .auto-chip {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  border-width: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .story-filter,
+html:root[data-skin][data-theme] .screen .story-ladder-node,
+html:root[data-skin][data-theme] .screen .story-subplace-chip,
+html:root[data-skin][data-theme] .screen .story-v3-cat-btn,
+html:root[data-skin][data-theme] .screen .combo-chip {
+  min-height: 26px !important;
+  height: auto !important;
+  padding: 3px 8px !important;
+  font-size: 11.5px !important;
+  background: var(--ios-fill) !important;
+  color: var(--ink) !important;
+}
+html:root[data-skin][data-theme] .screen .story-filter[aria-pressed=true],
+html:root[data-skin][data-theme] .screen .combo-chip[aria-pressed=true],
+html:root[data-skin][data-theme] .screen .combo-chip.active {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+/* ---------- 11. 聊天 iMessage 气泡与输入栏 ---------- */
+html:root[data-skin][data-theme] .screen .chat-bubble {
+  border-radius: 16px 16px 16px 5px !important;
+  background: var(--ios-other-bubble) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 8px 12px !important;
+  font-size: 14.5px !important;
+  line-height: 1.42 !important;
+}
+html:root[data-skin][data-theme] .screen .msg.me .chat-bubble {
+  border-radius: 16px 16px 5px 16px !important;
+  background: var(--accent-btn) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .msgs {
+  background-image: none !important;
+  gap: 7px !important;
+  padding: 10px 12px !important;
+}
+html:root[data-skin][data-theme] .screen .chat-thread[data-bg=photo] .msgs {
+  background-size: cover !important;
+  background-position: center !important;
+}
+html:root[data-skin][data-theme] .screen .th-head {
+  padding: 4px 12px 8px 14px !important;
+  background: var(--bg) !important;
+  box-shadow: none !important;
+  border-bottom: 0.5px solid var(--line) !important;
+}
+html:root[data-skin][data-theme] .screen .th-title strong {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .composer .field-in,
+html:root[data-skin][data-theme] .screen .moment-dock-row .field-in {
+  min-height: 34px !important;
+  border-radius: 17px !important;
+  padding: 6px 12px !important;
+  font-size: 15px !important;
+  background: var(--card) !important;
+  border: 0.5px solid var(--line) !important;
+}
+html:root[data-skin][data-theme] .screen .composer .send {
+  box-shadow: none !important;
+  background: var(--accent-btn) !important;
+}
+html:root[data-skin][data-theme] .screen .qq-search {
+  height: 32px !important;
+  border-radius: 9px !important;
+  background: var(--ios-fill) !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .screen .qq-card {
+  padding: 12px !important;
+  gap: 3px !important;
+}
+html:root[data-skin][data-theme] .screen .wallet-card {
+  background: #1c1c1e !important;
+  background-image: none !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 14px !important;
+}
+.view[data-app=chat] .composer-wrap .composer,
+.view[data-app=chat] .composer {
+  background: var(--ios-bar) !important;
+  border-top: 0.5px solid var(--line) !important;
+}
+
+/* ---------- 12. 引擎 App：银行卡包 → iOS 分组列表 ---------- */
+html:root[data-skin][data-theme] .screen .wallet {
+  padding: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .card-pocket {
+  background: var(--card) !important;
+  background-image: none !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  border: 0.5px solid var(--ios-group-border) !important;
+  margin: 0 0 10px !important;
+  padding: 10px 11px !important;
+}
+html:root[data-skin][data-theme] .screen .card-pocket:before,
+html:root[data-skin][data-theme] .screen .pocket-lip,
+html:root[data-skin][data-theme] .screen .card-pocket .wallet:after {
+  display: none !important;
+  content: none !important;
+}
+html:root[data-skin][data-theme] .screen .card-pocket .wallet {
+  padding: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-head {
+  padding: 0 0 8px !important;
+  gap: 8px !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-icon {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  rotate: 0deg !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-icon svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-title b {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-title b i {
+  font-style: normal !important;
+  font-size: 10px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  color: var(--ink2) !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-title small {
+  font-size: 11px !important;
+  font-weight: 400 !important;
+}
+html:root[data-skin][data-theme] .screen .pocket-count {
+  padding: 2px 7px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  background: var(--ios-fill) !important;
+  color: var(--ink2) !important;
+}
+html:root[data-skin][data-theme] .screen .bank-card {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 10px 11px !important;
+  border-radius: 9px !important;
+  color: var(--ink) !important;
+  background: var(--card2) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: 0.5px solid var(--line) !important;
+  text-shadow: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+html:root[data-skin][data-theme] .screen .card-pocket .bank-card {
+  padding-bottom: 10px !important;
+}
+html:root[data-skin][data-theme] .screen .wallet .bank-card + .bank-card {
+  margin-top: 6px !important;
+}
+html:root[data-skin][data-theme] .screen .wallet .bank-card:last-child,
+html:root[data-skin][data-theme] .screen .wallet .bank-card:active {
+  box-shadow: none !important;
+  transform: none !important;
+}
+html:root[data-skin][data-theme] .screen .card-name {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .card-kind {
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.04em !important;
+  opacity: 0.8 !important;
+}
+html:root[data-skin][data-theme] .screen .card-chip {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .card-number,
+html:root[data-skin][data-theme] .screen .bank-card .card-number.address {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+  margin-top: 6px !important;
+  color: var(--ink) !important;
+}
+html:root[data-skin][data-theme] .screen .card-bottom {
+  margin-top: 8px !important;
+  gap: 12px !important;
+}
+html:root[data-skin][data-theme] .screen .card-bottom .k {
+  font-size: 10px !important;
+  font-weight: 400 !important;
+  color: var(--ink2) !important;
+  letter-spacing: 0 !important;
+}
+html:root[data-skin][data-theme] .screen .card-bottom .v {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+html:root[data-skin][data-theme] .screen .card-brand {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .preset-card {
+  min-height: 50px !important;
+  padding: 9px 11px !important;
+  margin: 0 0 6px !important;
+  gap: 9px !important;
+}
+html:root[data-skin][data-theme] .screen .preset-card strong {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+}
+html:root[data-skin][data-theme] .screen .preset-card small {
+  font-size: 11px !important;
+}
+
+/* ---------- 13. 弹窗抽屉与动效收敛（去弹簧果冻感、去错位入场） ---------- */
+html:root[data-skin][data-theme] .screen .sheet {
+  border-radius: 16px 16px 0 0 !important;
+  background: var(--bg) !important;
+  box-shadow: none !important;
+  border-top: 0.5px solid var(--line) !important;
+}
+html:root[data-skin][data-theme] .screen .sheet-header {
+  padding: 10px 14px 6px 16px !important;
+}
+html:root[data-skin][data-theme] .screen .sheet-header h2 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.2px !important;
+}
+html:root[data-skin][data-theme] .screen .sheet-body {
+  padding: 4px 14px 18px !important;
+  line-height: 1.5 !important;
+}
+html:root[data-skin][data-theme] .screen .sheet-help {
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  padding: 8px 10px !important;
+}
+html:root[data-skin][data-theme] .screen .list-row,
+html:root[data-skin][data-theme] .screen .conv,
+html:root[data-skin][data-theme] .screen .widget,
+html:root[data-skin][data-theme] .screen .control-tile,
+html:root[data-skin][data-theme] .screen .chat-bubble,
+html:root[data-skin][data-theme] .screen .voice-msg,
+html:root[data-skin][data-theme] .screen .segmented button,
+html:root[data-skin][data-theme] .screen .app-icon .icon-tile {
+  transition: opacity .15s ease, background-color .15s ease !important;
+}
+html:root[data-skin][data-theme] .screen .list-row:active,
+html:root[data-skin][data-theme] .screen .conv:active,
+html:root[data-skin][data-theme] .screen .widget:active,
+html:root[data-skin][data-theme] .screen .chat-bubble:active,
+html:root[data-skin][data-theme] .screen .segmented button:active,
+html:root[data-skin][data-theme] .screen .app-icon:active .icon-tile,
+html:root[data-skin][data-theme] .screen .control-tile:active {
+  transform: none !important;
+  opacity: 0.78 !important;
+}
+html:root[data-skin][data-theme] .screen .app-window {
+  animation: none !important;
+}
+.screen[data-opening=true] .app-content > .view > * {
+  animation: none !important;
+}
+.screen[data-opening=true]:not([data-carrying]) .app-frame {
+  animation: ios-fade .16s ease-out !important;
+}
+@keyframes ios-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- 14. 手机外原生替换弹窗（stip-replace-dialog） ---------- */
+
+dialog.stip-replace-dialog {
+  border-radius: 14px !important;
+  background: #f2f2f7 !important;
+  color: #1c1c1e !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif !important;
+}
+.stip-replace-dialog .stip-confirm-actions button {
+  min-height: 34px !important;
+  border-radius: 9px !important;
+  background: rgba(118, 118, 128, 0.14) !important;
+  color: #007aff !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+.stip-replace-dialog .stip-confirm-actions [data-confirm=yes] {
+  background: #007aff !important;
+  color: #fff !important;
+}
+.stip-picker-head [role=group] {
+  border-radius: 9px !important;
+  padding: 2px !important;
+  background: rgba(118, 118, 128, 0.14) !important;
+}
+.stip-picker-head button, .stip-picker-back button {
+  min-height: 28px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}

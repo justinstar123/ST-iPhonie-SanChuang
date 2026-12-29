@@ -164,3 +164,66 @@
 .view[data-app=wings] #pa-root .pa-tabs button {
   white-space: nowrap !important;
 }
+
+
+/* ---------- v4.9.21 iOS 极简扁平覆写（高优先级压过旧 #pa-root 三连权重） ---------- */
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root {
+  --pa-radius: 10px;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root details.pa-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-bk-set,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-sum,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-site,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-aux-fn,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-aux-ch,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-rxg,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-cot-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-var-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-bk-panel,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-sgroup,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-scheme,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-look-sec,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-setcard,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-health-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-trash-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-optgroup {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root details.pa-card,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root details.pa-cot-card {
+  margin: 0 0 7px !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root details.pa-card > summary,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root details.pa-cot-card > summary {
+  min-height: 38px !important;
+  padding-top: 7px !important;
+  padding-bottom: 7px !important;
+  font-weight: 500 !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root button:not(.pa-tabs button) {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root input:not([type=checkbox]):not([type=radio]):not([type=range]),
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root select,
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root textarea {
+  min-height: 33px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-title {
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-kicker {
+  letter-spacing: 0.04em !important;
+  font-weight: 500 !important;
+}
+.view[data-app=wings] #pa-root#pa-root#pa-root#pa-root .pa-sheet {
+  border-radius: 14px !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,.22) !important;
+}

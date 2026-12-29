@@ -557,3 +557,125 @@
 .view[data-app=gaga] .pf-avatar-draw-status:empty {
   display: none;
 }
+
+
+/* ---------- v4.9.21 iOS 极简扁平覆写 ---------- */
+.view[data-app=gaga] .pf-card,
+.view[data-app=gaga] .pf-status-card {
+  padding: 11px 12px !important;
+  border-radius: 10px !important;
+  border: 0.5px solid var(--ios-group-border, rgba(60,60,67,.08)) !important;
+  background: var(--card) !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-card h3,
+.view[data-app=gaga] .pf-section-head h3 {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+.view[data-app=gaga] .pf-section-head p,
+.view[data-app=gaga] .pf-muted {
+  font-size: 11.5px !important;
+  line-height: 1.42 !important;
+}
+.view[data-app=gaga] .pf-label-mini {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+.view[data-app=gaga] .pf-chip {
+  padding: 3px 7px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  background: var(--accent-soft) !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-modal {
+  border-radius: 14px !important;
+  background: var(--card) !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,.22) !important;
+  border: 0.5px solid var(--line) !important;
+}
+.view[data-app=gaga] .pf-header {
+  padding: 12px 14px 8px !important;
+}
+.view[data-app=gaga] .pf-header h2 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.2px !important;
+}
+.view[data-app=gaga] .pf-kicker {
+  font-family: inherit !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  font-size: 11px !important;
+}
+.view[data-app=gaga] .pf-section-nav {
+  gap: 3px !important;
+  padding: 2px !important;
+  border-radius: 9px !important;
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-section-nav button {
+  min-height: 28px !important;
+  padding: 4px 9px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-field input,
+.view[data-app=gaga] .pf-field select,
+.view[data-app=gaga] .pf-field textarea {
+  min-height: 34px !important;
+  padding: 7px 10px !important;
+  border-radius: 9px !important;
+  font-size: 16px !important;
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+  border: 0.5px solid var(--line) !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-primary-button,
+.view[data-app=gaga] .pf-secondary-button,
+.view[data-app=gaga] .pf-mini-button,
+.view[data-app=gaga] .pf-copy-button {
+  min-height: 32px !important;
+  padding: 5px 11px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.view[data-app=gaga] .pf-primary-button:active:not(:disabled),
+.view[data-app=gaga] .pf-secondary-button:active:not(:disabled) {
+  transform: none !important;
+  box-shadow: none !important;
+  opacity: .72 !important;
+}
+.view[data-app=gaga] .pf-primary-button {
+  background: var(--accent-btn) !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+.view[data-app=gaga] .pf-secondary-button,
+.view[data-app=gaga] .pf-mini-button,
+.view[data-app=gaga] .pf-copy-button {
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+  color: var(--accent-ink) !important;
+  border: 0 !important;
+}
+.view[data-app=gaga] .pf-name-button,
+.view[data-app=gaga] .pf-format-button,
+.view[data-app=gaga] .pf-view-button {
+  border-radius: 7px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.view[data-app=gaga] .pf-entry-item,
+.view[data-app=gaga] .pf-option-item,
+.view[data-app=gaga] .pf-book-row {
+  border-radius: 8px !important;
+}

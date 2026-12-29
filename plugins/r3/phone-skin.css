@@ -39,10 +39,10 @@
   --bbi-overlay: transparent;
   --bbi-shadow: var(--shadow);
   --bbi-radius-win: 0;
-  --bbi-radius: 14px;
-  --bbi-radius-sm: 12px;
-  --bbi-page-pad: 16px;
-  --bbi-gap: 14px;
+  --bbi-radius: 10px;
+  --bbi-radius-sm: 7px;
+  --bbi-page-pad: 12px;
+  --bbi-gap: 8px;
   color: var(--ink);
 }
 

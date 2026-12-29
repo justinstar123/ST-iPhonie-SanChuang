@@ -118,3 +118,41 @@
   user-select: text;
   -webkit-user-select: text;
 }
+
+
+/* ---------- v4.9.21 iOS 极简扁平覆写 ---------- */
+.view[data-app=probe] .probe-bar {
+  padding: 5px 10px !important;
+  background: var(--ios-bar, var(--bg)) !important;
+  border-bottom: 0.5px solid var(--line) !important;
+}
+.view[data-app=probe] .probe-tab {
+  font-weight: 500 !important;
+  min-height: 28px !important;
+  font-size: 12px !important;
+}
+.view[data-app=probe] .probe-tab.active {
+  background: var(--ios-thumb, #fff) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.12) !important;
+  font-weight: 600 !important;
+}
+.view[data-app=probe] .probe-btn {
+  min-height: 28px !important;
+  padding: 3px 9px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+  border: 0 !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
+}
+.view[data-app=probe] .probe-btn:active {
+  transform: none !important;
+  opacity: .72 !important;
+}
+.view[data-app=probe] .probe-meta {
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+}
