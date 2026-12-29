@@ -110,6 +110,40 @@ class WardrobeMethods {
         if (gone.length) this.noteGone('wardrobe', gone.map(row => row.id), Math.max(...gone.map(row => row.updatedAt || 0)));
         return (await this.wardrobe()).categories;
     }
+    /** 整体改名 / 移除一个顶层大类（同时处理风格 collections 和纯分类 category），一次事务完成。 */
+    async editWardrobeBucket({ old = '', name = '', remove = false } = {}) {
+        this.assertOpen();
+        const before = String(old || '').trim().slice(0, 40), after = categoryName(name);
+        if (!before || (!remove && !after)) throw Error('请填写有效的分类名称');
+        if (!remove && before !== after) {
+            const rows = await this.apps.listFrom('wardrobe:');
+            const taken = new Set();
+            for (const row of rows) {
+                if (row.kind === CATEGORY_DOC && Array.isArray(row.names)) for (const n of row.names) taken.add(categoryName(n));
+                if (row.kind !== 'wardrobe-item') continue;
+                const cols = Array.isArray(row.collections) ? row.collections.filter(Boolean) : [];
+                for (const c of cols) taken.add(categoryName(c));
+                if (!cols.length && row.category) taken.add(categoryName(row.category));
+            }
+            taken.delete('');
+            if (taken.has(after)) throw Error('已经有同名分类了，请换一个名字');
+        }
+        const now = Date.now();
+        await this.appsMutate('wardrobe', () => this.apps.transformKinds(['wardrobe-item'], rows => rows.map(row => {
+            if (row.kind !== 'wardrobe-item') return row;
+            const cols = Array.isArray(row.collections) ? row.collections.filter(Boolean) : [];
+            if (cols.includes(before)) {
+                const nextCols = remove ? cols.filter(c => c !== before) : cols.map(c => c === before ? after : c);
+                // 风格类被移除且不再属于任何风格时，清掉细分类，避免「连衣裙」变成新的一级大类
+                return { ...row, collections: nextCols, ...(remove && !nextCols.length ? { category: '' } : {}), updatedAt: now };
+            }
+            if (!cols.length && row.category === before) {
+                return { ...row, category: remove ? '' : after, updatedAt: now };
+            }
+            return row;
+        })));
+        return true;
+    }
     async setWardrobeCandidate(owner, id, on) {
         const key = String(owner || ''), [ref] = candidateRefs([id]);
         if (!/^(?:me|role:.{1,40})$/.test(key) || !ref) throw Error('请选择衣物和角色');

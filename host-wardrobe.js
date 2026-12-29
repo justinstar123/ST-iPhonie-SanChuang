@@ -235,6 +235,12 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
    * For a story request: what was put on (told once — a real reply uses it up; a dry run or a quiet one does not) and,
    * while the 衣柜 is in use, the rule that has the story say when someone's clothes change.
    */
+  function knownRoleNames() {
+    const names = new Set(settings().routes.map(r => r.name).filter(n => n && n !== '旁白'));
+    try { for (const c of (backend.contacts?.() || [])) if (c.source === 'role' && c.name) names.add(c.name); } catch { /* ignore */ }
+    for (const o of cache.owners || []) if (String(o).startsWith('role:')) names.add(o.slice(5));
+    return [...names];
+  }
   function storyPlan(type, dryRun) {
     if (!cache.loaded) refresh();
     const user = userName(), out = [];
@@ -247,7 +253,7 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
       }
     }
     const detail = story.enabled && story.key === storyKey() && !['quiet', 'impersonate'].includes(type);
-    const names = detail ? [...new Set([user, ...settings().routes.map(r => r.name)])] : cache.owners.map(o => ownerName(o, user));
+    const names = [...new Set([user, ...knownRoleNames()])];
     const rule = (detail ? detailedOutfitRule : outfitRule)(names, settings().promptRules);
     if (rule) out.push({key: 'sttts.entry.outfit', text: rule, position: 1, depth: 1, role: 0});
     return out;
@@ -262,19 +268,27 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
     const detailed = detail ? detailedOutfits(m.mes) : [];
     const found = [...parseOutfits(m.mes).filter(w => !detailed.some(x => x.name === w.name)), ...detailed];
     if (!found.length) return 0;
-    const user = userName(), roles = new Set(settings().routes.map(r => r.name)), news = [];
+    const user = userName(), news = [], nameToOwner = new Map();
+    const bind = (n, key) => { const s = String(n || '').trim(); if (s) { if (!nameToOwner.has(s)) nameToOwner.set(s, key); nameToOwner.set(s.toLowerCase(), key); } };
+    if (ctx?.name1) bind(ctx.name1, 'me');
+    bind(user, 'me');
+    for (const n of knownRoleNames()) if (String(n).trim() !== user) bind(n, ownerKey(String(n).trim()));
     let changed = 0;
     for (const record of found) {
       const {name} = record;
-      const owner = name === user ? 'me' : roles.has(name) ? ownerKey(name) : '';
+      const cleanName = String(name || '').trim();
+      const owner = nameToOwner.get(cleanName) || nameToOwner.get(cleanName.toLowerCase()) || '';
       if (!owner) continue;
       try {
         const before = (await backend.wardrobe(owner)).wears[0];
         const current = context()?.chat?.[index];
         if (current?.mes !== m.mes || current?.swipe_id !== m.swipe_id || key !== storyKey()) break;
-        const next = record.pieces ? applyDetailedOutfit(before, record) : {
-          ...(before?.text === record.text ? before : {}), text:record.text,
-        };
+        const sameText = before && String(before.text || '').trim() === String(record.text || '').trim();
+        // 正文文字换装后清掉旧单品关联，避免旧衣服仍显示「已穿」；文字没变才保留单品关联
+        const next = record.pieces ? applyDetailedOutfit(before, record) : sameText ? {
+          text: before.text, items: before.items || [], pieces: before.pieces || [], layering: before.layering || '',
+          ...(before.setId ? {setId: before.setId} : {}), ...(before.tags ? {tags: before.tags} : {}),
+        } : {text: record.text, items: [], pieces: [], layering: ''};
         if (!next) continue;
         await backend.setWardrobeWear({...next, owner, from: 'story'}); changed++;
         if (owner !== 'me' && (before?.text || '').trim() !== next.text.trim()) news.push({name, text:next.text});
