@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.13",
+  "version": "4.9.14",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.14",
+      "date": "2026-12-29",
+      "title": "状态二级卡片极简瘦身，新增静音保活开关与胶囊双击开小手机",
+      "notes": [
+        "二级卡片大幅缩小（宽 196px）：点每块标题文字直接进入对应 App（故事神谕 / 探针 / 柏宝绘 / 小手机静音保活小组件），不再放「打开小手机」大按钮和多余跳转按钮",
+        "下方各只保留一个小按键：故事神谕为「自动模式」开关、探针不留按键只看状态、生图保留「打开/收起生图小浮窗」；新增第 4 块「静音保活」，一个开关直接控制 Silence Player 后台防休眠（与小手机内开关实时同步）",
+        "三灯胶囊新增「双击直接打开小手机」；删除点击某盏指示灯时高亮提示对应分区的蓝框"
+      ]
+    },
     {
       "version": "4.9.13",
       "date": "2026-12-29",
@@ -343,7 +353,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.13",
+      "version": "4.9.14",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
