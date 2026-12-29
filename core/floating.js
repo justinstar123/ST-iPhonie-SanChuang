@@ -1,13 +1,13 @@
 // ST-iPhonie floating entry（v4.9.11 起精简为纯三灯指示列）：
 // 原来的小手机圆球 / 细竖条悬浮窗按用户要求撤掉（和状态灯列重叠、已无必要），屏幕上只保留三颗竖排指示灯胶囊。
 // 保留原有对外接口（update / cover / setMode / animate / applyTheme / closeStatusCard / destroy），方便 index.js 无感调用。
-import {createLauncherStatus} from './launcher-status.js?v=4.9.14';
+import {createLauncherStatus} from './launcher-status.js?v=4.9.15';
 
 const STYLE_ID = 'sttts-floating-style';
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 function ensureStyle() {
-  const href = new URL('../floating.css?v=4.9.14', import.meta.url).href;
+  const href = new URL('../floating.css?v=4.9.15', import.meta.url).href;
   const exist = document.getElementById(STYLE_ID);
   if (exist) {
     if (exist.getAttribute('href') !== href) exist.setAttribute('href', href);
@@ -41,7 +41,7 @@ export class FloatingPlayer {
     this.root.setAttribute('role', 'group');
     this.root.setAttribute('aria-label', '小手机状态灯');
     this.root.innerHTML = `<div class="float" data-side="${this.side}" data-mode="docked" data-phase="idle" data-engine="fish" data-form="dots"><span class="float-dots" data-empty="false" aria-label="三颗状态指示灯：单击开快捷面板，双击打开小手机，按住可上下拖动"><button type="button" class="fdot fbeat" data-fdot="beat" data-state="none" aria-label="故事神谕推进状态，点看详情"><span class="fn"></span></button><button type="button" class="fdot fgen" data-fdot="gen" data-state="idle" aria-label="探针正文生成状态，点看详情"></button><button type="button" class="fdot fdraw" data-fdot="draw" data-busy="0" aria-label="生图状态，点看详情"></button></span></div>`;
-    document.body.append(this.root);
+    (document.documentElement || document.body).append(this.root); // 挂 html 根节点下，跳出 body 的 transform/层叠限制
     this.box = this.root.querySelector('.float');
     this.dots = this.root.querySelector('.float-dots');
     this.orb = this.dots; // 兼容外部只读矩形的位置引用

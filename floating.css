@@ -5,9 +5,9 @@
    made, plays or waits paused: its voice engine's colour, the two colours fading over. */
 @property --sttts-c1{syntax:'<color>';inherits:true;initial-value:#9ad8ff}
 @property --sttts-c2{syntax:'<color>';inherits:true;initial-value:#3a9cf0}
-#sttts-floating{all:initial;position:fixed;left:0;top:0;z-index:30010;width:0;height:0;contain:none;display:block;color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none}
+#sttts-floating{all:initial;position:fixed;left:0;top:0;z-index:2147483400;width:0;height:0;contain:none;display:block;color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none}
 /* v4.9.11：原小手机悬浮球/小竖条撤掉，只保留三灯列 */
-#sttts-floating .float{display:contents}
+#sttts-floating .float{display:contents!important;width:0!important;height:0!important;pointer-events:none!important}
 #sttts-floating .orb,#sttts-floating .shape,#sttts-floating .waves,#sttts-floating .hit,#sttts-floating .pill,#sttts-floating .lift,#sttts-floating .spark,#sttts-floating .pulse,#sttts-floating .hint,#sttts-floating .edge-mark{display:none!important}
 #sttts-floating *,#sttts-floating *:before,#sttts-floating *:after{box-sizing:border-box}
 /* The root keeps layout inside it (contain above): the wave's bars moving while a line plays, and the phone's bar changing
@@ -94,7 +94,7 @@
 @media(prefers-reduced-motion:reduce){#sttts-floating .float,#sttts-floating .orb,#sttts-floating .edge-mark,#sttts-floating .spark,#sttts-floating .hint,#sttts-floating .orb svg.wave{transition:none}#sttts-floating .pulse,#sttts-floating .shine{animation:none!important}}
 
 /* ---- 二创：一级三灯指示胶囊（独立贴边悬浮，纤细短款宽 11px、高约 39px、三颗灯同为 5×5 圆点、0 缝贴屏幕边缘，可拖动换位置） ---- */
-#sttts-floating .float-dots{position:fixed;z-index:12;left:0;top:0;width:11px;margin:0;padding:5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
+#sttts-floating .float-dots{position:fixed;z-index:12;isolation:isolate;left:0;top:0;width:11px;margin:0;padding:5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(22,30,50,.9);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 4px 12px rgba(10,20,40,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:left .22s ease,top .22s ease}
 #sttts-floating .float-dots.is-dragging{cursor:grabbing;opacity:.88;box-shadow:0 8px 20px rgba(10,20,40,.34)}
 #sttts-floating .fdot{all:unset;box-sizing:border-box;position:relative;width:5px;height:5px;min-width:5px;min-height:5px;padding:0;display:block;border-radius:50%;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;box-shadow:none;transition:transform .15s ease,background-color .2s ease,opacity .2s ease}
 /* 手指点按热区（不改变圆点本身 5×5 外观，14×10 互不重叠） */
@@ -118,7 +118,7 @@
 @keyframes sttts-draw-breathe{0%,100%{box-shadow:0 0 0 rgba(79,123,255,.2)}50%{box-shadow:0 0 6px rgba(96,140,255,.85)}}
 
 /* ---- 二创：二级精简快捷卡片（宽 196px，点标题进 App，下方一个小按键/开关，无高亮提示框） ---- */
-#sttts-float-pop{all:initial;position:fixed;z-index:30020;box-sizing:border-box;width:196px;padding:7px 10px 8px;border-radius:14px;background:rgba(255,255,255,.97);color:#1d273a;font:12px/1.35 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.2);box-shadow:0 10px 28px -10px rgba(25,45,90,.28),0 2px 8px rgba(0,0,0,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .16s ease-out}
+#sttts-float-pop{all:initial;position:fixed;z-index:2147483450;box-sizing:border-box;width:196px;padding:7px 10px 8px;border-radius:14px;background:rgba(255,255,255,.97);color:#1d273a;font:12px/1.35 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.2);box-shadow:0 10px 28px -10px rgba(25,45,90,.28),0 2px 8px rgba(0,0,0,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color-scheme:light;user-select:none;-webkit-user-select:none;animation:sttts-fpop-in .16s ease-out}
 #sttts-float-pop[hidden]{display:none!important}
 #sttts-float-pop[data-theme=dark]{background:rgba(28,33,54,.96);color:#eef2ff;border-color:rgba(140,165,255,.24);color-scheme:dark}
 #sttts-float-pop *{box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif}
@@ -144,14 +144,18 @@
 #sttts-float-pop .fp-sw-btn:active{transform:scale(.98)}
 #sttts-float-pop .fp-sw{position:relative;display:block;width:24px;height:14px;border-radius:999px;background:rgba(140,150,170,.4);transition:background-color .18s ease}
 #sttts-float-pop .fp-sw:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:left .18s ease}
-#sttts-float-pop .fp-sw-btn[data-on="1"] .fp-sw{background:#4f7bff}
-#sttts-float-pop .fp-sw-btn[data-on="1"] .fp-sw:after{left:12px}
+#sttts-float-pop [data-on="1"] .fp-sw{background:#4f7bff}
+#sttts-float-pop [data-on="1"] .fp-sw:after{left:12px}
+#sttts-float-pop .fp-sil-row{display:flex;align-items:center;gap:6px;min-height:24px}
+#sttts-float-pop .fp-sil-ttl{width:auto;flex:1;min-width:0}
+#sttts-float-pop .fp-sw-only{flex:0 0 auto;display:flex;align-items:center;padding:4px 2px;border-radius:999px}
+#sttts-float-pop .fp-sw-only:hover .fp-sw{filter:brightness(1.06)}
 #sttts-float-pop .fp-mini-btn{width:100%;height:25px;margin-top:5px;padding:0 8px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(79,123,255,.13);color:#3a67d6!important;font-size:11px;font-weight:600;white-space:nowrap}
 #sttts-float-pop[data-theme=dark] .fp-mini-btn{background:rgba(110,145,255,.2);color:#b9cbff!important}
 #sttts-float-pop .fp-mini-btn:active{transform:scale(.98)}
 
 /* ---- 二创：独立生图小浮窗（从二级卡片拆出来的可拖动小窗） ---- */
-#sttts-draw-win{all:initial;position:fixed;z-index:30025;box-sizing:border-box;width:248px;border-radius:16px;background:rgba(255,255,255,.97);color:#1d273a;font:12.5px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.22);box-shadow:0 14px 34px -10px rgba(25,45,90,.3),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;overflow:hidden;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
+#sttts-draw-win{all:initial;position:fixed;z-index:2147483440;box-sizing:border-box;width:248px;border-radius:16px;background:rgba(255,255,255,.97);color:#1d273a;font:12.5px/1.4 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;border:1px solid rgba(79,123,255,.22);box-shadow:0 14px 34px -10px rgba(25,45,90,.3),0 3px 10px rgba(0,0,0,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color-scheme:light;user-select:none;-webkit-user-select:none;overflow:hidden;animation:sttts-fpop-in .18s cubic-bezier(.3,1.2,.5,1)}
 #sttts-draw-win[hidden]{display:none!important}
 #sttts-draw-win[data-theme=dark]{background:rgba(28,33,54,.97);color:#eef2ff;border-color:rgba(140,165,255,.26);color-scheme:dark}
 #sttts-draw-win *{box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif}

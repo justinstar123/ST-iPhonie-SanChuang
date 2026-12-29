@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.14",
-  "released": "2026-12-29",
+  "version": "4.9.15",
+  "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.15",
+      "date": "2026-12-30",
+      "title": "修复同水平线正文组件遮挡导致胶囊点不开，静音保活单行开关化",
+      "notes": [
+        "三灯胶囊与快捷卡片改挂页面根节点 html 下并提升层级（高于正文组件、右键菜单等），点击改由捕获阶段优先处理，修复与正文组件同一水平线时点击胶囊无反应、打不开二级小窗的问题，同时避免误触旁边正文按钮",
+        "静音保活块精简为单行：右侧「未开启」文字直接换成小开关胶囊，删掉下面那行控制按钮；点左边「静音保活」标题仍可进小手机"
+      ]
+    },
     {
       "version": "4.9.14",
       "date": "2026-12-29",
@@ -353,7 +362,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.14",
+      "version": "4.9.15",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

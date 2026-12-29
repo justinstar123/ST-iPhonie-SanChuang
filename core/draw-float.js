@@ -78,7 +78,7 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
       <button type="button" class="dw-btn dw-btn-soft" data-dw-act="refresh">刷新明细</button>
       <button type="button" class="dw-btn" data-dw-act="open-bbi">打开柏宝绘</button>
     </div>`;
-  doc.body?.append(el);
+  (doc.documentElement || doc.body)?.append(el);
 
   // 原生队列浮条在我们小窗打开时先隐去，避免同一份队列在屏幕上出现两遍；关掉我们小窗就恢复
   let hideStyle = null;

@@ -5,7 +5,7 @@
 //         · 探针：标题进探针 App；只显示正文生成状态，不留按键
 //         · 生图：标题进柏宝绘 App；下方「打开/收起生图小浮窗」按钮
 //         · 静音保活：标题打开小手机；下方 Silence Player 后台保活开关（与小手机内开关同一单例实时同步）
-import { createDrawFloat } from './draw-float.js?v=4.9.14';
+import { createDrawFloat } from './draw-float.js?v=4.9.15';
 import { silencePlayer } from './silence-player.js?v=20261229c';
 
 const SEQ_KEY = 'storyOracle_seq';
@@ -103,10 +103,12 @@ export function createLauncherStatus(floating, opts = {}) {
       <button type="button" class="fp-mini-btn" data-act="draw-float" data-draw-float-btn>打开生图小浮窗</button>
     </div>
     <div class="fp-sec" data-sec="sil">
-      <button type="button" class="fp-ttl" data-act="go-sil" title="点标题打开小手机（首页小组件也可开关静音保活）"><span class="fp-dot" data-sil-dot></span><span class="fp-tt-name">静音保活</span><span class="fp-tt-sub" data-sil-text></span><span class="fp-arr">›</span></button>
-      <button type="button" class="fp-sw-btn" data-act="sil-toggle" title="开关 Silence Player 后台防休眠静音"><span>后台保活</span><i class="fp-sw"></i></button>
+      <div class="fp-sil-row">
+        <button type="button" class="fp-ttl fp-sil-ttl" data-act="go-sil" title="点标题打开小手机（首页 Silence Player 小组件）"><span class="fp-dot" data-sil-dot></span><span class="fp-tt-name">静音保活</span><span class="fp-arr">›</span></button>
+        <button type="button" class="fp-sw-only" data-act="sil-toggle" title="开关 Silence Player 后台防休眠静音" aria-label="开关静音保活"><i class="fp-sw"></i></button>
+      </div>
     </div>`;
-  doc.body?.append(card);
+  (doc.documentElement || doc.body)?.append(card);
 
   const drawFloat = createDrawFloat({ doc, openPhone: app => opts.openPhone?.(app) });
 
@@ -358,10 +360,8 @@ export function createLauncherStatus(floating, opts = {}) {
       if (dBtn) dBtn.textContent = drawFloat.isOpen ? '收起生图小浮窗' : '打开生图小浮窗';
 
       const silDot = card.querySelector('[data-sil-dot]');
-      const silText = card.querySelector('[data-sil-text]');
       const silBtn = card.querySelector('[data-act="sil-toggle"]');
       if (silDot) silDot.style.background = silOn ? GREEN : GREY;
-      if (silText) silText.textContent = silOn ? '运行中' : '未开启';
       if (silBtn) silBtn.dataset.on = silOn ? '1' : '0';
     }
     positionCard();
@@ -394,25 +394,40 @@ export function createLauncherStatus(floating, opts = {}) {
     if (cardOpen) closeCard(); else openCard();
   }
 
-  // 单击任意灯：只开关二级卡片（不再高亮某一段）；双击胶囊：直接关闭卡片并打开小手机
-  const onDotsPointer = e => { e.stopPropagation(); };
-  const onDotsClick = e => {
+  // 单击任意灯：只开关二级卡片；双击胶囊：直接关闭卡片并打开小手机。
+  // 在 window 捕获阶段处理并核对胶囊屏幕矩形：即使同水平高度有正文组件或外部脚本拦截事件，胶囊也一定能响应，
+  // 同时 stopPropagation 防止这次点击穿透/误触到正文组件的按钮上。
+  const hitCapsule = e => {
+    const d = dotsWrap;
+    if (!d || !d.isConnected || d.offsetParent === null && getComputedStyle(d).position !== 'fixed') return false;
+    if (e.target.closest?.('#sttts-float-pop')) return false;
+    const r = d.getBoundingClientRect();
+    const padX = 4, padY = 2;
+    return e.clientX >= r.left - padX && e.clientX <= r.right + padX && e.clientY >= r.top - padY && e.clientY <= r.bottom + padY;
+  };
+  const doToggleCard = e => {
     e.preventDefault();
     e.stopPropagation();
-    if (floating.swallowClick) { floating.swallowClick = false; return; } // 只吞拖动松手那一次 click
-    if (!e.target.closest?.('.float-dots')) return;
+    e.stopImmediatePropagation?.();
+    if (floating.swallowClick) { floating.swallowClick = false; return; }
     toggleCard();
   };
-  const onDotsDblClick = e => {
+  const onWinClickCapture = e => {
+    if (!dotsWrap || !hitCapsule(e)) return;
+    doToggleCard(e);
+  };
+  const onWinDblClickCapture = e => {
+    if (!dotsWrap || !hitCapsule(e)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.target.closest?.('.float-dots')) return;
+    e.stopImmediatePropagation?.();
     closeCard();
     try { opts.openPhone?.(); } catch { /* 忽略 */ }
   };
+  const onDotsPointer = e => { e.stopPropagation(); };
   dotsWrap?.addEventListener('pointerdown', onDotsPointer);
-  dotsWrap?.addEventListener('click', onDotsClick);
-  dotsWrap?.addEventListener('dblclick', onDotsDblClick);
+  window.addEventListener('click', onWinClickCapture, true);
+  window.addEventListener('dblclick', onWinDblClickCapture, true);
 
   // 卡片内按钮
   const onCardClick = e => {
@@ -489,8 +504,8 @@ export function createLauncherStatus(floating, opts = {}) {
       try { unsubBackend?.(); } catch { /* 忽略 */ }
       try { drawFloat.dispose(); } catch { /* 忽略 */ }
       dotsWrap?.removeEventListener('pointerdown', onDotsPointer);
-      dotsWrap?.removeEventListener('click', onDotsClick);
-      dotsWrap?.removeEventListener('dblclick', onDotsDblClick);
+      window.removeEventListener('click', onWinClickCapture, true);
+      window.removeEventListener('dblclick', onWinDblClickCapture, true);
       card.removeEventListener('click', onCardClick);
       doc.removeEventListener('pointerdown', onDocPointer, true);
       doc.removeEventListener('keydown', onKey, true);
