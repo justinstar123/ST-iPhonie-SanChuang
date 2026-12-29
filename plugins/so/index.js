@@ -47544,6 +47544,7 @@ const defaults = {
     planFloatLeft: null,
     planFloatTop: null,
     planFloatCollapsed: false,  // float folded down to a tiny 「🧭 引导中」 pill
+    planFloatDockSide: '',      // 二创：浮窗贴边收纳时所靠的边（'left' / 'right'；空 = 未定，按屏幕中线取）
     // window geometry
     winLeft: null,
     winTop: null,
@@ -77543,7 +77544,7 @@ function soEnsureFloatStyles() {
         const link = pd.createElement('link');
         link.id = 'so-plan-float-host-style';
         link.rel = 'stylesheet';
-        link.href = new URL('../plugins/so/style.css?v=20261229b', location.href).href;
+        link.href = new URL('../plugins/so/style.css?v=20261229c', location.href).href;
         pd.head.appendChild(link);
     } catch (e) {}
 }
@@ -77587,7 +77588,7 @@ function ensurePlanFloat() {
             <span class="so-plan-float-title">剧情引导</span>
             <span class="so-plan-spacer"></span>
             <button type="button" id="so-plan-float-auto" aria-pressed="true" title="自动落拍：落地后自动进入下一拍"><span class="dot" aria-hidden="true"></span>自动落拍</button>
-            <div class="so-iconbtn" id="so-plan-float-collapse" title="收起成小标签 / 展开"><i class="fa-solid fa-chevron-up"></i></div>
+            <div class="so-iconbtn" id="so-plan-float-collapse" title="收起成小圆点贴在边上 / 展开"><i class="fa-solid fa-chevron-up"></i></div>
             <div class="so-iconbtn" id="so-plan-float-open" title="打开故事神谕"><i class="fa-solid fa-moon"></i></div>
         </div>
         <div id="so-plan-float-slot"></div>`;
@@ -77619,7 +77620,11 @@ function ensurePlanFloat() {
     // 折叠成罗盘药丸后，整张可点面就是那颗按钮 —— 放行「从按钮起拖」，否则手机上只剩 3px 外圈可拖（拖不动）。
     makeDraggable(planFloat, planFloat.querySelector('#so-plan-float-head'),
         { left: 'planFloatLeft', top: 'planFloatTop' },
-        { dragFromButtons: () => planFloat.classList.contains('so-collapsed') });
+        {
+            dragFromButtons: () => planFloat.classList.contains('so-collapsed'),
+            onStart: () => { _floatDragging = true; },
+            onEnd: () => { _floatDragging = false; settlePlanFloatAfterDrag(); },
+        });
     // Restore the saved position, clamped to the current viewport.
     const s = getSettings();
     if (Number.isFinite(s.planFloatLeft) && Number.isFinite(s.planFloatTop)) {
@@ -77646,12 +77651,76 @@ function applyPlanFloatCollapsed() {
     // 防剧透：① 绝不在可 hover 的 head 上挂任何内容（此前折叠态把当前拍 goal 直接 hover 出来 = 破坏盲盒保密）；
     // ② 只在 compass 按钮上给【玩家可见】标签（activeConstructLabel 盲盒只回 objective、绝不回 goal）。
     const label = activeConstructLabel();
-    btn.title = collapsed ? (label ? `展开 · ${label}` : '展开剧情引导') : '收起成指南针（不挡屏）';
+    btn.title = collapsed ? (label ? `展开 · ${label}` : '展开剧情引导') : '收起成小圆点贴在边上（不挡屏）';
     planFloat.querySelector('#so-plan-float-head').title = '';
     // 落拍闪烁（1.74.1）：折叠成罗盘 + hint 现役 → 整颗药丸缓慢呼吸到全亮（展开态由条上的
     // ✔ 完成钮闪，两处判据同一口 seqPulseHintOn）。classList.toggle 同值不动类 → 动画不重启。
     planFloat.classList.toggle('so-pulse-flash', collapsed && seqPulseHintOn());
     syncFloatControls();
+    // 二创：折叠成小圆点 → 贴到最近/上次那一边；展开 → 按同一边对齐
+    schedulePlanFloatDock();
+}
+
+/* ---- 二创：浮窗贴边收纳 + 小圆点状态灯（绿=自动落拍中，灰=暂停中） ---- */
+let _floatDragging = false, _dockRaf = 0;
+function planFloatDockSideNow() {
+    if (!planFloat) return 'right';
+    const s = getSettings();
+    if (s.planFloatDockSide === 'left' || s.planFloatDockSide === 'right') return s.planFloatDockSide;
+    try {
+        const fw = soFloatWindowOf(planFloat);
+        const W = (fw && fw.innerWidth) || window.innerWidth;
+        const r = planFloat.getBoundingClientRect();
+        return (r.left + r.width / 2) < W / 2 ? 'left' : 'right';
+    } catch (e) { return 'right'; }
+}
+/** 把浮窗贴到左/右边（折叠态 = 小圆点靠边；展开态 = 卡片贴边对齐）。传入 side 可指定边。 */
+function positionPlanFloatDocked(sideOverride, persist = true) {
+    if (!planFloat || planFloat.style.display === 'none') return;
+    const fw = soFloatWindowOf(planFloat);
+    const W = (fw && fw.innerWidth) || window.innerWidth;
+    const H = (fw && fw.innerHeight) || window.innerHeight;
+    const r = planFloat.getBoundingClientRect();
+    if (!r.width) return;
+    const collapsed = planFloat.classList.contains('so-collapsed');
+    const side = (sideOverride === 'left' || sideOverride === 'right') ? sideOverride : planFloatDockSideNow();
+    const gap = collapsed ? 6 : 8;
+    const left = side === 'left' ? gap : Math.max(gap, W - r.width - gap);
+    const top = Math.max(8, Math.min(Math.max(8, H - r.height - 8), r.top));
+    const L = Math.round(left), T = Math.round(top);
+    planFloat.style.left = L + 'px';
+    planFloat.style.top = T + 'px';
+    planFloat.style.right = 'auto';
+    if (persist) {
+        const s = getSettings();
+        if (s.planFloatDockSide !== side || s.planFloatLeft !== L || s.planFloatTop !== T) {
+            s.planFloatDockSide = side;
+            s.planFloatLeft = L;
+            s.planFloatTop = T;
+            save();
+        }
+    }
+}
+function schedulePlanFloatDock(side) {
+    if (!planFloat) return;
+    const fw = soFloatWindowOf(planFloat);
+    const raf = (fw && fw.requestAnimationFrame) ? fw.requestAnimationFrame.bind(fw) : requestAnimationFrame;
+    if (_dockRaf) { try { (fw.cancelAnimationFrame || cancelAnimationFrame).call(fw, _dockRaf); } catch (e) {} _dockRaf = 0; }
+    _dockRaf = raf(() => { _dockRaf = 0; if (_floatDragging) return; try { positionPlanFloatDocked(side); } catch (e) {} });
+}
+/** 拖动松手后：折叠态一定吸到最近那一侧；展开态贴近左右边（≤ 24px）才吸附，否则只记下靠哪边。 */
+function settlePlanFloatAfterDrag() {
+    if (!planFloat) return;
+    if (planFloat.classList.contains('so-collapsed')) { positionPlanFloatDocked(); return; }
+    const fw = soFloatWindowOf(planFloat);
+    const W = (fw && fw.innerWidth) || window.innerWidth;
+    const r = planFloat.getBoundingClientRect();
+    const nearLeft = r.left <= 24, nearRight = W - (r.left + r.width) <= 24;
+    if (nearLeft) { positionPlanFloatDocked('left'); return; }
+    if (nearRight) { positionPlanFloatDocked('right'); return; }
+    const s = getSettings();
+    const side = (r.left + r.width / 2) < W / 2 ? 'left' : 'right';
+    if (s.planFloatDockSide !== side) { s.planFloatDockSide = side; save(); }
 }
 
 /** 二创：浮窗头部的「自动落拍」开关（只对序列引导有意义）+ 状态同步。 */
@@ -77668,6 +77737,22 @@ function syncFloatControls() {
     btn.title = on
         ? '自动落拍已开：这一拍落地后自动进入下一拍（点一下关掉）'
         : '自动落拍已关：落地后等你点「完成」（点一下打开）';
+    // 二创：小圆点状态灯——绿=自动落拍中，灰=暂停中（自动关掉 / 当前拍被「本拍先停」）
+    let paused = false;
+    if (isSeq) {
+        try {
+            const seq = getSeq();
+            const beat = seq && seqActiveBeat(seq);
+            paused = !on || !!(beat && beat.hold);
+        } catch (e) { paused = !on; }
+    }
+    planFloat.classList.toggle('so-dot-paused', paused);
+    const cbtn = planFloat.querySelector('#so-plan-float-collapse');
+    if (cbtn && planFloat.classList.contains('so-collapsed')) {
+        const label = activeConstructLabel();
+        const stateTxt = paused ? '已暂停' : (isSeq ? '自动落拍中' : '引导中');
+        cbtn.title = `${stateTxt}${label ? ' · ' + label : ''}（点开）`;
+    }
 }
 
 // Decide where the strip lives right now. Rules: no plan -> hidden (and parked
@@ -92485,6 +92570,11 @@ function scheduleViewportRecovery() {
 // 还会把本来贴边贴得好好的折叠罗盘（~40px 宽）拽离边缘。
 function ensurePlanFloatInView() {
     if (!planFloat || planFloat.style.display === 'none') return;
+    // 二创：折叠成小圆点后就一直贴着边（视口变了也贴边，不退回屏内乱飘）
+    if (planFloat.classList.contains('so-collapsed')) {
+        if (!_floatDragging) { try { positionPlanFloatDocked(null, false); } catch (e) {} }
+        return;
+    }
     const r = planFloat.getBoundingClientRect();
     const box = { left: r.left, top: r.top, width: r.width, height: r.height };
     // 判与夹用同一个坐标系（clampDragPos 不认 visualViewport 偏移）：否则 iOS 键盘把页面顶上去时，
@@ -92608,6 +92698,7 @@ function makeDraggable(panel, handle, keys = { left: 'winLeft', top: 'winTop' },
         if (!moved) {                     // 头一次越过阈值 = 真起拖：此刻才捕获指针（纯轻点走不到这里）
             moved = true;
             try { handle.setPointerCapture(pid); } catch (_) { /* ignore */ }
+            if (typeof opts.onStart === 'function') { try { opts.onStart(); } catch (_) {} }
         }
         const pw = soFloatWindowOf(panel);
         const p = clampDragPos(
@@ -92628,6 +92719,7 @@ function makeDraggable(panel, handle, keys = { left: 'winLeft', top: 'winTop' },
         s[keys.left] = parseInt(panel.style.left, 10);
         s[keys.top] = parseInt(panel.style.top, 10);
         save();
+        if (typeof opts.onEnd === 'function') { try { opts.onEnd(); } catch (_) {} }
     };
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);

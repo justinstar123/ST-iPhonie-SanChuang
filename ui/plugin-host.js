@@ -283,12 +283,12 @@ let soLoading = null;
 
 async function loadOracle(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/so/style.css?v=20261229b');
+  ensureStyle('../plugins/so/style.css?v=20261229c');
   // 故事神谕的按钮用小图标（Font Awesome），把酒馆那套图标样式也借进小手机 iframe
   ensureStyle('/css/fontawesome.min.css');
   ensureStyle('/css/solid.min.css');
   if (!soLoading) {
-    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261229b')
+    soLoading = loadClassicScript(document, '../plugins/so/index.js?v=20261229c')
       .then(() => waitFor(() => document.getElementById('so-window') || document.getElementById('so-wand-button'), 20000, '故事神谕没能启动起来'))
       .catch(error => { soLoading = null; throw error; });
   }

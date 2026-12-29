@@ -6041,3 +6041,80 @@ body.so-skin-background #so-plan-float {
 
 /* 折叠成罗盘药丸时：自动开关也藏起来，只留那颗罗盘 */
 #so-plan-float.so-collapsed #so-plan-float-auto { display: none !important; }
+
+/* ============================================================
+   二创：浮窗贴边收纳成「小点点小灯」
+   · 收起后只是一颗小圆点贴在屏幕边上（点一下展开，按住可拖到另一边，松手自动吸边）
+   · 绿色 = 自动落拍中；灰色 = 暂停中（自动落拍关掉 / 当前拍「本拍先停」）
+   ============================================================ */
+#so-plan-float.so-collapsed {
+    width: auto;
+    min-width: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    opacity: 1;
+    transition: opacity 0.18s ease;
+}
+#so-plan-float.so-collapsed:hover,
+#so-plan-float.so-collapsed:active { opacity: 1; }
+#so-plan-float.so-collapsed #so-plan-float-head {
+    width: auto;
+    padding: 0;
+    gap: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+}
+#so-plan-float.so-collapsed #so-plan-float-slot { display: none; }
+#so-plan-float.so-collapsed #so-plan-float-collapse {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: transparent;
+    font-size: 0;
+    opacity: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+#so-plan-float.so-collapsed #so-plan-float-collapse i { display: none !important; }
+#so-plan-float.so-collapsed #so-plan-float-collapse::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: #2fbf71;
+    box-shadow: 0 0 0 3px rgba(47, 191, 113, 0.22), 0 0 10px 1px rgba(47, 191, 113, 0.55);
+    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
+}
+/* 暂停中：灰灯 */
+#so-plan-float.so-collapsed.so-dot-paused #so-plan-float-collapse::after {
+    background: #9aa3ad;
+    box-shadow: 0 0 0 3px rgba(154, 163, 173, 0.18), 0 0 6px 0 rgba(154, 163, 173, 0.35);
+}
+/* 落拍提示时绿点呼吸（替代原来整颗药丸的闪烁） */
+#so-plan-float.so-collapsed.so-pulse-flash { animation: none; }
+#so-plan-float.so-collapsed.so-pulse-flash:not(.so-dot-paused) #so-plan-float-collapse::after {
+    animation: so-dot-pulse-kf 1.6s ease-in-out infinite;
+}
+@keyframes so-dot-pulse-kf {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 3px rgba(47, 191, 113, 0.22), 0 0 10px 1px rgba(47, 191, 113, 0.55);
+    }
+    50% {
+        transform: scale(1.22);
+        box-shadow: 0 0 0 7px rgba(47, 191, 113, 0.12), 0 0 16px 4px rgba(47, 191, 113, 0.65);
+    }
+}
