@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.1",
+  "version": "4.9.2",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.2",
+      "date": "2026-12-29",
+      "title": "修复「探针」App 点开空白、关掉小手机后自动弹窗",
+      "notes": [
+        "改成小手机自己独立的日志查看页：直接读取服务器探针日志，不再把酒馆主页面的探针窗口搬来搬去，彻底不再出现点开空白",
+        "关掉小手机或切走 App 后，只停掉自己的自动刷新，绝不会在酒馆主页面上弹出探针窗口，也不碰原版悬浮球",
+        "界面更清爽：蓝色主题工具栏，「事件」「控制台」两个页签（事件页翻译成中文人话），支持暂停/继续和手动刷新"
+      ]
+    },
     {
       "version": "4.9.1",
       "date": "2026-12-29",
@@ -231,7 +241,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.9.1",
+      "version": "4.9.2",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",

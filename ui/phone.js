@@ -42,11 +42,11 @@ const LOADERS = {
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
   wardrobe: () => import('./wardrobe.js?v=20261226d').then(m => m.wardrobeApp),
   generator: () => import('./generator.js').then(m => m.generatorApp),
-  oracle: () => import('./plugin-host.js?v=20261229g').then(m => m.oracleApp),
-  baibai: () => import('./plugin-host.js?v=20261229g').then(m => m.baibaiApp),
-  wings: () => import('./plugin-host.js?v=20261229g').then(m => m.wingsApp),
-  gaga: () => import('./plugin-host.js?v=20261229g').then(m => m.gagaApp),
-  probe: () => import('./plugin-host.js?v=20261229g').then(m => m.probeApp),
+  oracle: () => import('./plugin-host.js?v=20261229h').then(m => m.oracleApp),
+  baibai: () => import('./plugin-host.js?v=20261229h').then(m => m.baibaiApp),
+  wings: () => import('./plugin-host.js?v=20261229h').then(m => m.wingsApp),
+  gaga: () => import('./plugin-host.js?v=20261229h').then(m => m.gagaApp),
+  probe: () => import('./plugin-host.js?v=20261229h').then(m => m.probeApp),
   store: () => import('./appstore.js?v=20261226a').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
@@ -61,7 +61,7 @@ const APP_STYLES = {
   wardrobe: ['wardrobe.css?v=20261226c', true],
   generator: ['generator.css', false],
   gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=20261228a', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=20261229a', false],
+  probe: ['../plugins/probe/phone-skin.css?v=20261229b', false],
   store: ['appstore.css?v=20261226a', false],
   oracle: ['../plugins/so/phone-skin.css?v=20261229c', false],
   baibai: ['../plugins/r3/phone-skin.css?v=20261225c', false],
@@ -1718,5 +1718,5 @@ if (typeof window !== 'undefined' && window.document.getElementById('root')) {
     if (el) { el.textContent = error.message; el.setAttribute('role', 'alert'); }
   }
   // 二创：小手机一启动，就把「要跟酒馆聊天长在一起」的插件（柏宝绘：划线生图等）先在酒馆主页面里加载好
-  try { import('./plugin-host.js?v=20261229g').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
+  try { import('./plugin-host.js?v=20261229h').then(m => m.warmPlugins?.()).catch(() => {}); } catch { /* 不在酒馆里就跳过 */ }
 }

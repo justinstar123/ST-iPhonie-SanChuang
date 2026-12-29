@@ -1,6 +1,6 @@
-/* 小手机 · 诊断探针「原生皮肤」（二创）
- * 把探针的日志窗口（#diag-console-win）嵌进小手机 App 页：铺满整页、正常字号、触控好点的标签。
- * 离开 App 去掉 .diag-in-phone 后即恢复探针原本的浮动小窗外观（内联样式未被改动）。
+/* 小手机 · 探针「独立日志查看页」皮肤（二创 v4.9.2）
+ * 面板由 ui/plugin-host.js 的 probeApp 直接在小手机页面里绘制，不搬酒馆主页面的探针窗口。
+ * 外壳跟随小手机蓝色主题，日志区保留终端深色底方便长时间看。
  */
 
 .view[data-app=probe] {
@@ -13,78 +13,108 @@
   font-family: inherit;
 }
 
-.view[data-app=probe] .plugin-mount {
-  flex: 1;
+.view[data-app=probe] .plugin-mount,
+.view[data-app=probe] .probe-shell {
+  flex: 1 1 0%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  position: relative;
 }
 
-.view[data-app=probe] .plugin-state {
-  margin: 10px 0 0;
+.view[data-app=probe] .probe-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
 }
 
-/* 内嵌态：dialog 已退出浏览器顶层（去掉 open 属性），作为普通 flex 子项铺满 App 页 */
-.view[data-app=probe] #diag-console-win.diag-in-phone {
-  position: static !important;
-  inset: auto !important;
-  left: auto !important;
-  top: auto !important;
-  right: auto !important;
-  bottom: auto !important;
-  margin: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  height: 100% !important;
-  max-height: none !important;
-  min-height: 0 !important;
-  flex: 1 1 auto !important;
-  display: flex !important;
-  flex-direction: column;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: #0c0e14 !important;
-  z-index: auto !important;
+.view[data-app=probe] .probe-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--card2);
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-drag,
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-resize {
-  display: none !important;
+.view[data-app=probe] .probe-tab {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-tabs {
-  justify-content: flex-start !important;
-  gap: 8px !important;
-  padding: 7px 10px !important;
-  font-size: 12px !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+.view[data-app=probe] .probe-tab.active {
+  background: var(--accent-btn, #4f7bff);
+  color: #fff;
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-tab {
-  padding: 5px 14px !important;
-  font-size: 12px !important;
-  border-radius: 7px !important;
+.view[data-app=probe] .probe-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-stage {
-  font-size: 12px !important;
-  padding: 6px 12px !important;
+.view[data-app=probe] .probe-btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card2);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-bodywrap {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
+.view[data-app=probe] .probe-btn:active {
+  transform: scale(.96);
 }
 
-.view[data-app=probe] #diag-console-win.diag-in-phone .dc-body {
-  transform: none !important;
-  width: 100% !important;
-  height: 100% !important;
-  font-size: 11.5px !important;
-  line-height: 1.5 !important;
-  padding: 8px 10px !important;
-  box-sizing: border-box;
+.view[data-app=probe] .probe-meta {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink2);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view[data-app=probe] .probe-meta.is-error {
+  color: #c0392b;
+  white-space: normal;
+}
+
+.view[data-app=probe] .probe-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 26px);
+  overflow: auto;
+  background: #111722;
+  color: #d5dde9;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
 }

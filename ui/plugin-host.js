@@ -527,107 +527,159 @@ export function warmPlugins() {
 }
 
 // =====================================================================
-//  诊断探针（plugins/probe/）——跑在酒馆主页面（抓的是主聊天的请求），日志窗嵌进 App 页
+//  诊断探针（plugins/probe/phone-skin.css）——小手机自带的独立日志查看页
+//  只读服务端 /api/plugins/diag/* 接口，不往酒馆主页面搬窗口、不注入脚本：
+//  原版探针的悬浮球和浮动小窗完全归原版自己管，离开 App / 关小手机绝不会在酒馆页面上弹窗。
 // =====================================================================
-let probeLoading = null;
-let probeNs = null;
-let probeAttached = false;
-
-/**
- * 启动探针（跑在酒馆主页面，和柏宝绘一个道理：只有挂在主页面 window 上才能抓到主聊天的请求）。
- * 若检测到酒馆里已装的原版探针正在跑（#diag-orb 已存在），走「寄生模式」：
- * 原版继续负责采集/上报，内置这份只提供日志窗口界面，绝不重复抓包上报（避免给探针加负担）。
- */
-async function loadProbe(ctx) {
-  installPluginShims(ctx);
-  const top = TOP();
-  if (!top || !top.document) throw Error('探针要跟在酒馆聊天同一个页面里运行，请回到酒馆页面再打开小手机');
-  if (!probeLoading) {
-    probeLoading = (async () => {
-      const td = top.document;
-      // 原版探针启动有约 1.5 秒延迟：先等一小会儿看它会不会出现（最多等 3.2 秒）
-      let sawOrb = !!td.getElementById('diag-orb');
-      for (let i = 0; i < 16 && !sawOrb; i++) {
-        await new Promise(resolve => setTimeout(resolve, 200));
-        sawOrb = !!td.getElementById('diag-orb');
-      }
-      probeAttached = sawOrb;
-      try { top.__diagProbeAttachMode = probeAttached; } catch { /* 忽略 */ }
-      const url = new URL('../plugins/probe/index.js?v=20261229a', import.meta.url).href;
-      const ns = await top.eval(`import(${JSON.stringify(url)})`);
-      probeNs = ns;
-      return ns;
-    })().catch(error => { probeLoading = null; throw error; });
-  }
-  await probeLoading;
-  return probeNs;
+const PROBE_KEY = 'diag6666';
+const PROBE_EVENT_CN = {
+  SETTINGS_UPDATED: '设置已保存',
+  MESSAGE_SENT: '你发了消息',
+  MESSAGE_RECEIVED: '收到 AI 回复',
+  GENERATION_STARTED: '开始生成',
+  GENERATION_ENDED: '生成结束',
+  GENERATION_STOPPED: '停止生成',
+  CHAT_CHANGED: '切换聊天',
+};
+function probeUrlCn(u) {
+  const s = String(u || '');
+  const map = [
+    ['/api/settings/save', '保存设置'], ['/api/settings/get', '读取设置'],
+    ['/api/chats/save', '保存聊天'], ['/api/chats/get', '读取聊天'],
+    ['/api/backends/chat-completions/generate', '请求 AI 生成'], ['/api/backends/chat-completions/status', '检查 AI 连接'],
+    ['/api/plugins/baibaoku/v1/tokenizers/bulk-count', '柏宝书·统计字数'], ['/api/plugins/baibaoku/v1/vec/reconcile', '柏宝书·整理向量记忆'],
+    ['/api/plugins/baibaoku/v1/status', '柏宝书·查状态'], ['/api/quick-replies/save', '保存快捷回复'],
+    ['/api/worldinfo/get', '读取世界书'], ['/api/characters/get', '读取角色卡'],
+    ['/api/avatars/get', '读取头像'], ['/api/extensions/version', '检查插件版本'], ['/api/images/upload', '上传图片'],
+  ];
+  for (const [k, label] of map) if (s.includes(k)) return label;
+  return s.replace(/^https?:\/\/[^/]+/, '');
+}
+function probeFormatLog(raw) {
+  return String(raw || '').trim().split('\n').filter(Boolean).slice(-300).map(line => {
+    try {
+      const o = JSON.parse(line);
+      if (o.kind === 'fetch') return `${o.t}  ${o.ms}ms  ${o.status}  ${probeUrlCn(o.url || '')}`;
+      if (o.kind === 'ttft') return `${o.t}  首包 ${(o.ms / 1000).toFixed(2)}s  <- 接口/线路延时${o.note ? `（${o.note}）` : ''}`;
+      if (o.kind === 'stats') return `${o.t}  [统计] ${o.note || ''}`;
+      if (o.kind === 'fail') return `${o.t}  [失败] ${o.sm ? o.sm + ' ' : ''}${(o.ms / 1000).toFixed(1)}s  ${o.note || ''}`;
+      if (o.kind === 'event') return `${o.t}  [事件] ${PROBE_EVENT_CN[o.event] || o.event || ''}`;
+      if (o.kind === 'stage') return `${o.t}  [阶段] ${o.note || ''}`;
+      if (o.kind === 'srv') return `${o.t}  [服务端] ${o.note || ''}`;
+      if (o.kind === 'info') return `${o.t}  ${o.note || ''}`;
+      return `${o.t || ''}  ${o.kind || ''}  ${o.note || ''}`;
+    } catch { return line; }
+  }).join('\n');
 }
 
+let probeLastTab = 'log';
+
 export function probeApp(ctx) {
-  const v = pluginShell(ctx, 'probe'), doc = ctx.doc, meta = APPS.probe || APPS.logs;
-  let phase = 'loading', error = '', active = false;
-  const mount = () => v.root.querySelector('[data-plugin-mount]');
-  const topDoc = () => { try { return TOP()?.document || null; } catch { return null; } };
-  const findWin = () => { const td = topDoc(); return (td && td.getElementById('diag-console-win')) || doc.getElementById('diag-console-win') || null; };
-  const inMount = () => { const w = findWin(); return !!w && !!mount()?.contains(w); };
+  const v = pluginShell(ctx, 'probe');
+  v.draw(`<div class="probe-shell" data-plugin-mount>
+    <div class="probe-bar">
+      <div class="probe-tabs" role="tablist">
+        <button type="button" role="tab" class="probe-tab" data-probe-tab="log">事件</button>
+        <button type="button" role="tab" class="probe-tab" data-probe-tab="console">控制台</button>
+      </div>
+      <div class="probe-acts">
+        <button type="button" class="probe-btn" data-probe-action="pause">暂停</button>
+        <button type="button" class="probe-btn" data-probe-action="refresh">刷新</button>
+      </div>
+    </div>
+    <div class="probe-meta" data-probe-meta>正在连接探针日志服务…</div>
+    <pre class="probe-body" data-probe-body aria-live="off">正在加载日志…</pre>
+  </div>`);
+  v.root.classList.add('plugin-ready');
 
-  /** 把日志窗口嵌进 App 页：去掉 open 属性退出浏览器顶层（不调 close()，保留它的刷新定时器），铺满 App 页。 */
-  function embed(w) {
-    if (!w) return false;
-    w.dataset.phoneInline = '1';
-    try { if (w.open) w.removeAttribute('open'); } catch { /* 忽略 */ }
-    w.classList.add('diag-in-phone');
-    w.style.display = 'flex';
-    if (!mount().contains(w)) mount().replaceChildren(w);
-    // 内嵌期间把酒馆页面上的悬浮球临时藏起来：防止点悬浮球 toggle 把内嵌窗口当成失效窗删掉
-    const td = topDoc(), orb = td && td.getElementById('diag-orb');
-    if (orb && orb.dataset.diagPhoneHidden !== '1') { orb.dataset.diagPhoneHidden = '1'; orb.style.visibility = 'hidden'; }
-    v.root.classList.add('plugin-ready');
-    return true;
+  let tab = probeLastTab, paused = false, visible = true, destroyed = false, inFlight = false;
+  let timer = null, firstDraw = true, errSince = 0;
+  const body = () => v.root.querySelector('[data-probe-body]');
+  const metaEl = () => v.root.querySelector('[data-probe-meta]');
+
+  function paintChrome() {
+    v.root.querySelectorAll('.probe-tab').forEach(b => {
+      const on = b.dataset.probeTab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const pb = v.root.querySelector('[data-probe-action=pause]');
+    if (pb) pb.textContent = paused ? '继续' : '暂停';
   }
 
-  /** 把窗口还回酒馆主页面，恢复成原来的浮动小窗继续显示（内联样式没动过，位置和大小照旧）。 */
-  function detach() {
-    const td = topDoc();
-    const orb = td && td.getElementById('diag-orb');
-    if (orb && orb.dataset.diagPhoneHidden === '1') { delete orb.dataset.diagPhoneHidden; orb.style.visibility = ''; }
-    const w = findWin();
-    if (!w || !w.classList.contains('diag-in-phone') || !td || !td.body) return;
-    delete w.dataset.phoneInline;
-    w.classList.remove('diag-in-phone');
-    try { td.body.append(w); } catch { return; }
-    try { if (!w.open && typeof w.show === 'function') w.show(); } catch { /* 已在显示则忽略 */ }
-    w.style.display = 'flex';
+  function schedule(delay = 2500) {
+    clearTimeout(timer); timer = null;
+    if (destroyed || !visible || paused) return;
+    timer = ctx.win.setTimeout(() => pull(), delay);
   }
 
-  async function boot() {
-    phase = 'loading'; error = '';
-    if (!inMount()) mount().innerHTML = stateHtml('probe', 'loading');
+  async function pull(force = false) {
+    if (destroyed || !visible || (paused && !force) || inFlight) return;
+    inFlight = true;
+    const el = body(), meta = metaEl();
     try {
-      const ns = await loadProbe(ctx);
-      if (!active && phase === 'loading' && !mount().isConnected) return;   // 已被销毁
-      let w = findWin();
-      if (!w) w = ns.probeApi?.ensureInlineWindow();
-      if (!w) w = findWin();
-      if (!w) throw Error('日志窗口没建出来（看看服务端插件是否已开启）');
-      embed(w);
-      phase = 'ready';
+      const url = (tab === 'log' ? `/api/plugins/diag/log?limit=300&key=${PROBE_KEY}` : `/api/plugins/diag/console?lines=300&key=${PROBE_KEY}`) + `&t=${Date.now()}`;
+      // 用 iframe 自己的 fetch，避免经过主页面被探针包装过的 fetch、把「读日志」本身又记成一条日志
+      const res = await ctx.win.fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) {
+        const why = res.status === 404 ? '探针服务接口没找到（404）：服务端探针插件可能没启动'
+          : res.status === 401 || res.status === 403 ? '登录状态已失效，请刷新酒馆网页后再试'
+          : `探针服务返回错误（${res.status}）`;
+        throw new Error(why);
+      }
+      const raw = await res.text();
+      if (destroyed || !el) return;
+      const text = tab === 'log' ? probeFormatLog(raw) : raw;
+      const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      el.textContent = text.trim() ? text : '暂时没有日志内容。\n\n小提示：事件要由原版探针采集后才会出现；如果你还没装探针，或刚开启，去酒馆正常聊几句再回来看看。';
+      if (nearBottom || firstDraw) el.scrollTop = el.scrollHeight;
+      firstDraw = false;
+      errSince = 0;
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      if (meta) {
+        meta.textContent = `每 2.5 秒自动更新 · 最近更新 ${time}`;
+        meta.classList.remove('is-error');
+      }
+      schedule(2500);
     } catch (e) {
-      phase = 'error'; error = e?.message || String(e || '启动失败');
-      const m = mount(); if (m) m.innerHTML = stateHtml('probe', 'error', error);
+      if (!destroyed) {
+        const msg = e?.message || '网络连接异常';
+        if (!errSince) errSince = Date.now();
+        if (meta) {
+          meta.textContent = `${msg}（自动重试中，也可点「刷新」）`;
+          meta.classList.add('is-error');
+        }
+        if (el && firstDraw) el.textContent = `暂时读不到探针日志：${msg}\n\n请确认酒馆服务端的「探针」插件已开启，然后点右上角「刷新」。`;
+        schedule(5000);
+      }
+    } finally {
+      inFlight = false;
     }
   }
 
-  v.on('click', '[data-action=retry]', () => boot());
-  v.refresh = () => {
-    if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
-    if (!inMount()) { const w = findWin(); if (w) embed(w); else boot(); }
-  };
-  v.leave = () => { active = false; detach(); };
-  v.resume = () => { active = true; v.refresh(); };
+  v.on('click', '[data-probe-tab]', el => {
+    const next = el.dataset.probeTab;
+    if (next !== 'log' && next !== 'console') return;
+    if (tab !== next) { tab = next; probeLastTab = next; firstDraw = true; if (body()) body().textContent = '正在加载…'; }
+    paintChrome();
+    pull();
+  });
+  v.on('click', '[data-probe-action=refresh]', () => { pull(true); });
+  v.on('click', '[data-probe-action=pause]', () => {
+    paused = !paused;
+    paintChrome();
+    if (paused) { clearTimeout(timer); timer = null; } else pull();
+    const meta = metaEl();
+    if (meta && paused) meta.textContent = '已暂停自动更新（点「继续」恢复）';
+  });
+
+  v.refresh = () => { if (!destroyed) pull(); };
+  v.leave = () => { visible = false; clearTimeout(timer); timer = null; };
+  v.resume = () => { visible = true; if (!paused) pull(); };
   const origDispose = v.dispose;
-  v.dispose = () => { active = false; detach(); origDispose(); };
-  active = true;
-  boot();
+  v.dispose = () => { destroyed = true; visible = false; clearTimeout(timer); timer = null; origDispose(); };
+
+  paintChrome();
+  pull();
   return v;
 }
