@@ -1,4 +1,4 @@
-/* 衣柜 v4.9.23 — 极简高级 iOS 衣橱：无衣架/横杆装饰，左分类右网格，角色与正在穿清晰置顶。 */
+/* 衣柜 v4.9.24 — 极简衣橱格 + 右下角「正在穿」悬浮球 + 支持自由排序的大类栏。 */
 
 .view[data-app=wardrobe]{
   display:flex !important;
@@ -302,3 +302,80 @@
 .wd-cat-row-main{flex:1 1 auto;min-width:0}
 .wd-cat-row-main strong{display:block;font-size:14px;font-weight:600;color:var(--ink, #1c1c1e)}
 .wd-cat-row-main small{display:block;margin-top:2px;font-size:11px;color:var(--ink2, #8e8e93)}
+
+
+/* ---------- v4.9.24 右下角「正在穿」圆形悬浮球 ---------- */
+.wd-fab{
+  position:absolute !important;right:14px;bottom:16px;z-index:8 !important;
+  width:52px !important;height:52px !important;min-width:52px;min-height:0 !important;padding:0 !important;border:0 !important;border-radius:50% !important;
+  display:flex !important;align-items:center;justify-content:center;
+  background:var(--card, #fff) !important;color:#8e8e93 !important;
+  box-shadow:0 4px 18px rgba(0,0,0,.16),0 0 0 .5px rgba(0,0,0,.06) !important;
+  transition:background-color .18s ease,transform .12s ease,bottom .2s ease,box-shadow .18s ease;
+}
+.wd-fab:active{transform:scale(.93)}
+.wd-fab-ic{display:flex;align-items:center;justify-content:center;pointer-events:none}
+.wd-fab-ic .icon{width:25px;height:25px;stroke-width:1.9}
+.wd-fab[data-on="1"]{
+  background:var(--accent-btn, #007aff) !important;color:#fff !important;
+  box-shadow:0 6px 20px rgba(0,122,255,.34) !important;
+}
+.wd-fab-badge{
+  position:absolute;top:-3px;right:-3px;z-index:2;pointer-events:none;
+  min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;
+  background:var(--card, #fff);color:var(--accent-btn, #007aff);
+  font-size:11px;font-weight:700;line-height:19px;text-align:center;
+  border:1px solid rgba(0,122,255,.22);box-shadow:0 1px 4px rgba(0,0,0,.18);
+}
+.wd-fab-badge[hidden]{display:none !important}
+.view[data-app=wardrobe].wd-multi-on .wd-fab{bottom:76px}
+
+/* 悬浮球点开后的穿着明细弹窗 */
+.wd-wear-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.wd-wear-item-list{border-radius:12px;background:var(--bg, #f2f2f7);overflow:hidden;margin-bottom:10px}
+.wd-wear-item-row{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-bottom:.5px solid var(--line, rgba(60,60,67,.1))}
+.wd-wear-item-row:last-child{border-bottom:0}
+.wd-wear-item-info{
+  flex:1 1 auto;min-width:0;min-height:0 !important;padding:2px 0 !important;border:0 !important;
+  background:transparent !important;box-shadow:none !important;text-align:left;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.wd-wear-item-info strong{font-size:13.5px;font-weight:600;color:var(--ink, #1c1c1e);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wd-wear-item-info small{font-size:11.5px;color:var(--ink2, #8e8e93);flex-shrink:0}
+.wd-wear-item-rm{
+  width:28px !important;height:28px !important;min-height:0 !important;padding:0 !important;border:0 !important;border-radius:50% !important;
+  background:rgba(118,118,128,.14) !important;color:var(--ink2, #8e8e93) !important;
+  display:flex;align-items:center;justify-content:center;box-shadow:none !important;flex-shrink:0;
+}
+.wd-wear-item-rm .icon{width:12px;height:12px;stroke-width:2.5}
+.wd-wear-fulltext{
+  margin:0 0 8px;padding:11px 12px;border-radius:11px;background:var(--bg, #f2f2f7);
+  font-size:13px;line-height:1.58;color:var(--ink, #1c1c1e);white-space:pre-wrap;word-break:break-word;
+}
+.wd-wear-hint-line{margin:0 0 2px;font-size:11.5px;line-height:1.4;color:var(--ink2, #8e8e93)}
+.wd-wear-empty-box{
+  margin:2px 0 12px;padding:18px 12px;border-radius:12px;background:var(--bg, #f2f2f7);
+  font-size:13px;line-height:1.6;color:var(--ink2, #8e8e93);text-align:center;
+}
+
+/* ---------- 管理分类排序行 ---------- */
+.wd-cat-row{gap:7px;padding:8px 0}
+.wd-cat-idx{
+  width:21px;height:21px;border-radius:50%;flex-shrink:0;
+  background:var(--bg, #f2f2f7);color:var(--ink2, #8e8e93);
+  font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;
+}
+.wd-cat-row .wd-cat-row-main{flex:1 1 60px}
+.wd-cat-row .wd-cat-row-main strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-cat-moves{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.wd-cat-move{
+  width:28px !important;height:28px !important;min-height:0 !important;padding:0 !important;border:0 !important;border-radius:8px !important;
+  background:var(--bg, #f2f2f7) !important;color:var(--ink, #1c1c1e) !important;
+  display:inline-flex;align-items:center;justify-content:center;box-shadow:none !important;
+}
+.wd-cat-move .icon{width:15px;height:15px;stroke-width:2.2}
+.wd-cat-move:disabled{opacity:.28}
+.wd-cat-row .wd-link-btn{flex-shrink:0;font-size:12px !important}
+.wd-cat-order-foot{display:flex;justify-content:center;margin-top:14px;padding-top:12px;border-top:.5px solid var(--line, rgba(60,60,67,.12))}
+.wd-cat-order-foot .wd-btn{background:var(--bg, #f2f2f7) !important;color:var(--accent-btn, #007aff) !important;height:34px;padding:0 16px}
+.wd-cat-order-foot .wd-btn:disabled{opacity:.4;color:var(--ink2, #8e8e93) !important}

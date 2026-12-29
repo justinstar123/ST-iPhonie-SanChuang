@@ -1,4 +1,4 @@
-// 衣柜 v4.9.23 — 全新极简设计：选角色 → 挑衣服 → 代入正文；正文换装自动回写「正在穿」。
+// 衣柜 v4.9.24 — 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
 // 分类沿用用户已分好的结构：风格类在 collections（轻奢/甜系…），单品配饰类在 category（发型/饰品/鞋…）。
 import {createView, esc, field, input, select, textArea, avatar, menu} from './common.js';
 import {icon} from './icons.js';
@@ -45,6 +45,16 @@ export function wdCategoryGroups(items = [], extraCats = []) {
   if (accessories.length) groups.push({label: '单品配饰', keys: accessories.map(key => ({key, count: counts.get(key)}))});
   if (other.length) groups.push({label: '其他', keys: other.map(key => ({key, count: counts.get(key)}))});
   return groups;
+}
+
+/** 左侧大类顺序：默认按风格→单品配饰排；用户在「管理分类」里排过序后，按用户顺序排（新增大类自动排末尾）。 */
+export function wdOrderedCatKeys(items = [], extraCats = [], customOrder = []) {
+  const base = wdCategoryGroups(items, extraCats).flatMap(g => g.keys.map(x => x.key));
+  if (!Array.isArray(customOrder) || !customOrder.length) return base;
+  const seen = new Set(), out = [];
+  for (const k of customOrder) if (base.includes(k) && !seen.has(k)) { seen.add(k); out.push(k); }
+  for (const k of base) if (!seen.has(k)) out.push(k);
+  return out;
 }
 
 /** 某风格大类下的二级品类计数（按常用顺序排）。 */
@@ -118,6 +128,7 @@ const PAGE_SIZE = 45;
 const BATCH_KEY = 'sttts-wardrobe-recognition-batch';
 const LAST_OWNER_KEY = 'sttts-wardrobe-last-owner';
 const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
+const CAT_ORDER_KEY = 'sttts-wardrobe-cat-order';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
 const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '我';
 const HELP_TEXT = '衣柜按「先选人、再挑衣服」使用：\n1. 最上面点头像选人（你和剧情里的角色都能选）。所有人都能穿通用衣柜的衣服，自己专属的只出现在自己的衣柜里。\n2. 左侧是你分好的大类（风格 10 类 + 单品配饰），点进风格类后，上面还能按套装、连衣裙等细分筛选。\n3. 点一下衣服图片就穿上，再点一下脱下：同一部位会自动换新（比如换了连衣裙会换掉原来的裙子/上衣裤子，但会保留外套、鞋和饰品）。点右上角的「⋯」可以看大图、改描述、改分类、补英文出图标签或删除。长按图片也能直接打开编辑。\n4. 换好后点「代入正文」（换上/脱下本身也会自动设为下一次正文带入），下一次生成正文时模型就会按这套穿。正文里角色自己换了衣服，「正在穿」也会自动同步更新。\n5. 左侧没合适的类？点左下角「管理分类」新建大类；在某一个大类里点右上角「＋ 添加」，新加的衣服会自动归到当前这一类。';
@@ -133,6 +144,9 @@ export function wardrobeApp(ctx) {
   let cat = '', sub = '', query = '', multi = false, picked = new Set(), limit = PAGE_SIZE, turn = 0, soon = 0;
   const extraCats = (() => { try { return JSON.parse(win.localStorage.getItem(EXTRA_CATS_KEY) || '[]').filter(x => typeof x === 'string' && x.trim()); } catch { return []; } })();
   const saveExtraCats = () => { try { win.localStorage.setItem(EXTRA_CATS_KEY, JSON.stringify(extraCats)); } catch { /* ignore */ } };
+  let catOrder = (() => { try { const a = JSON.parse(win.localStorage.getItem(CAT_ORDER_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; } })();
+  const saveCatOrder = () => { try { win.localStorage.setItem(CAT_ORDER_KEY, JSON.stringify(catOrder)); } catch { /* ignore */ } };
+  let wearSheetDlg = null;
 
   // ---------- 缩略图加载（限并发 + LRU 缓存，滚出视野释放） ----------
   const photoUrls = new Map(), loadingThumbs = new Set(), thumbQueue = [];
@@ -250,42 +264,83 @@ export function wardrobeApp(ctx) {
     return `<div class="wd-people" data-keep-scroll="wd-people" role="group" aria-label="选择角色">${people}</div>`;
   }
 
-  function wearCardHtml(key = owner) {
-    const w = currentWear(key), name = who(key);
-    let status = '', body = '';
-    if (w) {
-      status = w.pending ? '<span class="wd-pill" data-kind="pending">待代入正文</span>'
-        : w.from === 'story' ? '<span class="wd-pill" data-kind="story">正文换装同步</span>'
-          : '<span class="wd-pill" data-kind="done">已带入正文</span>';
-      const chips = (w.pieces || []).map((p, idx) => {
-        const removableId = p.itemId || (w.items?.length === w.pieces?.length ? w.items[idx] : '');
-        return `<span class="wd-chip"><span>${esc(p.name || '衣物')}</span>${removableId ? `<button type="button" data-action="remove-piece" data-id="${esc(removableId)}" aria-label="脱下 ${esc(p.name)}">${icon('close')}</button>` : ''}</span>`;
-      }).join('');
-      body = `<p class="wd-wear-text">${esc(w.text)}</p>
-        ${chips ? `<div class="wd-chips">${chips}</div>` : ''}
-        <div class="wd-wear-foot">
-          <button type="button" class="wd-btn wd-btn-primary" data-action="apply-story">${icon('check')}代入正文</button>
-          <span class="wd-wear-hint">${w.pending ? '下一次生成正文时穿上' : '再点一次可让下次正文重申这套'}</span>
-        </div>`;
-    } else {
-      body = `<p class="wd-wear-empty">还没穿衣服 · 点下面任意衣服直接穿上</p>`;
+  function wearCount(key = owner) {
+    const w = currentWear(key);
+    if (!w || (!w.text && !(w.items || []).length)) return 0;
+    return w.items?.length || w.pieces?.length || 1;
+  }
+
+  function wearFabHtml() {
+    const n = wearCount(), on = n > 0;
+    return `<button type="button" class="wd-fab" data-action="open-wear-fab" data-on="${on ? 1 : 0}" aria-label="${esc(who() + (on ? `已穿 ${n} 件，点击查看` : '还没穿衣服，点击查看'))}">
+      <span class="wd-fab-ic">${icon('hanger')}</span>
+      <span class="wd-fab-badge"${on ? '' : ' hidden'}>${n || 0}</span>
+    </button>`;
+  }
+
+  function wearSheetBodyHtml() {
+    const w = currentWear(), name = who();
+    if (!w || (!w.text && !(w.items || []).length)) {
+      return `<div class="wd-sheet wd-wear-sheet" data-wear-sheet-owner="${esc(owner)}">
+        <div class="wd-wear-empty-box">「${esc(name)}」现在还没穿衣服。<br>关掉这个窗口，点下面的衣服就能直接穿上。</div>
+        <div class="wd-sheet-main-acts"><button type="button" class="primary" data-action="close-wear-sheet">去挑衣服</button></div>
+      </div>`;
     }
-    return `<div class="wd-wear" data-owner-wear="${esc(key)}">
-      <div class="wd-wear-top"><span class="wd-wear-label">正在穿 · ${esc(name)}</span>${status}
-        <span class="wd-wear-tools"><button type="button" class="wd-link-btn" data-action="edit-wear">手改</button>${w ? '<button type="button" class="wd-link-btn wd-muted" data-action="clear-wear">全脱</button>' : ''}</span>
-      </div>${body}
+    const status = w.pending ? '<span class="wd-pill" data-kind="pending">待代入正文</span>'
+      : w.from === 'story' ? '<span class="wd-pill" data-kind="story">正文换装同步</span>'
+        : '<span class="wd-pill" data-kind="done">已带入正文</span>';
+    const pieces = (w.pieces || []).length ? w.pieces : (w.items || []).map(id => ({itemId: id, ...(all.items.find(x => x.id === id) || {}), name: all.items.find(x => x.id === id)?.name || '衣物'}));
+    const list = pieces.map((p, idx) => {
+      const rid = p.itemId || (w.items?.length === pieces.length ? w.items[idx] : '');
+      const found = rid ? all.items.find(x => x.id === rid) : null;
+      const tagLabel = found ? (wdTopKeys(found)[0] || '') : (p.category || '衣物');
+      return `<div class="wd-wear-item-row">
+        <button type="button" class="wd-wear-item-info" ${found ? `data-open-piece="${esc(rid)}"` : 'disabled'}><strong>${esc(p.name || '衣物')}</strong><small>${esc(tagLabel)}${found ? ' ›' : ''}</small></button>
+        ${rid ? `<button type="button" class="wd-wear-item-rm" data-ws-remove="${esc(rid)}" aria-label="脱下 ${esc(p.name || '这件')}">${icon('close')}</button>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="wd-sheet wd-wear-sheet" data-wear-sheet-owner="${esc(owner)}">
+      <div class="wd-wear-sheet-head">${status}
+        <span class="wd-wear-tools"><button type="button" class="wd-link-btn" data-action="edit-wear">手改描述</button><button type="button" class="wd-link-btn wd-muted" data-action="clear-wear">全脱</button></span>
+      </div>
+      ${list ? `<div class="wd-wear-item-list">${list}</div>` : ''}
+      <p class="wd-wear-fulltext">${esc(w.text)}</p>
+      <p class="wd-wear-hint-line">${w.pending ? '下次生成正文时，会自动按这身衣服来写' : w.from === 'story' ? '这身是正文里换上的，已自动同步到这里' : '再点一次「代入正文」可让下次正文重新按这身写'}</p>
+      <div class="wd-sheet-main-acts"><button type="button" class="primary" data-action="apply-story">${icon('check')}代入正文（下次正文穿这身）</button></div>
     </div>`;
   }
 
+  function openWearSheet() {
+    wearSheetDlg?.close();
+    const d = ctx.dialog(`正在穿 · ${who()}`, wearSheetBodyHtml(), {over: true});
+    wearSheetDlg = d;
+    d.onClose(() => { if (wearSheetDlg === d) wearSheetDlg = null; });
+    d.body.addEventListener('click', async e => {
+      const btn = t => e.target.closest(t);
+      if (btn('[data-action="close-wear-sheet"]')) { d.close(); return; }
+      if (btn('[data-action="edit-wear"]')) { editWearText(); return; }
+      if (btn('[data-action="clear-wear"]')) {
+        if (!currentWear()) return;
+        try { await api.clearWardrobeWear(owner); await loadWears(); ctx.notify('已全部脱下'); } catch (err) { ctx.notify(err.message, {error: true}); }
+        return;
+      }
+      if (btn('[data-action="apply-story"]')) { await v.busy(btn('[data-action="apply-story"]'), applyToStory); return; }
+      const rm = btn('[data-ws-remove]');
+      if (rm) { await removeItemsById([rm.dataset.wsRemove]); return; }
+      const openPiece = btn('[data-open-piece]');
+      if (openPiece) { itemSheet(openPiece.dataset.openPiece, {over: true}); }
+    });
+  }
+
   function catsRailHtml() {
-    const pool = peoplePool(owner), groups = wdCategoryGroups(pool, extraCats);
+    const pool = peoplePool(owner), groups = wdCategoryGroups(pool, extraCats), counts = new Map();
+    for (const g of groups) for (const {key, count} of g.keys) counts.set(key, count);
     const item = (key, label, count) => {
       const on = cat === key;
       return `<button type="button" class="wd-cat-btn" data-cat-key="${esc(key)}" aria-pressed="${on}"><span class="wd-cat-name">${esc(label)}</span><span class="wd-cat-count">${count}</span></button>`;
     };
-    return item('', '全部', pool.length) + groups.map(g =>
-      `<div class="wd-cat-group-label">${esc(g.label)}</div>` + g.keys.map(({key, count}) => item(key, key, count)).join('')
-    ).join('') + `<button type="button" class="wd-cat-manage" data-action="manage-cats">${icon('sliders')}<span>管理分类</span></button>`;
+    return item('', '全部', pool.length) + wdOrderedCatKeys(pool, extraCats, catOrder).map(k => item(k, k, counts.get(k) || 0)).join('')
+      + `<button type="button" class="wd-cat-manage" data-action="manage-cats">${icon('sliders')}<span>管理分类</span></button>`;
   }
 
   function subHtml() {
@@ -366,13 +421,30 @@ export function wardrobeApp(ctx) {
       else if (wrap && wrap.querySelector('.wd-dressed-dot') && !has) wrap.querySelector('.wd-dressed-dot').remove();
     }
   }
+  function refreshWearFab() {
+    const cur = v.root.querySelector('.wd-fab');
+    if (!cur) return;
+    const n = wearCount(), on = n > 0;
+    cur.dataset.on = on ? '1' : '0';
+    cur.setAttribute('aria-label', `${who()}${on ? `已穿 ${n} 件，点击查看` : '还没穿衣服，点击查看'}`);
+    const badge = cur.querySelector('.wd-fab-badge');
+    if (badge) { badge.textContent = String(n || 0); badge.hidden = !on; }
+  }
   function refreshWearUI() {
-    const slot = v.root.querySelector('[data-wear-slot]');
-    if (slot) slot.innerHTML = wearCardHtml();
+    refreshWearFab();
+    if (wearSheetDlg?.live) wearSheetDlg.body.innerHTML = wearSheetBodyHtml();
     syncCardMarks();
+  }
+  function refreshCatsRail() {
+    const rail = v.root.querySelector('.wd-cats');
+    if (!rail) return;
+    const top = rail.scrollTop;
+    rail.innerHTML = catsRailHtml();
+    rail.scrollTop = top;
   }
   function refreshMultiUI() {
     syncCardMarks();
+    v.root.classList.toggle('wd-multi-on', !!(multi || picked.size));
     const bar = v.root.querySelector('[data-bar-slot]');
     if (bar) bar.innerHTML = selectBarHtml();
     const mt = v.root.querySelector('[data-action="toggle-multi"]');
@@ -399,7 +471,6 @@ export function wardrobeApp(ctx) {
           </div>
         </div>
         ${peopleHtml(list)}
-        <div data-wear-slot>${wearCardHtml()}</div>
       </div>
       <div class="wd-body">
         <aside class="wd-cats" data-keep-scroll="wd-cats" aria-label="衣服分类">${catsRailHtml()}</aside>
@@ -413,7 +484,9 @@ export function wardrobeApp(ctx) {
           <div class="wd-grid-scroll" data-keep-scroll="wd-grid"><div data-grid-slot>${gridHtml()}</div></div>
         </section>
       </div>
-      <div data-bar-slot>${selectBarHtml()}</div>`);
+      <div data-bar-slot>${selectBarHtml()}</div>
+      ${wearFabHtml()}`);
+    v.root.classList.toggle('wd-multi-on', !!(multi || picked.size));
     scheduleThumbs();
   }
   const catsRailKeys = () => wdCategoryGroups(peoplePool(owner), extraCats).flatMap(g => g.keys.map(x => x.key));
@@ -535,14 +608,14 @@ export function wardrobeApp(ctx) {
       <p class="wd-sheet-hint">这里写的是${name}此刻穿在身上的衣服，保存后下一次生成正文会按这段文字穿。</p>
       ${field('穿着描述', textArea('wearText', w?.text || '', `rows="5" maxlength="${WARDROBE_LIMITS.wear}" placeholder="例如：米白色针织开衫配深棕百褶裙，脚踩黑色乐福鞋……"`))}
       <div class="actions"><button type="button" class="primary" data-action="save-wear-text">保存并代入正文</button></div>
-    </div>`);
+    </div>`, {over: true});
     d.body.addEventListener('click', async e => {
       if (!e.target.closest('[data-action=save-wear-text]')) return;
       const text = d.body.querySelector('[data-field=wearText]').value.trim();
       if (!text) { ctx.notify('写一下穿了什么', {error: true}); return; }
       try {
-        const sameText = w && w.text.trim() === text;
-        await api.setWardrobeWear({owner, text, items: sameText ? w.items : [], pieces: sameText ? w.pieces : [], from: 'phone'});
+        // 微调文字时保留已挂的单品关联，角标数字与卡片「已穿」标记不丢；想清空可用「全脱」
+        await api.setWardrobeWear({owner, text, items: w?.items || [], pieces: w?.pieces || [], from: 'phone'});
         d.close();
         await loadWears();
         ctx.notify('已更新，下一次正文自动代入');
@@ -786,7 +859,7 @@ export function wardrobeApp(ctx) {
   }
 
   // ---------- 新建/编辑一件衣服（同一张干净表单） ----------
-  function itemSheet(id, {wantShared = true, pin = null} = {}) {
+  function itemSheet(id, {wantShared = true, pin = null, over = false} = {}) {
     const old = id ? all.items.find(x => x.id === id) : null;
     if (id && !old) return;
     const initialTop = old ? wdTopKeys(old)[0] : (pin?.cat || cat || '甜系');
@@ -828,7 +901,7 @@ export function wardrobeApp(ctx) {
         ${api.wardrobeDrawItem ? `<button type="button" class="wd-link-btn" data-action="item-draw">${old.photoId ? '重画平铺图' : '画衣服图'}</button>` : ''}
         <button type="button" class="wd-link-btn wd-danger" data-action="item-delete">移出衣柜</button>
       </div>` : ''}
-    </div>`);
+    </div>`, {over});
 
     const gallery = mountPhotoGallery(d, {
       initial: initialPhotos, alt: old?.name || '衣物照片', addLabel: '添加正面/背面图',
@@ -972,22 +1045,49 @@ export function wardrobeApp(ctx) {
     });
   }
 
-  // ---------- 分类管理（新建 / 整体改名 / 移除大类） ----------
+  // ---------- 分类管理（排序 / 新建 / 整体改名 / 移除大类） ----------
   function manageCatsSheet() {
     const drawList = () => {
-      const groups = wdCategoryGroups(peoplePool(owner), extraCats);
-      const rows = groups.flatMap(g => g.keys.map(({key, count}) => ({...g, key, count, label: g.label})));
-      d.body.querySelector('[data-cats-list]').innerHTML = rows.map(r => `<div class="wd-cat-row">
-        <div class="wd-cat-row-main"><strong>${esc(r.key)}</strong><small>${esc(r.label)} · ${r.count} 件</small></div>
-        <button type="button" class="wd-link-btn" data-rename-cat="${esc(r.key)}">改名</button>
-        <button type="button" class="wd-link-btn wd-danger" data-remove-cat="${esc(r.key)}">移除</button>
+      const pool = peoplePool(owner), counts = new Map(), styleMap = new Map();
+      for (const g of wdCategoryGroups(pool, extraCats)) for (const {key, count} of g.keys) { counts.set(key, count); styleMap.set(key, g.label); }
+      const keys = wdOrderedCatKeys(pool, extraCats, catOrder);
+      d.body.querySelector('[data-cats-list]').innerHTML = keys.map((key, i) => `<div class="wd-cat-row" data-row-cat="${esc(key)}">
+        <span class="wd-cat-idx">${i + 1}</span>
+        <div class="wd-cat-row-main"><strong>${esc(key)}</strong><small>${esc(styleMap.get(key) || '')} · ${counts.get(key) || 0} 件</small></div>
+        <span class="wd-cat-moves">
+          <button type="button" class="wd-cat-move" data-move-cat="${esc(key)}" data-dir="-1" aria-label="上移 ${esc(key)}" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+          <button type="button" class="wd-cat-move" data-move-cat="${esc(key)}" data-dir="1" aria-label="下移 ${esc(key)}" ${i === keys.length - 1 ? 'disabled' : ''}>${icon('down')}</button>
+        </span>
+        <button type="button" class="wd-link-btn" data-rename-cat="${esc(key)}">改名</button>
+        <button type="button" class="wd-link-btn wd-danger" data-remove-cat="${esc(key)}">移除</button>
       </div>`).join('') || '<p class="wd-sheet-hint">还没有分类，点右上角 ＋ 新建一个。</p>';
+      const resetBtn = d.body.querySelector('[data-reset-cat-order]');
+      if (resetBtn) resetBtn.disabled = !catOrder.length;
     };
-    const d = ctx.dialog('管理分类', `<div class="wd-sheet"><p class="wd-sheet-hint">这里直接管理你已经分好的大类（风格 10 类和单品配饰等）。「移除」只是把衣服从这个大类里拿出来，<strong>不会删除衣服</strong>。</p>
-      <div class="wd-cats-list" data-cats-list></div></div>`, {add: '新建大类', over: true});
+    const d = ctx.dialog('管理分类与排序', `<div class="wd-sheet">
+      <p class="wd-sheet-hint">点 <strong>↑ / ↓</strong> 调整大类顺序，左边分类栏<strong>立即跟着变</strong>（风格、单品配饰可以混在一起排）。「移除」只是把衣服拿出这个大类，<strong>不会删除衣服</strong>。</p>
+      <div class="wd-cats-list" data-cats-list></div>
+      <div class="wd-cat-order-foot"><button type="button" class="wd-btn" data-reset-cat-order>恢复默认顺序</button></div>
+    </div>`, {add: '新建大类', over: true});
     const reloadAfter = async msg => { await load(); if (d.live) drawList(); render(); ctx.notify(msg); };
 
     d.body.addEventListener('click', async e => {
+      const mv = e.target.closest('[data-move-cat]');
+      if (mv) {
+        const key = mv.dataset.moveCat, dir = Number(mv.dataset.dir) || 0;
+        const keys = wdOrderedCatKeys(peoplePool(owner), extraCats, catOrder);
+        const from = keys.indexOf(key), to = from + dir;
+        if (from < 0 || to < 0 || to >= keys.length) return;
+        [keys[from], keys[to]] = [keys[to], keys[from]];
+        catOrder = keys; saveCatOrder();
+        drawList(); refreshCatsRail();
+        return;
+      }
+      if (e.target.closest('[data-reset-cat-order]')) {
+        catOrder = []; saveCatOrder();
+        drawList(); refreshCatsRail(); ctx.notify('已恢复默认顺序');
+        return;
+      }
       const rn = e.target.closest('[data-rename-cat]')?.dataset.renameCat, rm = e.target.closest('[data-remove-cat]')?.dataset.removeCat;
       if (rn) {
         const nd = ctx.dialog('分类改名', `<div class="wd-sheet">${field('新名称', input('catNewName', rn, 'text', 'maxlength="20" required'))}<div class="actions"><button type="button" class="primary" data-action="ok">保存</button></div></div>`, {over: true});
@@ -1000,6 +1100,7 @@ export function wardrobeApp(ctx) {
             const ix = extraCats.indexOf(rn);
             if (ix >= 0) extraCats[ix] = name;
             saveExtraCats();
+            if (catOrder.length) { catOrder = catOrder.map(k => k === rn ? name : k); saveCatOrder(); }
             if (cat === rn) cat = name;
             nd.close(); await reloadAfter('分类已改名');
           } catch (error) { ctx.notify(error.message, {error: true}); }
@@ -1010,6 +1111,7 @@ export function wardrobeApp(ctx) {
           await api.editWardrobeBucket({old: rm, remove: true});
           const ix = extraCats.indexOf(rm);
           if (ix >= 0) { extraCats.splice(ix, 1); saveExtraCats(); }
+          if (catOrder.includes(rm)) { catOrder = catOrder.filter(k => k !== rm); saveCatOrder(); }
           if (cat === rm) { cat = ''; sub = ''; }
           await reloadAfter('分类已移除，衣服都还在');
         } catch (error) { ctx.notify(error.message, {error: true}); }
@@ -1032,7 +1134,7 @@ export function wardrobeApp(ctx) {
   async function wardrobeMenu() {
     const detailState = await api.wardrobeStorySettings?.().catch(() => null);
     const key = await menu(ctx, '衣柜设置与工具', [
-      {key: 'cats', icon: 'sliders', label: '管理分类（新建 / 改名 / 移除）'},
+      {key: 'cats', icon: 'sliders', label: '管理分类与排序（新建 / 改名 / 移除）'},
       {key: 'detail', icon: 'edit', label: detailState?.enabled ? '正文换装：详细单品记录（已开）' : '正文换装：详细单品记录（未开）', note: '开启后正文换装会按单品拆分记录'},
       {key: 'pack', icon: 'import', label: '导入 / 导出衣柜包'},
       {key: 'help', icon: 'book', label: '使用说明'},
@@ -1078,6 +1180,7 @@ export function wardrobeApp(ctx) {
     const action = el.dataset.action;
     if (el.dataset.owner) {
       owner = el.dataset.owner;
+      wearSheetDlg?.close();
       multi = false; picked.clear();
       if (cat && sub && !wdSubCounts(peoplePool(owner), cat).has(sub)) sub = '';
       render();
@@ -1100,6 +1203,7 @@ export function wardrobeApp(ctx) {
       case 'add': addSheet(); break;
       case 'menu': await wardrobeMenu(); break;
       case 'manage-cats': manageCatsSheet(); break;
+      case 'open-wear-fab': openWearSheet(); break;
       case 'clear-search': query = ''; render(); break;
       case 'toggle-multi': multi = !multi; if (!multi) picked.clear(); refreshMultiUI(); break;
       case 'pick-cancel': multi = false; picked.clear(); refreshMultiUI(); break;
