@@ -1130,3 +1130,57 @@ dialog.stip-replace-dialog {
   font-size: 12px !important;
   font-weight: 500 !important;
 }
+
+
+/* ---------- v4.9.22 去掉手机圆角与机身外框，直角铺满整个窗口 ---------- */
+html:root[data-skin][data-theme] .stage,
+html:root[data-skin][data-theme] .stage:has(.screen[data-view=app] .view.chat-mode:not([hidden])) {
+  padding: 0 !important;
+}
+html:root[data-skin][data-theme] .stage-bar,
+html:root[data-skin][data-theme] .stage-bar[data-draggable] {
+  max-width: none !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 0 !important;
+  background: var(--card) !important;
+  color: var(--ink2) !important;
+  box-shadow: none !important;
+  border-bottom: 0.5px solid var(--line) !important;
+  text-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+html:root[data-skin][data-theme] .stage-bar .close,
+html:root[data-skin][data-theme] .stage-bar .info,
+html:root[data-skin][data-theme] .stage-bar .size-button {
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html:root[data-skin][data-theme] .stage-bar .close { width: 28px !important; height: 26px !important; border-radius: 7px !important; }
+html:root[data-skin][data-theme] .stage-bar .info { width: 24px !important; height: 24px !important; min-width: 24px !important; border-radius: 50% !important; font-size: 12px !important; }
+html:root[data-skin][data-theme] .device,
+html:root[data-skin][data-theme][data-floating] .device,
+html:root[data-skin][data-theme]:not([data-floating]) .device {
+  width: 100% !important;
+  max-width: none !important;
+  flex: 1 1 auto !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root[data-skin][data-theme] .screen,
+html:root[data-skin][data-theme] .device .screen {
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html:root[data-skin][data-theme] .power-key { display: none !important; }

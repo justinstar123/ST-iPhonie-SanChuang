@@ -700,6 +700,51 @@ function escapeAttribute(value) {
         .replaceAll('>', '&gt;');
 }
 
+
+function setupPersonaTabs(root) {
+    const scroller = root?.querySelector('.pf-scroll');
+    if (!scroller) return;
+    const makePanel = (key, nodes, hidden) => {
+        const panel = document.createElement('div');
+        panel.className = 'pf-tab-panel';
+        panel.dataset.pfPanel = key;
+        panel.hidden = hidden;
+        for (const node of nodes) if (node) panel.appendChild(node);
+        return panel;
+    };
+    // 主功能在前：创作（模式与参数）、栏目（勾选+模板）、结果；资料、API 与历史放后面。
+    // 先把所有节点引用一次取齐，避免边挪进未挂载容器边 querySelector 找不到子节点
+    const workEl = root.querySelector('#pf-work');
+    const contentEl = root.querySelector('#pf-content-details');
+    const templateEl = root.querySelector('#pf-template-area');
+    const resultEl = root.querySelector('#pf-result-card');
+    const sourceWrap = root.querySelector('#pf-source');
+    const apiEl = root.querySelector('.pf-api-card');
+    const workPanel = makePanel('work', [workEl], false);
+    const sectionsPanel = makePanel('sections', [contentEl, templateEl], true);
+    const resultPanel = makePanel('result', [resultEl], true);
+    const sourcePanel = makePanel('source', [sourceWrap], true);
+    const apiPanel = makePanel('api', [apiEl], true);
+    scroller.replaceChildren(workPanel, sectionsPanel, resultPanel, sourcePanel, apiPanel);
+}
+
+function switchPersonaTab(tab) {
+    const root = state.overlay;
+    if (!root) return;
+    const names = ['work', 'sections', 'result', 'source', 'api'];
+    if (!names.includes(tab)) tab = 'work';
+    root.querySelectorAll('.pf-tab-panel').forEach(panel => {
+        panel.hidden = panel.dataset.pfPanel !== tab;
+    });
+    root.querySelectorAll('.pf-section-nav [data-pf-tab]').forEach(button => {
+        const on = button.dataset.pfTab === tab;
+        button.classList.toggle('is-active', on);
+        button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const scroller = root.querySelector('.pf-scroll');
+    if (scroller) scroller.scrollTop = 0;
+}
+
 function createStaticUi() {
     if (document.getElementById('pf-overlay')) return;
 
@@ -718,13 +763,13 @@ function createStaticUi() {
                 <button class="pf-icon-button" id="pf-close" type="button" aria-label="关闭"><span class="pf-close-glyph" aria-hidden="true"></span></button>
             </header>
 
-            <nav class="pf-section-nav" aria-label="生成器分区">
-                <button type="button" data-pf-jump="pf-source">资料</button>
-                <button type="button" data-pf-jump="pf-work">创作</button>
-                <button type="button" data-pf-jump="pf-template-area">模板</button>
-                <button type="button" data-pf-jump="pf-content-details">栏目</button>
-                <button type="button" data-pf-jump="pf-result-card">结果</button>
-                <button type="button" id="pf-open-history" aria-haspopup="dialog">历史</button>
+            <nav class="pf-section-nav" aria-label="功能分类标签" role="tablist">
+                <button type="button" data-pf-tab="work" class="is-active" role="tab" aria-selected="true">创作</button>
+                <button type="button" data-pf-tab="sections" role="tab" aria-selected="false">栏目</button>
+                <button type="button" data-pf-tab="result" role="tab" aria-selected="false">结果</button>
+                <button type="button" data-pf-tab="source" role="tab" aria-selected="false">资料</button>
+                <button type="button" data-pf-tab="api" role="tab" aria-selected="false">API</button>
+                <button type="button" id="pf-open-history" class="pf-nav-history" aria-haspopup="dialog">历史</button>
             </nav>
             <div class="pf-scroll">
                 <div class="pf-source-layout" id="pf-source" tabindex="-1">
@@ -906,7 +951,7 @@ function createStaticUi() {
                             <small id="pf-reference-greeting-status">优先读取当前聊天正在显示的第一条角色开场白；没有时读取角色卡默认开场白，不读取后续聊天。</small>
                         </span>
                     </label>
-                    <button type="button" class="pf-content-jump" id="pf-jump-content">↓ 选择生成内容（可勾选）</button>
+                    <button type="button" class="pf-content-jump" id="pf-jump-content">选择生成栏目 →</button>
 
                     <div id="pf-directed-fields" class="pf-directed-fields" hidden>
                         <div class="pf-grid pf-grid-2">
@@ -1113,6 +1158,7 @@ function createStaticUi() {
     state.overlay = overlay;
     state.panel = overlay.querySelector('.pf-modal');
 
+    setupPersonaTabs(overlay);
     renderSectionOptions();
     bindUiEvents();
 }
@@ -2153,16 +2199,12 @@ function bindUiEvents() {
     root.querySelector('#pf-reroll-names')?.addEventListener('click', rerollNames);
     root.querySelector('#pf-cancel')?.addEventListener('click', cancelGeneration);
     root.querySelector('.pf-section-nav').addEventListener('click', event => {
-        const button = event.target.closest('[data-pf-jump]');
+        const button = event.target.closest('[data-pf-tab]');
         if (!button) return;
-        const section = document.getElementById(button.dataset.pfJump);
-        section.scrollIntoView({ block: 'start' });
-        section.focus({ preventScroll: true });
+        switchPersonaTab(button.dataset.pfTab);
     });
     root.querySelector('#pf-jump-content')?.addEventListener('click', () => {
-        const content = root.querySelector('#pf-content-details');
-        content?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        root.querySelector('[data-section-id]')?.focus({ preventScroll: true });
+        switchPersonaTab('sections');
     });
     root.querySelector('#pf-book-search').addEventListener('input', () => {
         renderWorldBookList();
@@ -2391,13 +2433,13 @@ function updateModeUi(mode = currentMode()) {
         extraInput.placeholder = '例如：保留全部设定，减少机械感，加强与当前角色的关系逻辑';
         root.querySelector('#pf-content-title').textContent = '优化后栏目（可勾选）';
         root.querySelector('#pf-content-description').textContent = '原文会整理到这些栏目，缺失的会适度补全。';
-        root.querySelector('#pf-jump-content').textContent = '↓ 选择优化后的栏目（可勾选）';
+        root.querySelector('#pf-jump-content').textContent = '选择优化后的栏目 →';
     } else {
         extraLabel.innerHTML = '附加要求 <small>随机模式也可填写</small>';
         extraInput.placeholder = '例如：不要贵族、偏日常、年龄30岁左右';
         root.querySelector('#pf-content-title').textContent = '生成内容（可勾选）';
         root.querySelector('#pf-content-description').textContent = '勾选要生成的栏目。';
-        root.querySelector('#pf-jump-content').textContent = '↓ 选择生成内容（可勾选）';
+        root.querySelector('#pf-jump-content').textContent = '选择生成栏目 →';
     }
 
     const personaBookNote = root.querySelector('#pf-persona-book-note');
@@ -4010,6 +4052,7 @@ async function generatePersona() {
     }
 
     state.generating = true;
+    switchPersonaTab('result');
     const generationId = ++state.generationEpoch;
     // 二创：重新生成时作废还在画的旧头像
     avatarDrawEpoch++;
@@ -4320,8 +4363,8 @@ function bindHistoryUi(root) {
                 saveSettings();
                 dialog.close();
                 displayHistoryRecord(record);
+                switchPersonaTab('result');
                 root.querySelector('#pf-result-card').focus({ preventScroll: true });
-                root.querySelector('#pf-result-card').scrollIntoView({ block: 'start' });
             };
             const del = document.createElement('button');
             del.type = 'button';
@@ -4649,15 +4692,10 @@ function formatStreamStatus(info = {}, value = '') {
 
 function scrollStreamingResultIntoView() {
     const root = state.overlay;
-    const scroller = root?.querySelector('.pf-scroll');
-    const card = root?.querySelector('#pf-result-card');
-    if (!scroller || !card) return;
-    const targetTop = Math.max(0, card.offsetTop - scroller.offsetTop - 12);
-    try {
-        scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
-    } catch {
-        scroller.scrollTop = targetTop;
-    }
+    if (!root) return;
+    switchPersonaTab('result');
+    const scroller = root.querySelector('.pf-scroll');
+    if (scroller) scroller.scrollTop = 0;
 }
 
 function setStreamingPreview(text = '', info = {}) {

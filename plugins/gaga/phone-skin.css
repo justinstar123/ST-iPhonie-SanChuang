@@ -679,3 +679,60 @@
 .view[data-app=gaga] .pf-book-row {
   border-radius: 8px !important;
 }
+
+
+/* ---------- v4.9.22 分类标签页（创作 / 栏目 / 结果 / 资料 / API + 历史） ---------- */
+.view[data-app=gaga] .pf-section-nav {
+  margin: 2px 12px 6px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  overflow: visible !important;
+  border-radius: 9px !important;
+  background: var(--ios-fill, rgba(118,118,128,.12)) !important;
+}
+.view[data-app=gaga] .pf-section-nav button[data-pf-tab],
+.view[data-app=gaga] .pf-section-nav #pf-open-history {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 28px !important;
+  padding: 4px 2px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--ink2) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  text-align: center !important;
+}
+.view[data-app=gaga] .pf-section-nav #pf-open-history {
+  flex: 0 0 auto !important;
+  padding: 4px 8px !important;
+}
+.view[data-app=gaga] .pf-section-nav button[data-pf-tab].is-active {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14) !important;
+}
+.view[data-app=gaga] .pf-scroll {
+  display: grid !important;
+  align-content: start !important;
+  gap: 10px !important;
+  padding: 4px 12px 14px !important;
+}
+.view[data-app=gaga] .pf-tab-panel {
+  display: grid !important;
+  gap: 10px !important;
+  align-content: start !important;
+  min-width: 0;
+}
+.view[data-app=gaga] .pf-tab-panel[hidden] {
+  display: none !important;
+}
+.view[data-app=gaga] .pf-source-layout {
+  display: block !important;
+}

@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.21';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.22';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.21';
+import {APPS, HOME, SLOT, TTS_APP_IDS} from './apps.js?v=4.9.22';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -17,7 +17,6 @@ import {installFastScroll} from './fast-scroll.js';
 import {installKeyboardRoom} from './keyboard.js?v=20261229a';
 import {bindNativeSelects} from './popup-select.js';
 import {grow, launch, nudge, within, visible, islandIn, moving} from './carry.js';
-import {todayPage} from './today.js?v=4.9.21';
 import {silencePlayer} from '../core/silence-player.js?v=20261229c';
 import {thumbBlob} from './thumbs.js';
 import {inertController} from './inert.js';
@@ -30,10 +29,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.21').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.21').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.21').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.22').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.22').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.22').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.21').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.22').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -59,14 +58,14 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: ['wardrobe.css?v=4.9.21', true],
-  generator: ['generator.css?v=4.9.21', false],
-  gaga: [['../plugins/gaga/style.css', false], ['../plugins/gaga/phone-skin.css?v=4.9.21', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=4.9.21', false],
-  store: ['appstore.css?v=4.9.21', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.21', false],
-  baibai: ['../plugins/r3/phone-skin.css?v=4.9.21', false],
-  wings: ['../plugins/bcw/phone-skin.css?v=4.9.21', false],
+  wardrobe: ['wardrobe.css?v=4.9.22', true],
+  generator: ['generator.css?v=4.9.22', false],
+  gaga: [['../plugins/gaga/style.css?v=4.9.22', false], ['../plugins/gaga/phone-skin.css?v=4.9.22', false]],
+  probe: ['../plugins/probe/phone-skin.css?v=4.9.22', false],
+  store: ['appstore.css?v=4.9.22', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.22', false],
+  baibai: ['../plugins/r3/phone-skin.css?v=4.9.22', false],
+  wings: ['../plugins/bcw/phone-skin.css?v=4.9.22', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -88,7 +87,7 @@ const APP_STYLES = {
 const APP_STYLE_TIMEOUT_MS = 2500;
 const APP_STYLE_RETRY_MS = 2000;
 const APP_STYLE_STATE = new WeakMap();
-const IOS_THEME_HREF = 'ios-theme.css?v=4.9.21';
+const IOS_THEME_HREF = 'ios-theme.css?v=4.9.22';
 /** iOS 总皮肤始终放在 <head> 最后，确保后插入的 App/插件样式不会把它顶回圆润风。 */
 function keepIosThemeLast(doc) {
   const head = doc?.head;
@@ -210,7 +209,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   }
   win.addEventListener('scroll', resetRootScroll, {signal, passive: true});
   doc.addEventListener('focusout', e => { if (typing(e.target)) win.requestAnimationFrame(resetRootScroll); }, {signal});
-  let today = null;
   const media = win.matchMedia('(prefers-color-scheme: dark)'), motion = win.matchMedia('(prefers-reduced-motion: reduce)');
   let panelVisible = true, active = null, opening = null, locked = false, sheet = null, disposed = false, wanted = null;
   const isVisible = name => !disposed && panelVisible && !doc.hidden && ((active === name && !locked) || opening === name);
@@ -231,7 +229,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
           <span class="safe-probe" aria-hidden="true"></span>
           <button class="island" data-system="island" aria-label="打开听取"><span class="island-avatar"></span><span class="island-title"></span><span class="island-wave" hidden>${wave}</span><span class="camera"></span></button>
           <div class="island-card" role="dialog" aria-label="正在播放" hidden><div class="ic-head"><span class="ic-avatar"></span><div><strong data-playing-speaker></strong><small data-playing-message></small></div><span class="island-wave ic-wave">${wave}</span></div><div class="ic-actions"><button data-system="toggle" aria-label="暂停或继续"></button><button data-system="stop" aria-label="停止播放">${icon('stop', true)}</button></div></div>
-          <main class="home"><div class="today-veil" aria-hidden="true"></div>
+          <main class="home">
             <button class="home-close" data-system="close" aria-label="返回酒馆">${icon('close')}</button>
             <div class="home-pages"></div>
             <div class="home-foot"><div class="dots" aria-hidden="true"></div>
@@ -324,11 +322,10 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     inert.set(lockscreen, !locked || !!sheet);
     syncStill();
   }
-  // The wallpaper stands still under a sheet and while 今天 is in (phone.css). Marked on the screen rather than found
+  // The wallpaper stands still under a sheet (phone.css). Marked on the screen rather than found
   // with .screen:has(…), which made the browser restyle the whole screen on every element added or taken out inside.
   function syncStill() {
     screen.toggleAttribute('data-under-sheet', !!sheet);
-    screen.toggleAttribute('data-today-in', home.hasAttribute('data-today-in'));
   }
 
   // ---------- Sheets ----------
@@ -690,12 +687,10 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     active = null;
     home.hidden = false;
     syncWallpaper();
-    if (todayDirty) { todayDirty = false; todayLater(); }
     screen.dataset.view = 'home';
-    placeHome();
     syncInert();
-    if (immediate) { frame.hidden = true; today?.leave(); const pagesEl = $('.home-pages'); pagesEl.scrollLeft = pagesEl.clientWidth; homeIn(); return; }
-    if (!leaving) { frame.hidden = true; today?.leave(); const pagesEl = $('.home-pages'); pagesEl.scrollTo({left: pagesEl.clientWidth, behavior: moving(win) ? 'smooth' : 'auto'}); return; }
+    if (immediate) { frame.hidden = true; const pagesEl = $('.home-pages'); pagesEl.scrollLeft = 0; homeIn(); return; }
+    if (!leaving) { frame.hidden = true; const pagesEl = $('.home-pages'); pagesEl.scrollTo({left: 0, behavior: moving(win) ? 'smooth' : 'auto'}); return; }
     // Back into what it came out of, or its own icon on the page showing; else it sinks away in the middle.
     const target = [openedFrom, iconOf(leaving)].find(el => el?.isConnected && visible(within(el, frame)));
     const shrink = target ? launch(win, screen, frame, target, {back: true, home, ...(was || {})}) : null;
@@ -713,23 +708,11 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     carrying = [sink, back];
     sink.finished.then(() => { if (carrying[0] !== sink) return; if (!active) frame.hidden = true; sink.cancel(); delete screen.dataset.carrying; carrying = []; }, () => {});
   }
-  /** The first app page shows first, the first time the home screen can be seen (not while an app hides it); 今天 is a swipe to the right. */
-  let placed = false;
-  function placeHome() { const el = $('.home-pages'); if (placed || !today || home.hidden || !el.clientWidth) return; el.scrollLeft = el.clientWidth; placed = true; }
   // The dots and the dock float over the bottom of the pages: the app pages keep their height clear.
   const foot = $('.home-foot'), footRoom = () => { if (foot.offsetHeight) home.style.setProperty('--home-foot', foot.offsetHeight + 'px'); };
   if (win.ResizeObserver) { const watch = new win.ResizeObserver(footRoom); watch.observe(foot); signal.addEventListener('abort', () => watch.disconnect()); }
-  // The phone may open hidden (a closed panel): placed when it first has a size.
-  if (win.ResizeObserver) { const watch = new win.ResizeObserver(() => { placeHome(); if (placed) watch.disconnect(); }); watch.observe($('.home-pages')); signal.addEventListener('abort', () => watch.disconnect()); }
-  /** The app page showing (0: the first), 今天 not counted; -1 on 今天. */
-  function pageNow() { const el = $('.home-pages'); return Math.round(el.scrollLeft / (el.clientWidth || 1)) - (today ? 1 : 0); }
-  let todayTimer = 0, todayDirty = false;
-  function todayLater() {
-    if (home.hidden) { todayDirty = true; win.clearTimeout(todayTimer); todayTimer = 0; return; }
-    todayDirty = false;
-    win.clearTimeout(todayTimer);
-    todayTimer = win.setTimeout(() => run(() => today?.refresh()), 300);
-  }
+  /** The app page showing (0: the first). */
+  function pageNow() { const el = $('.home-pages'); return Math.max(0, Math.round(el.scrollLeft / (el.clientWidth || 1))); }
   // Icons and widgets come in one after another when the home screen appears (not when a badge redraws it).
   let homeTimer = 0;
   function homeIn() {
@@ -864,8 +847,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     const time = TIME_FMT.format(now);
     const date = DATE_FMT.format(now);
     for (const el of mount.querySelectorAll('[data-clock]')) el.textContent = el.dataset.clock === 'date' ? date : time;
-    // The 今天 clock and calendar move on with the minute.
-    if (time !== lastClock) { lastClock = time; today?.paint(['clock', 'calendar']); }
+    lastClock = time;
   }
   const isDark = () => doc.documentElement.dataset.theme === 'dark';
   const customTheme = phone => phone?.customTheme || deriveTheme(DEFAULT_THEME_SOURCE);
@@ -965,17 +947,14 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
       ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div>`
       : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
-    // 今天 (ui/today.js) stays first and is not drawn again; the app pages after it are.
     const pagesEl = $('.home-pages'), made = doc.createElement('template'), coming = [...pagesEl.querySelectorAll('.home-page')].findIndex(p => p.hasAttribute('data-in'));
-    // 重画桌面时留在原来那一页（拖动排版保存后重画不会跳回今天页）。
+    // 重画桌面时留在原来那一页（拖动排版保存后不跳页）。
     const keepPage = pagesEl.children.length ? Math.round(pagesEl.scrollLeft / (pagesEl.clientWidth || 1)) : 0;
     made.innerHTML = pages;
     if (coming >= 0) made.content.children[coming]?.toggleAttribute('data-in', true);
-    pagesEl.replaceChildren(...(today ? [today.root] : []), ...made.content.children);
+    pagesEl.replaceChildren(...made.content.children);
     if (keepPage > 0) pagesEl.scrollLeft = keepPage * (pagesEl.clientWidth || 1);
-    placeHome();
     $('.dots').innerHTML = shown.length > 1 ? shown.map((_, i) => `<i${i === pageNow() ? ' data-on' : ''}></i>`).join('') : '';
-    today?.paint();
     const dockEl = $('.phone-dock');
     dockEl.innerHTML = dockIds.map(appIcon).join('');
     dockEl.hidden = false;
@@ -991,7 +970,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   }
   function paintSilenceUI() {
     renderWidgets('playing');
-    today?.paint?.(['playing']);
     const on = silence.isPlaying();
     for (const tile of mount.querySelectorAll('[data-silence-tile]')) {
       tile.setAttribute('aria-pressed', String(on));
@@ -1078,7 +1056,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
 
   async function appearance(phone) {
     preferences = phone;
-    today?.setList(phone.widgets);
     applyThemeMode();
     const dark = isDark();
     const activeWall = (dark && phone.wallpaperNight) || phone.wallpaper || {kind: 'builtin', key: 'sky'};
@@ -1210,7 +1187,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     if (!on || !state.speaker) closeCard();
     island.setAttribute('aria-label', on ? '查看 ' + state.speaker + ' 的播放状态' : '打开听取');
     renderWidgets('playing');
-    today?.paint(['playing']);
     for (const el of mount.querySelectorAll('[data-playing-speaker]')) el.textContent = state.speaker || '等待播放';
     for (const el of mount.querySelectorAll('[data-playing-message]')) el.textContent = state.line?.translation || state.message || '点击台词开始';
     for (const el of mount.querySelectorAll('[data-system=toggle]')) {
@@ -1304,7 +1280,6 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     for (const el of mount.querySelectorAll('[data-net-label]')) el.textContent = n.label;
     for (const el of mount.querySelectorAll('[data-battery-label]')) el.textContent = b ? `${b.level}%${b.charging ? ' · 充电中' : b.low ? ' · 电量低' : ''}` : '电量未知';
     $('.status-icons').setAttribute('aria-label', `${n.label}，${batteryText}`);
-    today?.paint(['battery']);
   }
   win.addEventListener('online', paintDevice, {signal});
   win.addEventListener('offline', paintDevice, {signal});
@@ -1406,27 +1381,18 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     },
     onError: error => notify(error?.message || '桌面图标位置没保存上', {error: true}),
   });
-  // How far 今天 is in (1: all of it): the wallpaper blurs and the dock and dots go, following the finger.
-  let lastHomePage = -1, lastTodayInto = '', homeScrollRaf = 0;
+  // Update the page dots while swiping between app pages.
+  let lastHomePage = -1, homeScrollRaf = 0;
   $('.home-pages').addEventListener('scroll', e => {
     if (homeScrollRaf) return;
     const box = e.target;
     homeScrollRaf = win.requestAnimationFrame(() => {
       homeScrollRaf = 0;
       if (disposed) return;
-      const w = box.clientWidth || 1, i = pageNow(), into = today ? Math.min(1, Math.max(0, 1 - box.scrollLeft / w)) : 0;
-      const intoStr = into.toFixed(3);
+      const i = Math.min(Math.max(0, pageNow()), Math.max(0, box.children.length - 1));
       if (i !== lastHomePage) {
         lastHomePage = i;
         mount.querySelectorAll('.dots i').forEach((dot, k) => dot.toggleAttribute('data-on', k === i));
-      }
-      if (intoStr !== lastTodayInto) {
-        lastTodayInto = intoStr;
-        home.style.setProperty('--today', intoStr);
-        home.toggleAttribute('data-today', into > .5);
-        home.toggleAttribute('data-today-in', into > .002);
-        syncStill();
-        if (into < .2 && today?.editing) today.leave();
       }
     });
   }, {signal, passive: true});
@@ -1464,11 +1430,9 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       lastPhase = event.phase;
       paintPlayback(event);
     }
-    if (event.type === 'settings') { theme(); renderWidgets(); today?.paint(['cast', 'wallet']); animate(); wallMotion(); quietly(refreshAvatars); views.get('listen')?.onSettings?.(); }
+    if (event.type === 'settings') { theme(); renderWidgets(); animate(); wallMotion(); quietly(refreshAvatars); views.get('listen')?.onSettings?.(); }
     if (event.type === 'phone') run(() => appearance(event.preferences));
-    if (['chat', 'library', 'space', 'journal', 'story'].includes(event.type)) todayLater();
     if (event.type === 'library') {
-      if (event.collection === 'photos') today?.albumChanged();
       if (event.collection === 'cache') { views.get('listen')?.onCacheChange?.(); views.get('chat')?.onCacheChange?.(); }
       const key = ({favorites: 'library', cache: 'library', photos: 'gallery', notes: 'notes', books: 'picbook'})[event.collection];
       if (active === key) run(() => views.get(key)?.refresh());
@@ -1625,8 +1589,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     setAvatarBuiltinConfig({enabled: true, envKey: 'default', textOnly: [], reservedIds: []});
     for (const url of [...assets.values(), wallURL]) if (url) win.URL.revokeObjectURL(url);
     assets.clear(); wallURL = '';
-    win.clearInterval(clockTimer); clockTimer = 0; win.clearTimeout(todayTimer);
-    today?.dispose();
+    win.clearInterval(clockTimer); clockTimer = 0;
     win.clearTimeout(toastTimer);
     win.clearTimeout(openTimer);
     win.clearTimeout(unreadTimer); win.clearTimeout(freshTimer);
@@ -1641,11 +1604,8 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     if (win.stTtsBack) delete win.stTtsBack;
   }
   win.addEventListener('pagehide', dispose, {signal});
-  today = todayPage({doc, win, api, open, confirm, dialog, notify, signal, engineOf, appIcon, playback: () => playback, battery: () => batteryState(battery), silence, toggleSilence: () => toggleSilence(),
-    openThread: (id, from) => { open('chat', undefined, from); withView('chat', v => v.openThread?.(id)); }});
   applyThemeMode();
   renderHome();
-  run(() => today.refresh());
   let clockTimer = 0;
   function syncClockTimer() {
     const want = !disposed && panelVisible && !doc.hidden;
