@@ -521,3 +521,109 @@ export function warmPlugins() {
   // 此时还没拿到 App 的 toast 通知器，先给个只有 doc 的最小上下文；打开 App 后会用真实上下文补上。
   loadOracle({doc: document}).catch(() => {});
 }
+
+// =====================================================================
+//  诊断探针（plugins/probe/）——跑在酒馆主页面（抓的是主聊天的请求），日志窗嵌进 App 页
+// =====================================================================
+let probeLoading = null;
+let probeNs = null;
+let probeAttached = false;
+
+/**
+ * 启动探针（跑在酒馆主页面，和柏宝绘一个道理：只有挂在主页面 window 上才能抓到主聊天的请求）。
+ * 若检测到酒馆里已装的原版探针正在跑（#diag-orb 已存在），走「寄生模式」：
+ * 原版继续负责采集/上报，内置这份只提供日志窗口界面，绝不重复抓包上报（避免给探针加负担）。
+ */
+async function loadProbe(ctx) {
+  installPluginShims(ctx);
+  const top = TOP();
+  if (!top || !top.document) throw Error('探针要跟在酒馆聊天同一个页面里运行，请回到酒馆页面再打开小手机');
+  if (!probeLoading) {
+    probeLoading = (async () => {
+      const td = top.document;
+      // 原版探针启动有约 1.5 秒延迟：先等一小会儿看它会不会出现（最多等 3.2 秒）
+      let sawOrb = !!td.getElementById('diag-orb');
+      for (let i = 0; i < 16 && !sawOrb; i++) {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        sawOrb = !!td.getElementById('diag-orb');
+      }
+      probeAttached = sawOrb;
+      try { top.__diagProbeAttachMode = probeAttached; } catch { /* 忽略 */ }
+      const url = new URL('../plugins/probe/index.js?v=20261229a', import.meta.url).href;
+      const ns = await top.eval(`import(${JSON.stringify(url)})`);
+      probeNs = ns;
+      return ns;
+    })().catch(error => { probeLoading = null; throw error; });
+  }
+  await probeLoading;
+  return probeNs;
+}
+
+export function probeApp(ctx) {
+  const v = pluginShell(ctx, 'probe'), doc = ctx.doc, meta = APPS.probe || APPS.logs;
+  let phase = 'loading', error = '', active = false;
+  const mount = () => v.root.querySelector('[data-plugin-mount]');
+  const topDoc = () => { try { return TOP()?.document || null; } catch { return null; } };
+  const findWin = () => { const td = topDoc(); return (td && td.getElementById('diag-console-win')) || doc.getElementById('diag-console-win') || null; };
+  const inMount = () => { const w = findWin(); return !!w && !!mount()?.contains(w); };
+
+  /** 把日志窗口嵌进 App 页：去掉 open 属性退出浏览器顶层（不调 close()，保留它的刷新定时器），铺满 App 页。 */
+  function embed(w) {
+    if (!w) return false;
+    w.dataset.phoneInline = '1';
+    try { if (w.open) w.removeAttribute('open'); } catch { /* 忽略 */ }
+    w.classList.add('diag-in-phone');
+    w.style.display = 'flex';
+    if (!mount().contains(w)) mount().replaceChildren(w);
+    // 内嵌期间把酒馆页面上的悬浮球临时藏起来：防止点悬浮球 toggle 把内嵌窗口当成失效窗删掉
+    const td = topDoc(), orb = td && td.getElementById('diag-orb');
+    if (orb && orb.dataset.diagPhoneHidden !== '1') { orb.dataset.diagPhoneHidden = '1'; orb.style.visibility = 'hidden'; }
+    v.root.classList.add('plugin-ready');
+    return true;
+  }
+
+  /** 把窗口还回酒馆主页面，恢复成原来的浮动小窗继续显示（内联样式没动过，位置和大小照旧）。 */
+  function detach() {
+    const td = topDoc();
+    const orb = td && td.getElementById('diag-orb');
+    if (orb && orb.dataset.diagPhoneHidden === '1') { delete orb.dataset.diagPhoneHidden; orb.style.visibility = ''; }
+    const w = findWin();
+    if (!w || !w.classList.contains('diag-in-phone') || !td || !td.body) return;
+    delete w.dataset.phoneInline;
+    w.classList.remove('diag-in-phone');
+    try { td.body.append(w); } catch { return; }
+    try { if (!w.open && typeof w.show === 'function') w.show(); } catch { /* 已在显示则忽略 */ }
+    w.style.display = 'flex';
+  }
+
+  async function boot() {
+    phase = 'loading'; error = '';
+    if (!inMount()) mount().innerHTML = stateHtml('probe', 'loading');
+    try {
+      const ns = await loadProbe(ctx);
+      if (!active && phase === 'loading' && !mount().isConnected) return;   // 已被销毁
+      let w = findWin();
+      if (!w) w = ns.probeApi?.ensureInlineWindow();
+      if (!w) w = findWin();
+      if (!w) throw Error('日志窗口没建出来（看看服务端插件是否已开启）');
+      embed(w);
+      phase = 'ready';
+    } catch (e) {
+      phase = 'error'; error = e?.message || String(e || '启动失败');
+      const m = mount(); if (m) m.innerHTML = stateHtml('probe', 'error', error);
+    }
+  }
+
+  v.on('click', '[data-action=retry]', () => boot());
+  v.refresh = () => {
+    if (phase !== 'ready') { if (phase !== 'loading') boot(); return; }
+    if (!inMount()) { const w = findWin(); if (w) embed(w); else boot(); }
+  };
+  v.leave = () => { active = false; detach(); };
+  v.resume = () => { active = true; v.refresh(); };
+  const origDispose = v.dispose;
+  v.dispose = () => { active = false; detach(); origDispose(); };
+  active = true;
+  boot();
+  return v;
+}

@@ -1,0 +1,90 @@
+/* 小手机 · 诊断探针「原生皮肤」（二创）
+ * 把探针的日志窗口（#diag-console-win）嵌进小手机 App 页：铺满整页、正常字号、触控好点的标签。
+ * 离开 App 去掉 .diag-in-phone 后即恢复探针原本的浮动小窗外观（内联样式未被改动）。
+ */
+
+.view[data-app=probe] {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+}
+
+.view[data-app=probe] .plugin-mount {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.view[data-app=probe] .plugin-state {
+  margin: 10px 0 0;
+}
+
+/* 内嵌态：dialog 已退出浏览器顶层（去掉 open 属性），作为普通 flex 子项铺满 App 页 */
+.view[data-app=probe] #diag-console-win.diag-in-phone {
+  position: static !important;
+  inset: auto !important;
+  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #0c0e14 !important;
+  z-index: auto !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-drag,
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-resize {
+  display: none !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-tabs {
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-tab {
+  padding: 5px 14px !important;
+  font-size: 12px !important;
+  border-radius: 7px !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-stage {
+  font-size: 12px !important;
+  padding: 6px 12px !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-bodywrap {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.view[data-app=probe] #diag-console-win.diag-in-phone .dc-body {
+  transform: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  padding: 8px 10px !important;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

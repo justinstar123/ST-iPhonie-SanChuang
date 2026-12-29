@@ -1,11 +1,22 @@
 {
   "schema": 1,
-  "version": "4.8.3",
+  "version": "4.9.0",
   "released": "2026-12-29",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.0",
+      "date": "2026-12-29",
+      "title": "小手机新增「探针」App：直接在小手机里查看诊断日志",
+      "notes": [
+        "桌面最后一页新增「探针」图标（系统自动补位，不影响你原来的图标顺序）：点进去就是实时刷新的日志窗口，有「事件」「控制台」两个页签",
+        "数据和原来的诊断探针完全同源：读的就是服务器上 /api/plugins/diag 的那套日志，不用重复配置",
+        "不重复采集、不加负担：如果酒馆里原版探针正在运行，小手机里只负责把日志窗口显示出来，原版继续采集；如果没装原版，内置探针会自动顶班",
+        "离开这个 App 或收起小手机后，日志窗口会自动回到酒馆页面上继续浮动显示（想单独看也可以点探针悬浮球）"
+      ]
+    },
     {
       "version": "4.8.3",
       "date": "2026-12-29",
@@ -210,7 +221,7 @@
       "name": "小手机本体",
       "kind": "core",
       "desc": "ST-iPhonie 二创版本体；更新它会带上全部内置插件的改良。",
-      "version": "4.8.3",
+      "version": "4.9.0",
       "upstream": "hey8v0/ST-iPhonie",
       "upstreamBaseline": {
         "sha": "928de81",
