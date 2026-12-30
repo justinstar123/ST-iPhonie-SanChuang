@@ -1184,3 +1184,30 @@ html:root[data-skin][data-theme] .device .screen {
   box-shadow: none !important;
 }
 html:root[data-skin][data-theme] .power-key { display: none !important; }
+
+
+/* ---------- v4.9.25 全局修复：删顶部空白状态栏位、删底部小横条、修复切 App 旧页面叠加 ---------- */
+html:root[data-skin][data-theme] .screen .statusbar,
+.screen .statusbar {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .app-nav,
+html:root[data-skin][data-theme][data-floating] .screen .app-nav,
+html:root[data-skin][data-theme]:not([data-floating]) .screen .app-nav {
+  height: calc(env(safe-area-inset-top, 0px) + 46px) !important;
+  min-height: calc(env(safe-area-inset-top, 0px) + 46px) !important;
+  padding: env(safe-area-inset-top, 0px) 10px 0 !important;
+}
+html:root[data-skin][data-theme] .screen .home-indicator,
+.screen .home-indicator {
+  display: none !important;
+}
+html:root[data-skin][data-theme] .screen .island:not([data-active]) {
+  display: none !important;
+}
+/* 框架用 hidden 属性切换页面：任何 App 视图只要 hidden 就必须彻底隐藏（修复衣柜/相册/浏览器/剧情残留叠加） */
+html:root .app-content > .view[hidden],
+html:root .app-window .view[hidden],
+html:root .view[data-app][hidden] {
+  display: none !important;
+}

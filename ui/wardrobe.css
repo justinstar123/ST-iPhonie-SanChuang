@@ -1,8 +1,8 @@
-/* 衣柜 v4.9.24 — 极简衣橱格 + 右下角「正在穿」悬浮球 + 支持自由排序的大类栏。 */
+/* 衣柜 v4.9.25 — 极简衣橱格 + 右下角「正在穿」悬浮球 + 支持自由排序的大类栏。 */
 
 .view[data-app=wardrobe]{
-  display:flex !important;
-  flex-direction:column !important;
+  display:flex;
+  flex-direction:column;
   padding:0 !important;
   overflow:hidden !important;
   background:var(--bg, #f2f2f7) !important;
