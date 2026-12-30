@@ -1211,3 +1211,26 @@ html:root .app-window .view[hidden],
 html:root .view[data-app][hidden] {
   display: none !important;
 }
+
+
+/* ---------- v4.9.27 Dock 底栏图标居中修复（去掉桌面带文字图标预留的 76px 最小高度，消除下方空白带） ---------- */
+html:root[data-skin][data-theme] .screen .phone-dock,
+html:root[data-skin][data-theme][data-theme=dark] .screen .phone-dock {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 11px 10px !important;
+  margin: 0 12px 20px !important;
+  align-items: center !important;
+}
+html:root[data-skin][data-theme] .screen .phone-dock .app-icon {
+  min-height: 0 !important;
+  height: 50px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  justify-content: center !important;
+  align-items: center !important;
+}
+html:root[data-skin][data-theme] .screen .phone-dock .app-badge {
+  top: -4px !important;
+  right: calc(50% - 31px) !important;
+}

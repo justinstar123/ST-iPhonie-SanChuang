@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.26",
+  "version": "4.9.27",
   "released": "2026-12-30",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.27",
+      "date": "2026-12-30",
+      "title": "修复主屏幕底部 Dock 栏图标偏上、底栏偏高的问题",
+      "notes": [
+        "修掉桌面带文字图标预留的 76px 最小高度在 Dock 栏误生效的问题（Dock 里图标不显示文字，多出的高度全堆在图标下方，导致图标顶头、底栏显空）",
+        "4 个底栏图标现在严格垂直居中，底栏厚度收窄为贴合图标的紧凑胶囊，左右边距均匀，未读消息红点/角标位置同步校准到图标右上角"
+      ]
+    },
     {
       "version": "4.9.26",
       "date": "2026-12-30",
