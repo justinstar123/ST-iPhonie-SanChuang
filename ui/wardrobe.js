@@ -476,7 +476,7 @@ export function wardrobeApp(ctx) {
         <aside class="wd-cats" data-keep-scroll="wd-cats" aria-label="衣服分类">${catsRailHtml()}</aside>
         <section class="wd-main">
           <div class="wd-toolbar">
-            <label class="wd-search">${icon('search')}<input type="search" data-field="wd-search" value="${esc(query)}" placeholder="搜索名字或款式" aria-label="搜索衣服" autocomplete="off">${query ? `<button type="button" data-action="clear-search" aria-label="清空搜索">${icon('close')}</button>` : ''}</label>
+            <label class="wd-search">${icon('search')}<input type="search" data-wd-search="1" value="${esc(query)}" placeholder="搜索名字或款式" aria-label="搜索衣服" autocomplete="off">${query ? `<button type="button" data-action="clear-search" aria-label="清空搜索">${icon('close')}</button>` : ''}</label>
             <button type="button" class="wd-multi-btn" data-action="toggle-multi" aria-pressed="${multi}">${multi ? '完成' : '多选'}</button>
           </div>
           <div class="wd-subs" data-sub-slot ${subMarkup ? '' : 'hidden'}>${subMarkup}</div>
@@ -1165,7 +1165,7 @@ export function wardrobeApp(ctx) {
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) v.root.addEventListener(type, e => { if (held?.pid === e.pointerId) cancelHold(); });
 
   v.root.addEventListener('input', e => {
-    if (e.target.dataset?.field !== 'wd-search') return;
+    if (!e.target.matches?.('[data-wd-search]')) return;
     query = e.target.value; limit = PAGE_SIZE;
     refreshGrid(true);
     const label = e.target.closest('.wd-search');

@@ -1,4 +1,4 @@
-/* 衣柜 v4.9.25 — 极简衣橱格 + 右下角「正在穿」悬浮球 + 支持自由排序的大类栏。 */
+/* 衣柜 v4.9.26 — 极简衣橱格 + 右下角「正在穿」悬浮球 + 支持自由排序的大类栏。 */
 
 .view[data-app=wardrobe]{
   display:flex;
@@ -379,3 +379,19 @@
 .wd-cat-order-foot{display:flex;justify-content:center;margin-top:14px;padding-top:12px;border-top:.5px solid var(--line, rgba(60,60,67,.12))}
 .wd-cat-order-foot .wd-btn{background:var(--bg, #f2f2f7) !important;color:var(--accent-btn, #007aff) !important;height:34px;padding:0 16px}
 .wd-cat-order-foot .wd-btn:disabled{opacity:.4;color:var(--ink2, #8e8e93) !important}
+
+
+/* ---------- v4.9.26 修复搜索框双层框（压过全局 input[data-field] 表单样式，含 focus 态） ---------- */
+html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),
+html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search input:focus,
+.view[data-app=wardrobe] .wd-search input {
+  flex: 1 1 auto; min-width: 0 !important; width: auto !important; max-width: 100% !important;
+  min-height: 0 !important; height: 28px !important; max-height: 28px !important;
+  padding: 0 !important; margin: 0 !important;
+  font-size: 12.5px !important; line-height: 1.2 !important;
+  border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; background-color: transparent !important;
+  box-shadow: none !important; outline: none !important;
+  color: var(--ink, #1c1c1e) !important;
+  -webkit-appearance: none !important; appearance: none !important;
+}
