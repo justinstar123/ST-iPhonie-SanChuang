@@ -469,3 +469,227 @@
 .view[data-app=store] .store-actions-row {
   align-items: center;
 }
+
+
+/* ---------- v4.9.28 内置插件更新卡片瘦身 + 扁平折叠 + 升级引导弹窗 ---------- */
+.view[data-app=store] .store-row.store-bi-wrap {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 0;
+}
+.view[data-app=store] .store-bi-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+}
+.view[data-app=store] .store-bi-tt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.view[data-app=store] .store-bi-tt strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.view[data-app=store] .store-bi-tt small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ink2);
+}
+.view[data-app=store] .store-pill.info {
+  flex-shrink: 0;
+  align-self: center;
+  background: color-mix(in srgb, var(--accent-btn, #007aff) 13%, var(--card));
+  color: var(--accent-btn, #007aff);
+  font-weight: 700;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+.view[data-app=store] .store-up-card {
+  width: 100%;
+  padding: 11px 12px 8px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent-btn, #007aff) 7%, var(--card));
+  border: 0.5px solid color-mix(in srgb, var(--accent-btn, #007aff) 20%, transparent);
+}
+.view[data-app=store] .store-up-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.view[data-app=store] .store-up-head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-btn, #007aff);
+}
+.view[data-app=store] .store-up-head span {
+  font-size: 11px;
+  color: var(--ink2);
+  flex-shrink: 0;
+}
+.view[data-app=store] .store-up-safe {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.view[data-app=store] .store-up-cta.primary {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  border-radius: 999px !important;
+  gap: 5px !important;
+  display: inline-flex !important;
+}
+.view[data-app=store] .store-up-cta .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* 扁平折叠条：压掉全局 details/summary 的卡片底框与 40px 最小高度（含 iOS 主题 !important 规则） */
+html:root[data-skin][data-theme] .screen details.store-flat,
+html:root .screen details.store-flat {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 4px 0 0 !important;
+  padding: 0 !important;
+}
+html:root[data-skin][data-theme] .screen details.store-flat summary,
+html:root .screen details.store-flat summary {
+  min-height: 30px !important;
+  padding: 4px 0 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  color: var(--accent-ink, #007aff) !important;
+  display: flex !important;
+  align-items: center !important;
+}
+html:root[data-skin][data-theme] .screen details.store-flat > div.store-flat-body {
+  padding: 2px 0 6px !important;
+}
+.store-cm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.store-cm-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 0;
+  border-top: 0.5px solid var(--line, rgba(60,60,67,.12));
+}
+.store-cm-list li:first-child {
+  border-top: 0;
+}
+.store-cm-meta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink2);
+  font-style: normal;
+}
+.store-cm-meta em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(118,118,128,.14);
+  color: var(--ink2);
+}
+.store-cm-meta em[data-k=fix] { background: rgba(52,199,89,.15); color: #248a3d; }
+.store-cm-meta em[data-k=feat] { background: rgba(0,122,255,.14); color: #007aff; }
+.store-cm-meta em[data-k=opt] { background: rgba(88,86,214,.14); color: #5856d6; }
+.store-cm-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* 升级引导弹窗 */
+.store-guide-safe {
+  margin: 0 0 11px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(52,199,89,.12);
+  color: var(--ink, #1c1c1e);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.store-guide-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink, #1c1c1e);
+}
+.store-guide-steps li + li {
+  margin-top: 8px;
+}
+.store-guide-sub {
+  font-size: 11.5px;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+.store-guide-copied {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0,122,255,.1);
+  color: #007aff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.store-guide-copied[hidden] { display: none !important; }
+.store-guide-copied .icon { width: 15px; height: 15px; flex-shrink: 0; }
+.store-guide-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.store-guide-acts .primary {
+  min-height: 42px !important;
+  font-size: 14px !important;
+  border-radius: 11px !important;
+}
+.store-guide-acts .secondary {
+  min-height: 36px !important;
+  font-size: 12.5px !important;
+  border-radius: 10px !important;
+}
+.store-keep-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.store-keep-list li + li { margin-top: 3px; }
+.store-guide .store-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #007aff;
+}

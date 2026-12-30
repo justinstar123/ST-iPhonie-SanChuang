@@ -1,6 +1,6 @@
 // 应用商城（二创）· 三类更新：
 //   A. 原版扩展（未二改）：扫描酒馆已装扩展，读 manifest 的 GitHub 主页 → 对比原作者最新版本/提交 → 看情况点更新（酒馆 /api/extensions/update）；
-//   B. 内置插件（二改过）：对比原作者上游基线，有新提交时列出「更新了啥」+ 我们的二改保留清单，可复制升级请求给助手适配发版；
+//   B. 内置插件（二创/三创定制过）：对比原作者上游基线，有更新时折叠显示紧凑卡片 + 一步复制引导（发给电脑端 WorkBuddy 合并定制后发版）；
 //      适配后的新版随二创本体更新一起发布（商城「立即更新」）。
 //   C. 全新插件：发现页「安装」装原版到酒馆，「AI 改造」出皮肤草案，「适配给小手机」复制适配请求给助手按 Skill 内置。
 //   · 还有：二创本体版本检查与一键更新、改造 Skill 文档与草稿。
@@ -41,6 +41,27 @@ function cmpVer(a, b) {
   const x = parseVer(a), y = parseVer(b);
   for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
   return 0;
+}
+
+/** 把英文 git 提交前缀（fix:/feat:）和 release vX 噪音翻成好读的标签与正文（供卡片与测试使用）。 */
+export function plainCommitParts(raw) {
+  const orig = String(raw || '').trim();
+  let s = orig, kind = 'other', label = '';
+  const m = s.match(/^(fix|feat|perf|refactor|chore|style|docs|build|ci)(\([^)]*\))?!?:\s*/i);
+  if (m) {
+    const k = m[1].toLowerCase();
+    if (k === 'fix') { kind = 'fix'; label = '修复'; }
+    else if (k === 'feat') { kind = 'feat'; label = '新增'; }
+    else if (k === 'perf' || k === 'refactor') { kind = 'opt'; label = '优化'; }
+    else { kind = 'other'; label = '调整'; }
+    s = s.slice(m[0].length).trim();
+  }
+  const noRel = s.replace(/^release\s+v?[\d.]+\s+(.+)$/i, '$1');
+  if (noRel !== s) s = noRel.trim();
+  if (kind === 'fix' && s.startsWith('修复')) s = s.slice(2).trim();
+  if (kind === 'feat' && (s.startsWith('新增') || s.startsWith('支持'))) s = kind === 'feat' && s.startsWith('新增') ? s.slice(2).trim() : s;
+  if (!label) label = s ? '更新' : '';
+  return {kind, label, text: s || orig || '版本更新'};
 }
 function cleanRepo(input) {
   let s = String(input || '').trim();
@@ -147,7 +168,7 @@ export function storeApp(ctx) {
       date: c.commit?.committer?.date || c.commit?.author?.date || '',
       msg: String(c.commit?.message || '').split('\n')[0].slice(0, 90),
     }));
-    return list.slice(-8).reverse();
+    return {items: list.slice(-10).reverse(), total: Number(data?.total_commits) || list.length};
   }
   async function rawText(repo, branch, path, max = 400000) {
     const rel = String(path).split('/').map(encodeURIComponent).join('/');
@@ -265,7 +286,7 @@ export function storeApp(ctx) {
         const isNew = !!base && !info.sha.startsWith(base);
         const entry = {state: isNew ? 'new' : 'latest', sha: info.sha, date: info.date, msg: info.msg, commits: info.commits};
         if (isNew) {
-          try { entry.diff = await compareCommits(app.upstream, base, info.sha); }
+          try { const cmp = await compareCommits(app.upstream, base, info.sha); entry.diff = cmp.items; entry.totalCommits = cmp.total; }
           catch { /* compare 失败就用最近提交列表 */ }
         }
         upstream[app.id] = entry;
@@ -518,22 +539,83 @@ export function storeApp(ctx) {
     return `<ul class="store-commits">${rows.map(c => `<li>${c.date ? `<span>${esc(fmtDate(c.date))}</span>` : ''}${esc(c.msg)}</li>`).join('')}</ul>`;
   };
 
-  // 二改内置插件的升级请求：复制给助手（我）按 Skill 适配上游，再发版；商城更新只拉已适配的二创版本。
+  const commitsOf = (u = {}) => (Array.isArray(u.diff) && u.diff.length ? u.diff : (Array.isArray(u.commits) ? u.commits : [])).filter(c => c && c.msg);
+
+  function prettyCommitList(list, max = 5) {
+    const rows = commitsOf({diff: list}).slice(0, max);
+    if (!rows.length) return '';
+    return `<ul class="store-cm-list">${rows.map(c => {
+      const p = plainCommitParts(c.msg);
+      return `<li><span class="store-cm-meta">${c.date ? esc(fmtDate(c.date)) : ''}${p.label ? `<em data-k="${esc(p.kind)}">${esc(p.label)}</em>` : ''}</span><span class="store-cm-txt">${esc(p.text)}</span></li>`;
+    }).join('')}</ul>`;
+  }
+
+  function compareUrl(app) {
+    const u = upstream[app.id] || {};
+    const base = String(app.upstreamBaseline?.sha || '').slice(0, 7);
+    return `https://github.com/${app.upstream}/compare/${base}...${String(u.sha || '').slice(0, 8)}`;
+  }
+
+  // 升级指令：复制后发给电脑端 WorkBuddy（具备文件/Git/部署能力的 AI 助手），由它合并上游并保住定制后发版。
   function upgradeRequest(app) {
     const u = upstream[app.id] || {};
     const base = String(app.upstreamBaseline?.sha || '').slice(0, 7);
-    const commits = (u.diff || u.commits || []).slice(0, 6);
+    const commits = commitsOf(u).slice(0, 10);
     const dir = String(app.dir || '').replace(/^plugins\//, '') || app.id;
+    const custom = Array.isArray(app.customizations) ? app.customizations : [];
     return [
-      `请按「内置化改造 Skill」把内置插件「${app.name || app.id}」升级到上游最新，同时保留二改需求：`,
+      `请帮我把小手机二创版里的内置插件「${app.name || app.id}」升级到原版上游最新，并完整保留我二创/三创的定制改动。`,
       `插件目录：iph-src/plugins/${dir}`,
-      `上游仓库：${app.upstream}`,
+      `上游仓库：https://github.com/${app.upstream}`,
       `当前内置基线：${base}${app.upstreamBaseline?.date ? `（${app.upstreamBaseline.date}）` : ''}`,
-      `上游最新：${String(u.sha || '').slice(0, 8)} ${fmtDate(u.date) || ''} ${u.msg || ''}`.trim(),
-      commits.length ? `上游新提交：\n${commits.map(c => `- ${String(c.sha || '').slice(0, 8)} ${fmtDate(c.date) || ''} ${c.msg || ''}`.replace(/\s+/g, ' ').trim()).join('\n')}` : '',
-      (app.customizations || []).length ? `必须保留的二改：\n${app.customizations.map(x => `- ${x}`).join('\n')}` : '',
-      '做法：只合入上游修复/新功能，保留上述二改与 phone-skin.css 皮肤；完成后更新 appstore/registry.json 的版本、upstreamBaseline 与更新说明，发版部署。',
+      `上游最新：${String(u.sha || '').slice(0, 8)} ${fmtDate(u.date) || ''}`.trim(),
+      commits.length ? `上游本次新提交（最新在前，供参考，请以上游代码 diff 为准）：\n${commits.map(c => `- ${String(c.sha || '').slice(0, 8)} ${c.msg || ''}`.replace(/\s+/g, ' ').trim()).join('\n')}` : '',
+      custom.length ? `必须完整保留的定制改动（二创/三创成果，一条都不能丢）：\n${custom.map(x => `- ${x}`).join('\n')}` : '',
+      '要求：对照上游 diff 合入功能修复与新特性，完整保留上述定制与 phone-skin.css 皮肤；完成后更新 appstore/registry.json 的 upstreamBaseline、版本号与更新说明（写清合入了什么、保留了什么），提交推送、部署到服务器并核对线上文件。全部做好后明确回复我「已上线」，我再去小手机商城点「检查更新 → 立即更新」。',
     ].filter(Boolean).join('\n');
+  }
+
+  function flatDetails(summaryText, inner, extraClass = '') {
+    return `<details class="store-flat ${extraClass}"><summary>${esc(summaryText)}</summary><div class="store-flat-body">${inner}</div></details>`;
+  }
+
+  function openUpgradeGuide(app) {
+    const u = upstream[app.id] || {};
+    const custom = Array.isArray(app.customizations) ? app.customizations : [];
+    const cs = commitsOf(u);
+    const total = Number(u.totalCommits) || cs.length;
+    const countTxt = total > cs.length ? `${total} 次（列出最近 ${cs.length} 次）` : `${cs.length} 次`;
+    const html = `<div class="wd-sheet store-guide">
+      <div class="store-guide-safe">不想升级也完全没事：原版出新版只是提醒，<strong>不会自动覆盖</strong>你改过的功能，现在照常使用。</div>
+      <ol class="store-guide-steps">
+        <li>点下方蓝色按钮<strong>「复制升级指令」</strong>（已自动带上你的 ${custom.length} 项定制清单）。</li>
+        <li>切到<strong>电脑上的 WorkBuddy 对话窗口</strong>（就是你平时叫我改代码的这个聊天），按 <strong>Ctrl + V</strong> 粘贴发送给我。<br><span class="store-guide-sub">我负责合并原版新功能、保住你的二创/三创改动并发版。（不用发给小手机里的「助手」App，它只能聊天改不了代码）</span></li>
+        <li>等我回复你<strong>「已上线」</strong>后，回到商城点右上角<strong>「检查更新」</strong>，再点最上面的<strong>「立即更新」</strong>就装好了。</li>
+      </ol>
+      <div class="store-guide-copied" data-up-copied hidden>${icon('check')}<span>已复制！现在去电脑上的 WorkBuddy 对话框按 Ctrl+V 粘贴发送即可。</span></div>
+      <div class="store-guide-acts">
+        <button type="button" class="primary" data-up-copy>${icon('copy')}复制升级指令</button>
+        <button type="button" class="secondary small" data-up-check>我已收到「已上线」，帮我检查更新</button>
+      </div>
+      ${custom.length ? flatDetails(`查看会保留的定制清单（${custom.length} 项）`, `<ul class="store-keep-list">${custom.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+      ${cs.length ? flatDetails(`查看原版改动明细（${countTxt}）`, `${prettyCommitList(cs, 10)}<a class="store-link" href="${esc(compareUrl(app))}" target="_blank" rel="noopener">在 GitHub 查看完整对比</a>`) : ''}
+    </div>`;
+    const d = ctx.dialog(`升级「${app.name || APPS[app.id]?.name || app.id}」`, html, {over: true});
+    d.body.addEventListener('click', async e => {
+      const btn = el => e.target.closest(el);
+      if (btn('[data-up-copy]')) {
+        const b = btn('[data-up-copy]');
+        const ok = await copyText(ctx.win, upgradeRequest(app));
+        if (ok) {
+          b.innerHTML = `${icon('check')}已复制升级指令`;
+          const tip = d.body.querySelector('[data-up-copied]');
+          if (tip) tip.hidden = false;
+        } else ctx.notify('复制失败，请检查浏览器剪贴板权限', {error: true});
+      } else if (btn('[data-up-check]')) {
+        d.close();
+        checkAll(false);
+      }
+    });
   }
 
   function upstreamHtml(app) {
@@ -541,22 +623,22 @@ export function storeApp(ctx) {
     const u = upstream[app.id];
     const base = String(app.upstreamBaseline?.sha || '').slice(0, 7);
     const custom = Array.isArray(app.customizations) ? app.customizations : [];
-    const kept = custom.length ? `二改保留 ${custom.length} 项` : '';
+    const kept = custom.length ? `定制保留 ${custom.length} 项` : '';
     if (!u) return `<span class="store-up">上游 ${esc(app.upstream)}${base ? ` · 内置基线 ${esc(base)}` : ''}${kept ? ` · ${kept}` : ''}</span>`;
     if (u.state === 'checking') return '<span class="store-up">正在检查上游…</span>';
-    if (u.state === 'latest') return `<span class="store-up ok">上游已是最新（${esc(String(u.sha || '').slice(0, 7))} · ${esc(fmtDate(u.date))}）${kept ? ` · ${kept}` : ''}</span>`;
+    if (u.state === 'latest') return `<span class="store-up ok">上游已同步（${esc(fmtDate(u.date))}）${kept ? ` · ${kept}` : ''}</span>`;
     if (u.state === 'new') {
-      const cs = u.diff?.length ? u.diff : (u.commits || []);
-      return `<span class="store-up new">上游有新提交（${esc(fmtDate(u.date))}）：${esc(u.msg || '')}</span>
-        ${commitList(cs, 4)}
-        ${custom.length ? `<details class="store-details store-custom"><summary>二改会保留什么（${custom.length} 项）</summary>${commitList(custom.map(x => ({msg: x})), 8)}</details>` : ''}
-        <div class="store-up-actions">
-          <button type="button" class="secondary small" data-store="copy-upgrade" data-app="${esc(app.id)}">${icon('copy')}复制升级请求</button>
-          <a class="store-link" href="https://github.com/${esc(app.upstream)}/compare/${esc(base)}...${esc(String(u.sha || '').slice(0, 8))}" target="_blank" rel="noopener">查看上游对比</a>
-        </div>
-        <span class="store-up">新提交不会自动进内置版：复制升级请求发给小手机助手，适配发版后再在这里更新；点上方「立即更新」只拉二创仓库里已适配的版本。</span>`;
+      const cs = commitsOf(u);
+      const total = Number(u.totalCommits) || cs.length;
+      const keepLine = custom.length ? `你的 ${custom.length} 项定制改动都会保留，不会被覆盖。` : '合并时会保留你已有的定制改动。';
+      return `<div class="store-up-card">
+        <div class="store-up-head"><strong>原版有更新（${esc(fmtDate(u.date) || '近日')}）</strong>${total ? `<span>${total} 次提交</span>` : ''}</div>
+        <p class="store-up-safe">${esc(keepLine)}</p>
+        <button type="button" class="primary small store-up-cta" data-store="upgrade-help" data-app="${esc(app.id)}">${icon('copy')}让 AI 帮我升级</button>
+        ${cs.length ? flatDetails(`看看原版改了啥（${cs.length} 条）`, prettyCommitList(cs, 5)) : ''}
+      </div>`;
     }
-    if (u.state === 'error') return `<span class="store-up err">上游检测失败：${esc(u.message || '网络不通')}</span>`;
+    if (u.state === 'error') return `<span class="store-up err">原版更新检查没成功（${esc(u.message || '网络问题')}），不影响正常使用</span>`;
     return `<span class="store-up">上游 ${esc(app.upstream)}</span>`;
   }
 
@@ -621,11 +703,20 @@ export function storeApp(ctx) {
     const builtins = (local.apps || []).filter(app => app.kind !== 'core');
     const builtinRows = builtins.map(app => {
       const name = app.name || APPS[app.id]?.name || app.id;
-      const ver = app.baseVersion ? `上游 ${app.baseVersion}` : '随本体发布';
+      const ver = app.baseVersion ? `原版 v${String(app.baseVersion).replace(/^v/i, '')}` : '随本体发布';
       const u = upstream[app.id];
-      const pill = u?.state === 'new' ? '<span class="store-pill new">待适配</span>' : '<span class="store-pill">内置</span>';
+      if (u?.state === 'new') {
+        return `<div class="store-row store-bi-wrap">
+          <div class="store-bi-top">${tileOf(app)}
+            <div class="store-bi-tt"><strong>${esc(name)}</strong><small>${esc(ver)} · 你已定制</small></div>
+            <span class="store-pill info">有新版</span>
+          </div>
+          ${upstreamHtml(app)}
+        </div>`;
+      }
+      const pill = '<span class="store-pill">内置</span>';
       return `<div class="store-row">${tileOf(app)}
-          <div class="store-main"><strong>${esc(name)}</strong><small>${esc(ver)} · ${esc(app.desc || '')}</small>${upstreamHtml(app)}</div>
+          <div class="store-main"><strong>${esc(name)}</strong><small>${esc(ver)}${app.desc ? ` · ${esc(app.desc)}` : ''}</small>${upstreamHtml(app)}</div>
           <div class="store-act">${pill}</div>
         </div>`;
     }).join('');
@@ -640,7 +731,7 @@ export function storeApp(ctx) {
     const foot = `<p class="store-foot">更新来源 github.com/${esc(local.repo)} · 上游检测走 GitHub API，匿名有频率限制</p>`;
 
     return heroBlock
-      + `<div class="group-title">内置插件 <span>二改过 · 随小手机更新${upCount ? ` · ${upCount} 个待适配` : ''}</span></div><div class="group">${builtinRows}</div>`
+      + `<div class="group-title">内置插件 <span>已定制内置${upCount ? ` · ${upCount} 个原版有更新` : ' · 随小手机更新'}</span></div><div class="group">${builtinRows}</div>`
       + extBlock + thisBlock + foot;
   }
 
@@ -754,11 +845,9 @@ export function storeApp(ctx) {
     const ext = exts.find(x => x.dir === b.dataset.dir);
     if (ext) doUpdateExt(ext);
   });
-  v.on('click', '[data-store="copy-upgrade"]', async b => {
+  v.on('click', '[data-store="upgrade-help"]', b => {
     const app = (local?.apps || []).find(a => a.id === b.dataset.app);
-    if (!app) return;
-    const ok = await copyText(ctx.win, upgradeRequest(app));
-    ctx.notify(ok ? `已复制「${app.name || app.id}」的升级请求，发给小手机助手即可适配` : '复制失败', ok ? undefined : {error: true});
+    if (app) openUpgradeGuide(app);
   });
   v.on('click', '[data-store="ai-input"]', () => doAi(repoQuery));
   v.on('click', '[data-store="ai-repo"]', b => doAi(b.dataset.repo));

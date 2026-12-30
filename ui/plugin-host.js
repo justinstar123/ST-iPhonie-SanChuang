@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.27');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.28');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.27').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.28').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
