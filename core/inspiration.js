@@ -543,15 +543,17 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
   const s = String(text || '');
   const has = (...words) => words.some(w => s.includes(w));
   const styleMatch =
-    has('洛丽塔', 'lolita', 'Lolita') ? '甜系少女' :
-    has('国风', '新中式', '汉服', '马面裙', '旗袍') ? '国风新中式' :
-    has('辣妹', '纯欲', '紧身', '吊带') ? '辣妹纯欲' :
-    has('学院', 'JK', 'jk制服', '百褶裙', '校园', '甜酷', '复古', '亚文化', '朋克', '哥特', 'Y2K', 'y2k', '暗黑') ? '甜酷复古' :
-    has('通勤', '上班', '职场', '西装', '职业') ? '通勤轻熟' :
-    has('小香风', '轻奢', '高级', '贵妇', '千金') ? '千金小香' :
-    has('运动', '休闲', '卫衣', '冲锋衣', '瑜伽') ? '运动休闲' :
-    has('甜', '少女', '软妹', '粉粉嫩嫩', '可爱') ? '甜系少女' :
-    has('简约', '极简', '基础款', '韩系') ? '韩系简约' : '';
+    has('泳衣', '泳装', '比基尼', '情趣', '睡衣', '家居服', '内衣', '文胸', '丝袜', '袜子', '塑身', '收腹', '束腰') ? '功能性' :
+    has('古风', '古装', '汉服', '马面裙', '齐胸', '襦裙', '褙子', '仙侠') ? '古风' :
+    has('新中式', '盘扣', '旗袍', '茶服', '新国风') ? '新中式' :
+    has('纯欲', '清纯', '初恋', '白开水') ? '纯欲' :
+    has('性感', '御姐', '深V', '深v', '低胸', '露背', '包臀', '开叉') ? '性感' :
+    has('辣妹', '甜辣', '酷辣', '吊带', '紧身', '抹胸', 'Y2K', 'y2k', '亚文化', '朋克', '哥特', '暗黑') ? '辣妹' :
+    has('通勤', '上班', '职场', '西装', '职业', 'ol风') ? '通勤' :
+    has('温柔', '优雅', '法式', '小香', '轻奢', '千金', '名媛', '淑女', '气质') ? '温柔' :
+    has('运动', '休闲', '卫衣', '冲锋衣', '瑜伽', '防晒') ? '运动' :
+    has('甜', '少女', '软妹', '粉粉嫩嫩', '可爱', '洛丽塔', 'lolita', 'JK', 'jk制服', '学院') ? '甜系' :
+    has('简约', '极简', '基础款', '百搭', '韩系') ? '简约' : '';
   const accessory =
     has('包包', '斜挎包', '手提包', '托特包', '腋下包', '双肩包') ? '包包' :
     has('鞋子', '高跟鞋', '靴子', '长靴', '短靴', '运动鞋', '小皮鞋', '玛丽珍', '乐福鞋') ? '鞋' :
@@ -561,7 +563,7 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
     has('妆容', '口红', '眼影') ? '妆容' : '';
   if (accessory && catKeys.includes(accessory)) return {cat: accessory, isStyle: false};
   if (styleMatch && catKeys.includes(styleMatch)) return {cat: styleMatch, isStyle: true};
-  const firstStyle = catKeys.find(k => styleOrder.includes(k)) || catKeys[0] || '千金小香';
+  const firstStyle = catKeys.find(k => styleOrder.includes(k)) || catKeys[0] || '简约';
   return {cat: firstStyle, isStyle: true};
 }
 
@@ -633,28 +635,42 @@ export const STORE_SEASONS = Object.freeze([
 
 export const STORE_STYLES = Object.freeze([
   {id: 'all', name: '全部风格'},
-  {id: 'spicy', name: '辣妹纯欲'},
-  {id: 'sweet', name: '甜系少女'},
-  {id: 'cool', name: '甜酷复古'},
-  {id: 'chic', name: '千金小香'},
-  {id: 'korean', name: '韩系简约'},
-  {id: 'work', name: '通勤轻熟'},
-  {id: 'chinese', name: '国风新中式'},
-  {id: 'sport', name: '运动休闲'},
+  {id: 'pure', name: '纯欲'},
+  {id: 'sexy', name: '性感'},
+  {id: 'hot', name: '辣妹'},
+  {id: 'sweet', name: '甜系'},
+  {id: 'gentle', name: '温柔'},
+  {id: 'minimal', name: '简约'},
+  {id: 'work', name: '通勤'},
+  {id: 'gufeng', name: '古风'},
+  {id: 'chinese', name: '新中式'},
+  {id: 'sport', name: '运动'},
+  {id: 'functional', name: '功能性'},
 ]);
 
 export const STORE_PARTS = Object.freeze([
   {id: 'all', name: '全部'},
-  {id: 'dress', name: '连衣裙'},
+  {id: 'top', name: '上衣'},
+  {id: 'skirt', name: '裙子'},
+  {id: 'pants', name: '长裤'},
+  {id: 'shorts', name: '短裤'},
   {id: 'suit', name: '套装'},
-  {id: 'top', name: '上衣T恤'},
-  {id: 'shirt', name: '衬衫'},
-  {id: 'knit', name: '毛衣针织'},
-  {id: 'hoodie', name: '卫衣'},
-  {id: 'coat', name: '外套大衣'},
-  {id: 'skirt', name: '半身裙'},
-  {id: 'pants', name: '裤装'},
 ]);
+
+// 功能性风格的专属部位（选了「功能性」风格时，部位行换成这几类）
+export const STORE_FUNCTIONAL_PARTS = Object.freeze([
+  {id: 'swim', name: '泳装'},
+  {id: 'lingerie', name: '情趣内衣'},
+  {id: 'sleepwear', name: '睡衣家居'},
+  {id: 'underwear', name: '内衣'},
+  {id: 'socks', name: '袜子'},
+  {id: 'shapewear', name: '塑身衣'},
+]);
+
+/** 某个风格对应的部位选项：功能性用专属部位，其它风格用 上衣/裙子/长裤/短裤/套装。 */
+export function storePartsForStyle(styleId) {
+  return styleId === 'functional' ? STORE_FUNCTIONAL_PARTS : STORE_PARTS;
+}
 
 export function currentSeasonId(month = new Date().getMonth() + 1) {
   const m = Number(month) || 1;
@@ -665,30 +681,34 @@ export function currentSeasonId(month = new Date().getMonth() + 1) {
 }
 
 const TIER_STYLE_RULES = Object.freeze([
-  {id: 'chinese', re: /新中式|国风|汉服|马面裙|马面|旗袍|盘扣|汉元素|唐装|宋制|明制/},
-  {id: 'spicy', re: /辣妹|纯欲|性感|包臀|露腰|露脐|露背|抹胸|挂脖|一字肩|深V|低胸|紧身|收腰显瘦|修身显瘦|修身连衣裙/},
-  {id: 'sweet', re: /甜美|甜妹|少女|可爱|软妹|洛丽塔|lolita|蝴蝶结|蕾丝|蛋糕裙|蓬蓬|粉色|奶黄|碎花|兔耳|兔子|小熊|樱桃|jk制服|jk日常|背带裙/i},
-  {id: 'cool', re: /甜酷|酷飒|复古|美式|日杂|日系|学院|英伦|格纹|格子|牛仔|皮衣|机车|工装|街头|国潮|潮牌|y2k|废土|暗黑|撞色|工装风|巴恩风/i},
-  {id: 'chic', re: /小香|千金|名媛|贵气|轻奢|优雅|气质|法式|皮草|毛毛|毛领|斗篷|缎面|真丝|醋酸|珍珠|高级感/},
-  {id: 'korean', re: /韩系|韩风|简约|极简|基础款|百搭|纯色|宽松|慵懒|松弛|cleanfit|ins风|冷淡风|直筒|小众设计/i},
-  {id: 'work', re: /通勤|职场|上班|职业|ol风|西装|衬衣|衬衫/i},
-  {id: 'sport', re: /运动|休闲裤|卫裤|卫衣|帽衫|瑜伽|鲨鱼裤|防晒|冲锋衣|速干|棒球服|健身|户外/},
+  {id: 'functional', re: /泳衣|泳装|泳裤|比基尼|连体泳|分体泳|情趣|睡衣|睡裙|睡袍|旗袍睡衣|家居服|家居套装|晨袍|浴袍|内衣|文胸|胸罩|bra|聚拢|丝袜|连裤袜|长筒袜|中筒袜|短袜|船袜|袜子|袜套|光腿神器|塑身|收腹|束腰|束身|瘦身衣|塑形衣/i},
+  {id: 'pure', re: /纯欲|清纯|初恋|白开水|无辜|奶油风|幼态|水光|伪素颜|初恋感/},
+  {id: 'sexy', re: /性感|妩媚|御姐|成熟风|深v|低胸|露背|露脐|露腰|包臀|鱼尾裙|一字肩|透纱|透视|高开叉|开叉裙|V领修身/},
+  {id: 'hot', re: /辣妹|甜辣|酷辣|辣妹风|吊带|背心|抹胸|挂脖|紧身|短款|crop|露肩|露胃|热裤|超短|y2k|亚文化|朋克|哥特|暗黑/i},
+  {id: 'sweet', re: /甜美|甜妹|甜系|少女|可爱|软妹|洛丽塔|lolita|蝴蝶结|蕾丝|蛋糕裙|蓬蓬|粉色|奶黄|碎花|兔耳|兔子|小熊|樱桃|jk制服|jk日常|背带裙|泡泡袖|娃娃领|芭蕾风|公主|草莓|马卡龙|多巴胺|学院|格纹|格子/i},
+  {id: 'gentle', re: /温柔|淑女|气质|优雅|知性|文艺|森系|法式|小香|千金|名媛|贵气|轻奢|温婉|皮草|毛毛|毛领|斗篷|缎面|真丝|醋酸|珍珠|高级感/},
+  {id: 'minimal', re: /简约|极简|基础款|百搭|纯色|性冷淡|cleanfit|冷淡风|盐系|老钱|ins风|小众设计|无印|慵懒|松弛/i},
+  {id: 'work', re: /通勤|职场|上班|职业|ol风|西装|衬衣|衬衫|干练|面试|正装/i},
+  {id: 'gufeng', re: /古风|古装|汉服|汉元素|马面裙|马面|唐装|宋制|明制|齐胸|襦裙|褙子|曲裾|道袍|战国袍|仙侠|古典/},
+  {id: 'chinese', re: /新中式|新国风|盘扣|立领|旗袍|茶服|香云纱|禅意|中式|改良国风/},
+  {id: 'sport', re: /运动|瑜伽|健身|跑步|速干|冲锋衣|棒球服|卫衣|帽衫|卫裤|运动裤|休闲裤|鲨鱼裤|户外|球服|骑行|登山|滑雪|防晒衣|防晒/},
 ]);
 
 const TIER_OLD_CAT_MAP = Object.freeze({
-  dress: {part: 'dress'}, coat: {part: 'coat'}, top: {part: 'top'}, knit: {part: 'knit'}, skirt: {part: 'skirt'},
-  pants: {part: 'pants'}, suit: {part: 'suit'}, shirt: {part: 'shirt'}, hoodie: {part: 'hoodie'},
-  chinese: {style: 'chinese'}, hanfu: {style: 'chinese'}, jk: {style: 'sweet'}, lolita: {style: 'sweet'},
-  style_korean: {style: 'korean'}, style_work: {style: 'work'}, style_sweet: {style: 'sweet'},
-  style_cool: {style: 'spicy'}, style_simple: {style: 'korean'},
+  dress: {part: 'skirt'}, coat: {part: 'top'}, top: {part: 'top'}, knit: {part: 'top'}, skirt: {part: 'skirt'},
+  pants: {part: 'pants'}, shorts: {part: 'shorts'}, suit: {part: 'suit'}, shirt: {part: 'top'}, hoodie: {part: 'top'},
+  chinese: {style: 'chinese'}, hanfu: {style: 'gufeng'}, jk: {style: 'sweet'}, lolita: {style: 'sweet'},
+  style_korean: {style: 'minimal'}, style_work: {style: 'work'}, style_sweet: {style: 'sweet'},
+  style_cool: {style: 'hot'}, style_simple: {style: 'minimal'},
+  spicy: {style: 'hot'}, sweet: {style: 'sweet'}, cool: {style: 'hot'}, chic: {style: 'gentle'}, korean: {style: 'minimal'},
 });
 
 const TIER_SHOP_HINTS = Object.freeze([
-  {re: /龙牙童/, styles: ['spicy'], prefer: 'spicy'},
-  {re: /vock/i, styles: ['chic', 'cool'], prefer: 'chic'},
-  {re: /pinksavior/i, styles: ['cool', 'spicy', 'sweet'], prefer: 'cool'},
-  {re: /mamc/i, styles: ['cool', 'spicy'], prefer: 'cool'},
-  {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['korean', 'chic'], prefer: 'korean'},
+  {re: /龙牙童/, styles: ['pure', 'hot'], prefer: 'pure'},
+  {re: /vock/i, styles: ['gentle', 'sweet'], prefer: 'gentle'},
+  {re: /pinksavior/i, styles: ['sweet', 'hot', 'pure'], prefer: 'sweet'},
+  {re: /mamc/i, styles: ['hot', 'sexy'], prefer: 'hot'},
+  {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['work', 'minimal'], prefer: 'work'},
 ]);
 
 const _tierMetaCache = new WeakMap();
@@ -704,25 +724,34 @@ export function storeItemTierMeta(it) {
   const cats = Array.isArray(it.cats) ? it.cats : [];
   const has = re => re.test(t);
 
-  // ---- 部位 ----
-  const isSuit = has(/套装|两件套|三件套|四件套|件套/);
-  const skirtHit = has(/半身裙|半裙|短裙|百褶裙|a字裙|伞裙|蛋糕裙|裙裤|马面裙|短裙|裙装半裙/);
-  const dressHit = has(/连衣裙|连身裙|吊带裙|抹胸裙|背心裙|公主裙|茶歇裙|针织裙|毛衣裙|卫衣裙|旗袍/) || (!skirtHit && !isSuit && has(/长裙|裙子|裙子女/));
+  // ---- 部位（功能性单独一套：泳装 / 情趣内衣 / 睡衣家居 / 内衣 / 袜子 / 塑身衣；其余走 上衣 / 裙子 / 长裤 / 短裤 / 套装）----
   const parts = [];
   const pushP = id => { if (!parts.includes(id)) parts.push(id); };
-  if (isSuit) pushP('suit');
-  if (!isSuit) {
-    if (dressHit) pushP('dress');
-    if (skirtHit) pushP('skirt');
-    if (has(/裤子|裤装|阔腿裤|牛仔裤|直筒裤|休闲裤|运动裤|卫裤|短裤|长裤|工装裤|鲨鱼裤|皮裤|微喇裤|喇叭裤|拖地裤/) || (/裤/.test(t) && !/裤裙|裙裤|内裤|打底裤袜/.test(t))) pushP('pants');
-    if (has(/外套|大衣|风衣|羽绒服|棉服|棉衣|皮衣|夹克|派克服|西装|皮草|马甲|坎肩|冲锋衣/)) pushP('coat');
-    if (has(/毛衣|针织|开衫|羊绒|羊毛衫|线衣/)) pushP('knit');
-    if (has(/衬衫|衬衣/)) pushP('shirt');
-    if (has(/卫衣|帽衫/)) pushP('hoodie');
-    if (has(/t恤|短袖|长袖t|上衣|背心|吊带|抹胸|打底衫|打底衣/) || (!dressHit && !skirtHit && !has(/裤/))) pushP('top');
+  const ling = has(/情趣/);
+  if (has(/泳衣|泳装|泳裤|比基尼|连体泳|分体泳|温泉|沙滩裙|罩衫泳/)) pushP('swim');
+  if (ling) pushP('lingerie');
+  if (has(/睡衣|睡裙|睡袍|家居服|家居套装|晨袍|浴袍/)) pushP('sleepwear');
+  if (!ling && has(/塑身|收腹|束腰|束身|瘦身衣|塑形衣|提臀|收胯/)) pushP('shapewear');
+  if (!ling && has(/内衣|文胸|胸罩|bra|胸垫|聚拢/i)) pushP('underwear');
+  if (!ling && has(/丝袜|连裤袜|长筒袜|中筒袜|短袜|船袜|袜子|袜套|光腿神器/)) pushP('socks');
+  const functionalHit = parts.length > 0;
+
+  const isSuit = has(/套装|两件套|三件套|四件套|件套/);
+  const shortsHit = has(/短裤|热裤|五分裤|四分裤|三分裤|超短裤|骑行裤|沙滩裤|运动短裤/);
+  const pantsHit = has(/长裤|阔腿裤|直筒裤|牛仔裤|休闲裤|运动裤|卫裤|西裤|西装裤|工装裤|鲨鱼裤|打底裤|微喇裤|喇叭裤|拖地裤|皮裤|灯笼裤|纸袋裤|铅笔裤|烟管裤|背带裤|连体裤|裤装|裤子/) || (/裤/.test(t) && !shortsHit && !/裤裙|裙裤|内裤|打底裤袜|安全裤|裤袜/.test(t));
+  const skirtHit = has(/半身裙|半裙|短裙|百褶裙|a字裙|伞裙|包臀裙|鱼尾裙|纱裙|长裙|裙装|开叉裙|牛仔裙/);
+  const dressHit = has(/连衣裙|连身裙|吊带裙|抹胸裙|背心裙|公主裙|茶歇裙|针织裙|毛衣裙|卫衣裙|衬衫裙|旗袍|礼服|婚纱/) || (!skirtHit && !isSuit && has(/裙子|裙子女|裙/));
+  if (!functionalHit) {
+    if (isSuit) pushP('suit');
+    else {
+      if (skirtHit || dressHit) pushP('skirt');
+      if (shortsHit) pushP('shorts'); else if (pantsHit) pushP('pants');
+      // 剩下的（T恤、衬衫、毛衣、卫衣、外套、吊带、背心……）都算「上衣」；已经是裙子/裤子就不要再加一件上衣
+      if (!dressHit && !skirtHit && !shortsHit && !pantsHit) pushP('top');
+    }
   }
   for (const c of cats) { const p = TIER_OLD_CAT_MAP[c]?.part; if (p) pushP(p); }
-  if (!parts.length) pushP(dressHit ? 'dress' : 'top');
+  if (!parts.length) pushP('top');
 
   // ---- 风格 ----
   const styles = [];
@@ -732,14 +761,14 @@ export function storeItemTierMeta(it) {
   for (const c of cats) { const s = TIER_OLD_CAT_MAP[c]?.style; if (s) pushS(s); }
   const shopHint = TIER_SHOP_HINTS.find(h => h.re.test(shop) || h.re.test(String(it.title || '')));
   // 吊带/V领/短款修身等常见辣妹词补充
-  if (/吊带|v领|修身|显瘦包臀/.test(t) && !styles.includes('spicy') && shop && shopHint?.prefer === 'spicy') pushS('spicy');
+  if (/吊带|v领|短款|修身|显瘦包臀/.test(t) && !styles.includes('hot') && shop && shopHint?.prefer === 'hot') pushS('hot');
   if (shopHint) {
     for (const s of shopHint.styles) {
       // 店铺风格作为补充，但不硬塞冲突风格
-      if (!styles.length || (shopHint.prefer === 'chic' && (s === 'chic' || s === 'cool'))) pushS(s);
+      if (!styles.length || (shopHint.prefer === 'gentle' && (s === 'gentle' || s === 'sweet'))) pushS(s);
     }
   }
-  if (!styles.length) pushS(shopHint ? shopHint.prefer : 'korean');
+  if (!styles.length) pushS(shopHint ? shopHint.prefer : 'minimal');
 
   // ---- 季节 ----
   const seasons = [];
@@ -755,6 +784,8 @@ export function storeItemTierMeta(it) {
   if (explicitAutumn) pushSe('autumn');
   if (explicitSummer) pushSe('summer');
   if (has(/冬季|冬日|冬天|冬装/)) pushSe('winter');
+  if (parts.includes('swim')) pushSe('summer');
+  if (parts.includes('sleepwear')) { pushSe('autumn'); pushSe('spring'); }
 
   if (!seasons.length || seasons.length > 1 || (seasons.length === 1 && seasons[0] === 'summer')) {
     if (heavyWinter) {
@@ -795,7 +826,7 @@ export function itemMatchesTier(it, {season = 'all', style = 'all', part = 'all'
 export function storeTierLabels({season = 'all', style = 'all', part = 'all'} = {}) {
   const s = STORE_SEASONS.find(x => x.id === season);
   const st = STORE_STYLES.find(x => x.id === style);
-  const p = STORE_PARTS.find(x => x.id === part);
+  const p = [...STORE_PARTS, ...STORE_FUNCTIONAL_PARTS].find(x => x.id === part);
   return [
     season && season !== 'all' && s ? s.name : '',
     style && style !== 'all' && st ? st.name : '',

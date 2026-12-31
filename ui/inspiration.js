@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.41';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.41';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS, wdPartOptionsFor} from './wardrobe.js?v=4.9.42';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.42';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -217,7 +217,7 @@ export function inspirationApp(ctx) {
   }
 
   function pinHintForCat() {
-    const pmap = { dress: '连衣裙', coat: '外套', top: '上衣', knit: '毛衣针织', skirt: '半身裙', pants: '裤装', suit: '套装', shirt: '衬衫', hoodie: '卫衣' };
+    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣' };
     if (selPart && pmap[selPart]) return pmap[selPart];
     const st = STORE_STYLES.find(x => x.id === selStyle);
     return st && st.id !== 'all' ? st.name : '';
@@ -247,17 +247,18 @@ export function inspirationApp(ctx) {
 
   function pickRestockTarget(kwCustom = '') {
     const partKey = selPart && selPart !== 'all' ? selPart : '';
-    const pmap = { dress: '连衣裙', coat: '外套', top: '上衣', knit: '毛衣针织', skirt: '半身裙', pants: '裤装', suit: '套装', shirt: '衬衫', hoodie: '卫衣' };
-    const kwStyleMap = { spicy: '辣妹', sweet: '甜美少女', cool: '甜酷复古', chic: '小香风', korean: '韩系', work: '通勤', chinese: '新中式', sport: '休闲运动' };
+    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣' };
+    const kwStyleMap = { pure: '纯欲', sexy: '性感', hot: '辣妹', sweet: '甜系', gentle: '温柔', minimal: '简约', work: '通勤', gufeng: '古风', chinese: '新中式', sport: '运动', functional: '功能性内衣' };
     const partKw = pmap[partKey] || (kwCustom ? '' : '女装新款');
     const styleKw = kwStyleMap[selStyle] || '';
     const byStyle = {
-      spicy: ['lyt', 'pinksavior', 'mamc'],
+      pure: ['lyt', 'pinksavior'],
+      sexy: ['mamc', 'pinksavior'],
+      hot: ['lyt', 'pinksavior', 'mamc'],
       sweet: ['pinksavior', 'lyt'],
-      cool: ['mamc', 'pinksavior', 'vock'],
-      chic: ['vock', 'ur', 'pinksavior'],
-      korean: ['ur', 'vock'],
-      work: ['ur'], chinese: ['ur'], sport: ['ur', 'mamc'],
+      gentle: ['vock', 'ur', 'pinksavior'],
+      minimal: ['ur', 'vock'],
+      work: ['ur'], gufeng: ['ur'], chinese: ['ur'], sport: ['ur', 'mamc'], functional: ['mamc', 'ur'],
     };
     const shopPool = byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'ur'];
     const ck = 'shop:' + tierKey();
@@ -375,9 +376,10 @@ export function inspirationApp(ctx) {
       }).join('');
       return `<div class="store-tier-row"><span class="store-tier-label">${label}</span><div class="store-tier-scroll" data-tier-scroll="${kind}">${chips}</div></div>`;
     };
+    const partOpts = selStyle === 'functional' ? [{id: 'all', name: '全部'}, ...STORE_FUNCTIONAL_PARTS] : STORE_PARTS;
     return row('season', '季节', STORE_SEASONS, selSeason)
       + row('style', '风格', STORE_STYLES, selStyle)
-      + row('part', '部位', STORE_PARTS, selPart);
+      + row('part', '部位', partOpts, selPart);
   }
 
   function subsHtml() {
@@ -733,7 +735,7 @@ export function inspirationApp(ctx) {
 
         <div class="ins-sec-label">放进分类<span>已选 ${selCount} 张图，将存为 ${selCount} 件衣服</span></div>
         <div class="ins-cat-grid">${keys.map(k => `<button type="button" class="ins-cat-chip" data-on="${k === pin.cat ? 1 : 0}" data-pcat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-        <div data-sub-wrap>${pin.isStyle ? `<div class="ins-sub-row"><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">细分自动识别</button>${WD_SUB_SUGGESTIONS.map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}</div>
+        <div data-sub-wrap>${pin.isStyle ? `<div class="ins-sub-row"><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">细分自动识别</button>${wdPartOptionsFor(pin.cat).map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}</div>
 
         <div class="ins-sec-label">给谁穿</div>
         <select class="ins-owner-sel" data-p-owner aria-label="给谁穿">
@@ -948,7 +950,11 @@ export function inspirationApp(ctx) {
     if (btn.dataset.tier) {
       const val = btn.dataset.val || 'all';
       if (btn.dataset.tier === 'season') selSeason = val;
-      else if (btn.dataset.tier === 'style') selStyle = val;
+      else if (btn.dataset.tier === 'style') {
+        selStyle = val;
+        const partOk = selStyle === 'functional' ? STORE_FUNCTIONAL_PARTS.some(p => p.id === selPart) : STORE_PARTS.some(p => p.id === selPart);
+        if (!partOk) selPart = 'all';
+      }
       else if (btn.dataset.tier === 'part') selPart = val;
       activeSearch = ''; searchResults = []; query = '';
       limit = PAGE_SIZE; multi = false; picked.clear();
