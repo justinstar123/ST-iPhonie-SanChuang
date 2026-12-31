@@ -11,7 +11,7 @@
 .view[data-app=wardrobe] button{font-family:inherit}
 .view[data-app=wardrobe] [hidden]{display:none !important}
 
-/* 合并外壳（v4.9.47）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
+/* 合并外壳（v4.9.48）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
 .view[data-app=wardrobe].wd-shell{display:block !important;padding:0 !important;overflow:hidden !important}
 .view[data-app=wardrobe].wd-shell>.view{position:absolute;inset:0}
 .view[data-app=wardrobe].wd-shell>.view[hidden]{display:none !important}
@@ -424,7 +424,7 @@ html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search inp
   -webkit-appearance: none !important; appearance: none !important;
 }
 
-/* ---------- v4.9.47 角色衣柜（衣柜库 + 每人衣柜）/ 衣柜库弹层 / AI 配衣 ---------- */
+/* ---------- v4.9.48 角色衣柜（衣柜库 + 每人衣柜）/ 衣柜库弹层 / AI 配衣 ---------- */
 .wd-lib-btn{
   height:30px;min-height:0;padding:0 10px;border:0;border-radius:15px;
   background:var(--card, #fff);color:var(--accent-btn, #007aff) !important;
@@ -509,3 +509,60 @@ html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search inp
   border:0 !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;
   font-size:12.5px !important;outline:none !important;color:var(--ink, #1c1c1e) !important;-webkit-appearance:none !important;appearance:none !important;
 }
+
+/* ---------- v4.9.48 AI 配衣图片卡片预览（勾选圈 + 吸底按钮） ---------- */
+.wd-ai-view{position:relative;padding:0}
+.wd-ai-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}
+.wd-ai-hint{margin:0;font-size:11.5px;line-height:1.5;color:var(--ink2, #8e8e93);min-width:0}
+.wd-ai-quick{display:inline-flex;gap:8px;flex-shrink:0;padding-top:1px}
+html:root .wd-ai-quick button,
+html:root .wd-ai-g-all{
+  min-height:0 !important;height:auto !important;padding:0 !important;border:0 !important;
+  background:transparent !important;box-shadow:none !important;color:var(--accent-btn, #007aff) !important;
+  font-size:11.5px !important;font-weight:600 !important;line-height:1.5 !important;white-space:nowrap !important;
+}
+.wd-ai-groups{display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
+.wd-ai-group-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.wd-ai-group-head strong{font-size:13.5px;font-weight:700;color:var(--ink, #1c1c1e)}
+.wd-ai-g-side{display:inline-flex;align-items:center;gap:10px}
+.wd-ai-g-side small{font-size:11px;color:var(--ink2, #8e8e93)}
+.wd-ai-grid{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:10px 8px}
+.wd-ai-card{position:relative;min-width:0}
+html:root .wd-ai-pick{
+  display:block;width:100%;min-height:0 !important;padding:0 !important;margin:0 !important;
+  border:0 !important;background:transparent !important;text-align:left;box-shadow:none !important;border-radius:10px;
+}
+.wd-ai-photo{
+  position:relative;display:block;width:100%;aspect-ratio:3 / 4;border-radius:10px;overflow:hidden;
+  background:var(--bg, #f2f2f7);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.06);
+}
+.wd-ai-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.wd-ai-ring{
+  position:absolute;top:5px;right:5px;width:21px;height:21px;border-radius:50%;
+  background:rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(0,0,0,.18);
+  display:flex;align-items:center;justify-content:center;color:transparent;
+}
+.wd-ai-ring .icon{width:12px;height:12px;stroke-width:3}
+.wd-ai-card[data-on="true"] .wd-ai-ring{background:var(--accent-btn, #007aff);color:#fff}
+.wd-ai-card[data-on="true"] .wd-ai-photo{box-shadow:0 0 0 2px var(--accent-btn, #007aff)}
+.wd-ai-card[data-on="false"] .wd-ai-photo img{opacity:.3;filter:grayscale(.6)}
+.wd-ai-card[data-on="false"] .wd-ai-name{color:var(--ink2, #8e8e93);text-decoration:line-through}
+.wd-ai-owned{display:none;position:absolute;top:5px;left:5px;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;font-size:9.5px;line-height:1.3}
+.wd-ai-card[data-owned="true"] .wd-ai-owned{display:inline-block}
+.wd-ai-card[data-owned="true"] .wd-ai-ring{display:none}
+.wd-ai-card[data-owned="true"] .wd-ai-photo img{opacity:.65}
+.wd-ai-name{display:block;margin-top:4px;padding:0 1px;font-size:11px;line-height:15px;color:var(--ink, #1c1c1e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-ai-foot{
+  position:sticky;bottom:-20px;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:4px -18px -20px;padding:10px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+  background:var(--card, #fff);border-top:.5px solid var(--line, rgba(60,60,67,.14));
+  box-shadow:0 -4px 12px rgba(0,0,0,.05);
+}
+.wd-ai-sel{font-size:12.5px;font-weight:600;color:var(--ink, #1c1c1e)}
+html:root .wd-ai-apply-btn{
+  height:38px !important;min-height:0 !important;padding:0 18px !important;border:0 !important;border-radius:19px !important;
+  background:var(--accent-btn, #007aff) !important;color:#fff !important;font-size:13.5px !important;font-weight:700 !important;
+  box-shadow:none !important;line-height:1 !important;flex-shrink:0;
+}
+html:root .wd-ai-apply-btn:disabled{opacity:.5 !important}

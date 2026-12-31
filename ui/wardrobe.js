@@ -1,4 +1,4 @@
-// 衣柜 v4.9.47 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
+// 衣柜 v4.9.48 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
 // 从衣柜库挑选加入，或让 AI 按角色设定从库里每种风格挑 5–10 件；正文写到谁穿什么，优先从 TA 的衣柜里出。
 // 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
 // 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 6 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.47';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.48';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -851,36 +851,155 @@ export function wardrobeApp(ctx, hooks = {}) {
     const byId = new Map(all.items.map(x => [x.id, x]));
     const groups = (picks || []).map(g => ({style: g.style, items: (g.ids || []).map(id => byId.get(id)).filter(Boolean)})).filter(g => g.items.length);
     if (!groups.length) { ctx.notify('AI 这次没挑出合适的衣服，请再点一次试试', {error: true}); return; }
-    const selected = new Set(groups.flatMap(g => g.items.map(x => x.id)));
+    const already = new Set(memberRefs(targetOwner));
+    const selected = new Set();
+    for (const g of groups) for (const x of g.items) if (!already.has(x.id)) selected.add(x.id);
     const total = groups.reduce((n, g) => n + g.items.length, 0);
-    const d = ctx.dialog(`AI 给「${targetName}」挑了 ${total} 件`, `<div class="wd-sheet wd-ai-preview" data-ai-root></div>`, {over: true});
-    const draw = () => {
-      const slot = d.body.querySelector('[data-ai-root]');
-      if (!slot) return;
-      slot.innerHTML = `<p class="wd-sheet-hint">点一下可以取消或恢复某件；确认后加进「${esc(targetName)}」的衣柜（已经在里面的会自动跳过）。</p>
-        <div class="wd-ai-groups">${groups.map(g => {
-          const on = g.items.filter(x => selected.has(x.id)).length;
-          return `<div class="wd-ai-group"><div class="wd-ai-group-head"><strong>${esc(g.style)}</strong><small>${on}/${g.items.length}</small></div>
-            <div class="wd-ai-chips">${g.items.map(x => `<button type="button" class="wd-ai-chip" data-ai-pick="${esc(x.id)}" aria-pressed="${selected.has(x.id)}">${esc(x.name)}</button>`).join('')}</div></div>`;
-        }).join('')}</div>
-        <div class="wd-sheet-main-acts"><button type="button" class="primary" data-ai-apply ${selected.size ? '' : 'disabled'}>加入${esc(targetName)}的衣柜（${selected.size} 件）</button></div>`;
+    const d = ctx.dialog(`AI 给「${targetName}」挑了 ${total} 件`, `<div class="wd-ai-view" data-ai-root></div>`, {over: true});
+    const urls = new Map(), asking = new Set();
+
+    const cardHtml = x => {
+      const owned = already.has(x.id), on = selected.has(x.id);
+      const pic = x.photoId
+        ? `<img data-ai-photo="${esc(x.photoId)}" alt="" loading="lazy" decoding="async"${urls.has(x.photoId) ? ` src="${esc(urls.get(x.photoId))}"` : ''}>`
+        : `<span class="wd-no-photo">${icon('hanger')}<small>${esc(String(x.description || x.name || '').slice(0, 24))}</small></span>`;
+      return `<div class="wd-ai-card" data-ai-card="${esc(x.id)}" data-on="${on}" data-owned="${owned}">
+        <button type="button" class="wd-ai-pick" data-ai-pick="${esc(x.id)}" aria-pressed="${on}" ${owned ? 'disabled' : ''} aria-label="${esc((on ? '取消 ' : '选择 ') + x.name)}">
+          <span class="wd-ai-photo">${pic}<span class="wd-ai-ring">${icon('check')}</span><span class="wd-ai-owned">已在</span></span>
+          <span class="wd-ai-name">${esc(x.name)}</span>
+        </button>
+      </div>`;
     };
-    d.body.addEventListener('click', async e => {
-      const chip = e.target.closest('[data-ai-pick]');
-      if (chip) { const id = chip.dataset.aiPick; if (selected.has(id)) selected.delete(id); else selected.add(id); draw(); return; }
+
+    d.body.innerHTML = `<div class="wd-ai-view" data-ai-root>
+      <div class="wd-ai-top">
+        <p class="wd-ai-hint">点图片勾选或取消${already.size ? `（标「已在」的 ${already.size} 件已在 TA 衣柜里，会自动跳过）` : ''}。</p>
+        <span class="wd-ai-quick"><button type="button" data-ai-all="1">全选</button><button type="button" data-ai-all="0">全不选</button></span>
+      </div>
+      <div class="wd-ai-groups">${groups.map((g, gi) => {
+        const ids = g.items.filter(x => !already.has(x.id)).map(x => x.id);
+        const onCount = ids.filter(id => selected.has(id)).length;
+        const allOn = ids.length > 0 && onCount === ids.length;
+        return `<div class="wd-ai-group" data-ai-group-box="${gi}">
+          <div class="wd-ai-group-head">
+            <strong>${esc(g.style)}</strong>
+            <span class="wd-ai-g-side"><small data-g-count="${gi}">已选 ${onCount}/${ids.length}</small><button type="button" class="wd-ai-g-all" data-ai-group="${gi}" data-act-mode="${allOn ? 'off' : 'on'}" ${ids.length ? '' : 'disabled'}>${allOn ? '全不选' : '全选'}</button></span>
+          </div>
+          <div class="wd-ai-grid">${g.items.map(cardHtml).join('')}</div>
+        </div>`;
+      }).join('')}</div>
+      <div class="wd-ai-foot">
+        <span class="wd-ai-sel" data-ai-sel></span>
+        <button type="button" class="wd-ai-apply-btn" data-ai-apply>加入${esc(targetName)}的衣柜</button>
+      </div>
+    </div>`;
+
+    const root = d.body.querySelector('[data-ai-root]');
+    const updateUi = () => {
+      if (!root) return;
+      groups.forEach((g, gi) => {
+        const ids = g.items.filter(x => !already.has(x.id)).map(x => x.id);
+        const onCount = ids.filter(id => selected.has(id)).length;
+        const allOn = ids.length > 0 && onCount === ids.length;
+        const cnt = root.querySelector(`[data-g-count="${gi}"]`);
+        if (cnt) cnt.textContent = `已选 ${onCount}/${ids.length}`;
+        const gb = root.querySelector(`[data-ai-group="${gi}"]`);
+        if (gb) { gb.dataset.actMode = allOn ? 'off' : 'on'; gb.textContent = allOn ? '全不选' : '全选'; }
+      });
+      const selEl = root.querySelector('[data-ai-sel]');
+      if (selEl) selEl.textContent = `已选 ${selected.size} 件`;
+      const applyBtn = root.querySelector('[data-ai-apply]');
+      if (applyBtn) applyBtn.disabled = !selected.size;
+    };
+
+    const loadThumbs = () => {
+      if (!d.live || !root) return;
+      for (const img of root.querySelectorAll('img[data-ai-photo]')) {
+        const id = img.dataset.aiPhoto;
+        if (!id || img.getAttribute('src')) continue;
+        if (urls.has(id)) { img.src = urls.get(id); continue; }
+        if (asking.has(id)) continue;
+        asking.add(id);
+        const ask = typeof api.photoThumb === 'function' ? api.photoThumb(id) : thumbBlob(api, {id});
+        Promise.resolve(ask).then(blob => {
+          asking.delete(id);
+          if (!blob || !d.live) return;
+          const url = win.URL.createObjectURL(blob);
+          urls.set(id, url);
+          if (root) for (const el of root.querySelectorAll('img[data-ai-photo]')) if (el.dataset.aiPhoto === id && !el.getAttribute('src')) el.src = url;
+        }).catch(() => { asking.delete(id); });
+      }
+    };
+
+    d.body.addEventListener('scroll', () => loadThumbs(), {passive: true});
+    root?.addEventListener('click', async e => {
+      const tg = e.target.closest('[data-ai-pick]');
+      if (tg) {
+        const id = tg.dataset.aiPick;
+        if (already.has(id)) return;
+        const card = tg.closest('[data-ai-card]');
+        if (selected.has(id)) { selected.delete(id); card?.setAttribute('data-on', 'false'); tg.setAttribute('aria-pressed', 'false'); }
+        else { selected.add(id); card?.setAttribute('data-on', 'true'); tg.setAttribute('aria-pressed', 'true'); }
+        updateUi();
+        return;
+      }
+      const gall = e.target.closest('[data-ai-all]');
+      if (gall) {
+        const want = gall.dataset.aiAll === '1';
+        for (const g of groups) for (const x of g.items) {
+          if (already.has(x.id)) continue;
+          if (want) selected.add(x.id); else selected.delete(x.id);
+        }
+        for (const c of root.querySelectorAll('[data-ai-card]')) {
+          const id = c.dataset.aiCard, on = selected.has(id);
+          c.setAttribute('data-on', String(on));
+          c.querySelector('[data-ai-pick]')?.setAttribute('aria-pressed', String(on));
+        }
+        updateUi();
+        return;
+      }
+      const gbtn = e.target.closest('[data-ai-group]');
+      if (gbtn) {
+        const gi = Number(gbtn.dataset.aiGroup), want = gbtn.dataset.actMode !== 'on' ? false : true;
+        // 当前已全选（mode='off'）就点成清空，否则全选
+        const targetOn = gbtn.dataset.actMode === 'off' ? false : true;
+        const items = groups[gi]?.items || [];
+        for (const x of items) {
+          if (already.has(x.id)) continue;
+          if (targetOn) selected.add(x.id); else selected.delete(x.id);
+        }
+        for (const x of items) {
+          const c = root.querySelector(`[data-ai-card="${x.id}"]`);
+          if (!c || already.has(x.id)) continue;
+          const on = selected.has(x.id);
+          c.setAttribute('data-on', String(on));
+          c.querySelector('[data-ai-pick]')?.setAttribute('aria-pressed', String(on));
+        }
+        updateUi();
+        return;
+      }
       const apply = e.target.closest('[data-ai-apply]');
       if (apply) {
         if (apply.disabled) return;
         apply.disabled = true;
+        apply.textContent = '正在加入…';
         try {
-          const have = memberRefs(targetOwner), add = [...selected].filter(id => !have.includes(id));
+          const have = memberRefs(targetOwner), add = [...selected].filter(id => !already.has(id) && !have.includes(id));
           if (add.length) await writeMembers(targetOwner, [...have, ...add]);
           d.close(); await load();
           ctx.notify(add.length ? `已为${targetName}从衣柜库挑了 ${add.length} 件放进衣柜` : '挑的衣服已经都在衣柜里了');
-        } catch (error) { apply.disabled = false; ctx.notify('放进衣柜没成功：' + (error?.message || ''), {error: true}); }
+        } catch (error) {
+          apply.disabled = false;
+          apply.textContent = `加入${targetName}的衣柜`;
+          ctx.notify('放进衣柜没成功：' + (error?.message || ''), {error: true});
+        }
       }
     });
-    draw();
+
+    d.onClose(() => { for (const u of urls.values()) { try { win.URL.revokeObjectURL(u); } catch { /* ignore */ } } urls.clear(); });
+    updateUi();
+    loadThumbs();
+    win.setTimeout(loadThumbs, 120);
   }
 
   function render() {

@@ -711,7 +711,7 @@ html:root .store-tier-chip[aria-pressed=true] { background: #4f7bff !important; 
 html:root .store-tier-chip[aria-pressed=true] .store-tier-num { color: rgba(255,255,255,.85) !important; opacity: 1; }
 .store-tier-num { font-style: normal; font-size: 10px; opacity: .55; font-weight: 400; color: var(--ink2, #8e8e93); }
 
-/* ==================== 购物页紧凑筛选（v4.9.47：把空间还给衣服） ==================== */
+/* ==================== 购物页紧凑筛选（v4.9.48：把空间还给衣服） ==================== */
 .wd-store-shell .wd-top { padding: 8px 12px 5px; }
 .wd-store-shell .wd-nav-actions { gap: 7px; }
 .wd-store-shell .wd-nav .wd-circle-btn { width: 28px; height: 28px; }
