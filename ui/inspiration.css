@@ -800,3 +800,6 @@ html:root .store-shuffle-btn { font-size: 11px !important; color: #4f7bff !impor
 
 /* 详情页顶部同样紧凑一点 */
 .store-detail-top { padding: 6px 12px; }
+
+/* ---------- v4.9.51 店铺筛选 + 最新在前 ---------- */
+.store-sort-tip { font-size: 10.5px; color: var(--ink2, #8e8e93); opacity: .85; }

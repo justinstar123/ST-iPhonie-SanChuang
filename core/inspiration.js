@@ -911,8 +911,23 @@ export function storeItemTierMeta(it) {
   return val;
 }
 
-export function itemMatchesTier(it, {season = 'all', style = 'all', part = 'all'} = {}) {
+export const STORE_SHOP_NONE = '__none__';
+
+/** 商品所属店铺：淘宝/品牌店直接写 `shop`；没有的（小红书穿搭笔记）返回空串。 */
+export function storeShopOf(it) {
+  return String(it?.shop || '').trim();
+}
+
+/** 店铺筛选：all = 不限；STORE_SHOP_NONE = 只看没有标店铺的；其余按店铺名精确匹配。 */
+export function itemMatchesShop(it, shop = 'all') {
+  if (!shop || shop === 'all') return true;
+  const s = storeShopOf(it);
+  return shop === STORE_SHOP_NONE ? !s : s === shop;
+}
+
+export function itemMatchesTier(it, {season = 'all', style = 'all', part = 'all', shop = 'all'} = {}) {
   if (!it) return false;
+  if ((shop && shop !== 'all') && !itemMatchesShop(it, shop)) return false;
   if ((season && season !== 'all') || (style && style !== 'all') || (part && part !== 'all')) {
     const m = storeItemTierMeta(it);
     if (season && season !== 'all' && !m.seasons.includes(season)) return false;
@@ -922,11 +937,12 @@ export function itemMatchesTier(it, {season = 'all', style = 'all', part = 'all'
   return true;
 }
 
-export function storeTierLabels({season = 'all', style = 'all', part = 'all'} = {}) {
+export function storeTierLabels({season = 'all', style = 'all', part = 'all', shop = 'all'} = {}) {
   const s = STORE_SEASONS.find(x => x.id === season);
   const st = STORE_STYLES.find(x => x.id === style);
   const p = [...STORE_PARTS, ...STORE_FUNCTIONAL_PARTS].find(x => x.id === part);
   return [
+    shop && shop !== 'all' ? (shop === STORE_SHOP_NONE ? '未标店铺' : String(shop)) : '',
     season && season !== 'all' && s ? s.name : '',
     style && style !== 'all' && st ? st.name : '',
     part && part !== 'all' && p ? p.name : '',

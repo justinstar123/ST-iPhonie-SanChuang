@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.50';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.51';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -53,7 +53,7 @@ export const WD_SUB_SUGGESTIONS = Object.freeze([...WD_PART_ORDER]);
 /** 顶部「角色衣柜 / 衣柜库」切换条（v4.9.50）：左上角两页平级切换，衣柜库和角色衣柜同一种呈现形式。 */
 export function wdScopeSwitchHtml(scope = 'wardrobe') {
   const btn = (id, label) => `<button type="button" role="tab" class="wd-mode-btn" data-wd-scope="${id}" aria-selected="${scope === id}">${label}</button>`;
-  return `<div class="wd-mode" role="tablist" aria-label="角色衣柜与衣柜库">${btn('wardrobe', '角色衣柜')}${btn('library', '衣柜库')}</div>`;
+  return `<div class="wd-mode" role="tablist" aria-label="衣柜库与角色衣柜">${btn('library', '衣柜库')}${btn('wardrobe', '角色衣柜')}</div>`;
 }
 /** 顶部右侧「购物」按钮（v4.9.50）：放在原来衣柜库按钮的位置，点击进购物页。 */
 export function wdStoreBtnHtml(active = false) {
@@ -432,7 +432,8 @@ export function wardrobeApp(ctx, hooks = {}) {
     if (sub) list = list.filter(x => wdPartOf(x) === sub);
     if (cat && accSub && wdIsAccessoryCat(cat)) list = list.filter(x => wdAccessorySubOf(x) === accSub);
     if (q) list = list.filter(x => `${x.name} ${x.description} ${x.category}`.toLowerCase().includes(q));
-    return list;
+    // 固定按加入时间倒序：刚加进来的排最前面（老数据没有 at 时退回 updatedAt）
+    return list.sort((a, b) => (b.at || b.updatedAt || 0) - (a.at || a.updatedAt || 0));
   }
 
   // ---------- HTML 片段 ----------

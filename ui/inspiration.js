@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.50';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.50';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.51';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.51';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -32,6 +32,7 @@ export function inspirationApp(ctx, hooks = {}) {
   let selSeason = 'all';            // 三级筛选：季节（all = 不限）
   let selStyle = 'all';             // 三级筛选：风格（all = 不限）
   let selPart = 'all';              // 三级筛选：部位（all = 不限）
+  let selShop = 'all';              // 店铺筛选：all = 不限，STORE_SHOP_NONE = 未标店铺，其余 = 店铺名
   let filterOpen = (() => { try { return ctx.win.localStorage.getItem('sttts-store-filter-open') === '1'; } catch { return false; } })();
   const tierKey = () => `${selSeason}|${selStyle}|${selPart}`;
   let viewFilter = 'all';           // 细分胶囊：all | unsaved | saved
@@ -45,7 +46,6 @@ export function inspirationApp(ctx, hooks = {}) {
   let poolLoaded = false, loadError = '', loadingPool = false;
   let proxyReady = false;
   let limit = PAGE_SIZE;
-  let shuffleSeed = 3;
   let restockBusy = false, restockLabel = '';
   let multi = false;
   let picked = new Set();           // 多选模式选中的商品 id
@@ -206,7 +206,7 @@ export function inspirationApp(ctx, hooks = {}) {
       render();
       // 图库还是空的（或当前分类太少），自动去小红书补一次货
       const key = tierKey();
-      if (!disposed && !activeSearch && filteredItems().length < 6 && !autoTriedCats.has(key)) {
+      if (!disposed && !activeSearch && selShop === 'all' && filteredItems().length < 6 && !autoTriedCats.has(key)) {
         autoTriedCats.add(key);
         doRestock({auto: true});
       }
@@ -232,13 +232,10 @@ export function inspirationApp(ctx, hooks = {}) {
       const order = new Map(searchResults.map((id, i) => [id, i]));
       list.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     } else {
+      // 固定按加入时间倒序：刚上新的排最前面
       list = itemsForTier();
-      // 换一批：按游标整批轮转窗口，让新货优先露脸且不重复刷同一批
-      if (list.length > PAGE_SIZE) {
-        const off = (Number(shuffleSeed) * 23) % list.length;
-        list = [...list.slice(off), ...list.slice(0, off)];
-      }
     }
+    if (selShop !== 'all') list = list.filter(it => itemMatchesShop(it, selShop));
     if (viewFilter === 'unsaved') list = list.filter(it => !isSaved(it));
     else if (viewFilter === 'saved') list = list.filter(it => isSaved(it));
     const q = query.trim().toLowerCase();
@@ -362,30 +359,51 @@ export function inspirationApp(ctx, hooks = {}) {
   }
 
   // ---------- 渲染：衣柜式货架 ----------
+  /** 店铺列表（按当前季节/风格/部位筛完后的商品统计，按件数多少排，最后补一个「未标店铺」）。 */
+  function shopOptions() {
+    const base = [...poolMap.values()].filter(it => itemMatchesTier(it, { season: selSeason, style: selStyle, part: selPart }));
+    const counts = new Map();
+    let none = 0;
+    for (const it of base) {
+      const s = storeShopOf(it);
+      if (!s) { none++; continue; }
+      counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    const opts = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN')).map(([name, c]) => ({id: name, name, count: c}));
+    if (none) opts.push({id: STORE_SHOP_NONE, name: '未标店铺', count: none});
+    return { total: base.length, opts };
+  }
+
   function tierFiltersHtml() {
     const curSeason = currentSeasonId();
     const countOf = probe => poolMap.size ? [...poolMap.values()].reduce((n, it) => n + (itemMatchesTier(it, probe) ? 1 : 0), 0) : 0;
+    const chip = (kind, o, on, c, label) => `<button type="button" class="store-tier-chip" data-tier="${kind}" data-val="${esc(o.id)}" aria-pressed="${on}"><span>${esc(label ?? o.name)}</span>${c ? `<i class="store-tier-num">${c > 999 ? '999+' : c}</i>` : ''}</button>`;
     const row = (kind, label, opts, activeVal) => {
       const chips = opts.map(o => {
         const on = activeVal === o.id;
         const name = kind === 'season' && o.id === curSeason && o.id !== 'all' ? `${o.name}·当季` : o.name;
-        const probe = kind === 'season' ? { season: o.id, style: selStyle, part: selPart }
-          : kind === 'style' ? { season: selSeason, style: o.id, part: selPart }
-          : { season: selSeason, style: selStyle, part: o.id };
-        const c = countOf(probe);
-        return `<button type="button" class="store-tier-chip" data-tier="${kind}" data-val="${esc(o.id)}" aria-pressed="${on}"><span>${esc(name)}</span>${c ? `<i class="store-tier-num">${c > 999 ? '999+' : c}</i>` : ''}</button>`;
+        const probe = kind === 'season' ? { season: o.id, style: selStyle, part: selPart, shop: selShop }
+          : kind === 'style' ? { season: selSeason, style: o.id, part: selPart, shop: selShop }
+          : { season: selSeason, style: selStyle, part: o.id, shop: selShop };
+        return chip(kind, o, on, countOf(probe), name);
       }).join('');
       return `<div class="store-tier-row"><span class="store-tier-label">${label}</span><div class="store-tier-scroll" data-tier-scroll="${kind}">${chips}</div></div>`;
     };
     const partOpts = selStyle === 'functional' ? [{id: 'all', name: '全部'}, ...STORE_FUNCTIONAL_PARTS] : STORE_PARTS;
-    return row('season', '季节', STORE_SEASONS, selSeason)
+    const shops = shopOptions();
+    const shopRow = shops.opts.length
+      ? `<div class="store-tier-row"><span class="store-tier-label">店铺</span><div class="store-tier-scroll" data-tier-scroll="shop">${chip('shop', {id: 'all', name: '全部'}, selShop === 'all', shops.total, '全部') + shops.opts.map(o => chip('shop', o, selShop === o.id, o.count)).join('')}</div></div>`
+      : '';
+    return shopRow
+      + row('season', '季节', STORE_SEASONS, selSeason)
       + row('style', '风格', STORE_STYLES, selStyle)
       + row('part', '部位', partOpts, selPart);
   }
 
-  const activeTierCount = () => [selSeason, selStyle, selPart].filter(v => v && v !== 'all').length;
+  const activeTierCount = () => [selShop, selSeason, selStyle, selPart].filter(v => v && v !== 'all').length;
   const partOptsAll = () => [{id: 'all', name: '全部'}, ...STORE_FUNCTIONAL_PARTS, ...STORE_PARTS.filter(x => x.id !== 'all')];
   const tierName = (kind, id) => {
+    if (kind === 'shop') return id === STORE_SHOP_NONE ? '未标店铺' : String(id);
     const list = kind === 'season' ? STORE_SEASONS : kind === 'style' ? STORE_STYLES : partOptsAll();
     const found = list.find(x => x.id === id);
     if (!found) return id;
@@ -398,11 +416,12 @@ export function inspirationApp(ctx, hooks = {}) {
   function tierPanelHtml() {
     const n = activeTierCount();
     return tierFiltersHtml()
-      + `<div class="store-tier-foot"><span class="store-tier-foot-tip">${n ? '已选 ' + n + ' 个条件（同时生效）' : '点 季节 / 风格 / 部位 可组合筛选'}</span>`
+      + `<div class="store-tier-foot"><span class="store-tier-foot-tip">${n ? '已选 ' + n + ' 个条件（同时生效）' : '点 店铺 / 季节 / 风格 / 部位 可组合筛选'}</span>`
       + `<span class="store-tier-foot-acts">${n ? `<button type="button" class="store-tier-reset" data-act="reset-tier">重置</button>` : ''}<button type="button" class="store-tier-collapse" data-act="toggle-filters">收起 ▴</button></span></div>`;
   }
   function activeFiltersHtml() {
     const chips = [];
+    if (selShop !== 'all') chips.push(`<button type="button" class="store-af-chip" data-clear-f="shop">店铺：${esc(tierName('shop', selShop))} ✕</button>`);
     if (selSeason !== 'all') chips.push(`<button type="button" class="store-af-chip" data-clear-f="season">${esc(tierName('season', selSeason))} ✕</button>`);
     if (selStyle !== 'all') chips.push(`<button type="button" class="store-af-chip" data-clear-f="style">${esc(tierName('style', selStyle))} ✕</button>`);
     if (selPart !== 'all') chips.push(`<button type="button" class="store-af-chip" data-clear-f="part">${esc(tierName('part', selPart))} ✕</button>`);
@@ -414,7 +433,7 @@ export function inspirationApp(ctx, hooks = {}) {
     const tabs = [['all', '全部'], ['unsaved', '未入柜'], ['saved', '已入柜']]
       .map(([k, label]) => `<button type="button" class="store-vf-tab" data-vf="${k}" aria-pressed="${viewFilter === k}">${label}</button>`).join('');
     return `<div class="store-vf-tabs" role="group" aria-label="入柜状态">${tabs}</div>`
-      + `<span class="store-meta-right"><span data-count-text>${list.length} 件</span><button type="button" class="store-shuffle-btn" data-act="shuffle"${activeSearch ? ' hidden' : ''}>换一批</button></span>`;
+      + `<span class="store-meta-right"><span data-count-text>${list.length} 件</span><span class="store-sort-tip">最新在前</span></span>`;
   }
 
   function cardHtml(it) {
@@ -443,7 +462,7 @@ export function inspirationApp(ctx, hooks = {}) {
     }
     const list = filteredItems(), slice = list.slice(0, limit), rest = list.length - slice.length;
     if (!list.length) {
-      const tLabels = storeTierLabels({ season: selSeason, style: selStyle, part: selPart });
+      const tLabels = storeTierLabels({ season: selSeason, style: selStyle, part: selPart, shop: selShop });
       const emptyText = query ? `没有找到「${esc(query)}」相关的衣服` : viewFilter === 'saved' ? '还没有从服装店买过衣服' : viewFilter === 'unsaved' ? '这一类都买齐啦（都已入柜）' : (tLabels.length ? `「${esc(tLabels.join(' · '))}」这一格暂时缺货` : '这一格货架暂时是空的');
       return `<div class="wd-grid-empty">${icon('hanger')}<p>${emptyText}</p>
         <button type="button" class="wd-btn wd-btn-primary" data-act="restock">${icon('add')}去热店补这一类新款</button></div>`;
@@ -645,8 +664,6 @@ export function inspirationApp(ctx, hooks = {}) {
     const cnt = v.root.querySelector('[data-count-text]');
     if (cnt) cnt.textContent = `${list.length} 件`;
     for (const b of v.root.querySelectorAll('.store-vf-tab[data-vf]')) b.setAttribute('aria-pressed', String(b.dataset.vf === viewFilter));
-    const sh = v.root.querySelector('.store-shuffle-btn');
-    if (sh) sh.hidden = !!activeSearch;
     const rBtn = v.root.querySelector('[data-act="restock"]');
     if (rBtn && rBtn.classList.contains('wd-add-btn')) rBtn.disabled = restockBusy;
     const rTxt = v.root.querySelector('[data-restock-btn-txt]');
@@ -1003,6 +1020,7 @@ export function inspirationApp(ctx, hooks = {}) {
       if (k === 'season') selSeason = 'all';
       else if (k === 'style') selStyle = 'all';
       else if (k === 'part') selPart = 'all';
+      else if (k === 'shop') selShop = 'all';
       else if (k === 'search') { activeSearch = ''; searchResults = []; query = ''; const inp = v.root.querySelector('[data-store-input]'); if (inp) inp.value = ''; }
       limit = PAGE_SIZE;
       refreshGridOnly(false);
@@ -1021,12 +1039,13 @@ export function inspirationApp(ctx, hooks = {}) {
         if (!partOk) selPart = 'all';
       }
       else if (btn.dataset.tier === 'part') selPart = val;
+      else if (btn.dataset.tier === 'shop') selShop = val;
       activeSearch = ''; searchResults = []; query = '';
       limit = PAGE_SIZE; multi = false; picked.clear();
       refreshGridOnly(true);
       const inp = v.root.querySelector('[data-store-input]'); if (inp) inp.value = '';
       const key = tierKey();
-      if (poolLoaded && !activeSearch && filteredItems().length < 6 && !autoTriedCats.has(key)) {
+      if (poolLoaded && !activeSearch && selShop === 'all' && filteredItems().length < 6 && !autoTriedCats.has(key)) {
         autoTriedCats.add(key);
         doRestock({ auto: true });
       }
@@ -1082,13 +1101,12 @@ export function inspirationApp(ctx, hooks = {}) {
       return;
     }
     if (act === 'reset-tier') {
-      selSeason = 'all'; selStyle = 'all'; selPart = 'all'; activeSearch = ''; searchResults = []; query = ''; limit = PAGE_SIZE;
+      selShop = 'all'; selSeason = 'all'; selStyle = 'all'; selPart = 'all'; activeSearch = ''; searchResults = []; query = ''; limit = PAGE_SIZE;
       const inp = v.root.querySelector('[data-store-input]'); if (inp) inp.value = '';
       refreshGridOnly(true);
       return;
     }
     if (act === 'reload') { loadPool(); return; }
-    if (act === 'shuffle') { shuffleSeed += 7; limit = PAGE_SIZE; refreshGridOnly(true); return; }
     if (act === 'clear-search') {
       if (activeSearch) { activeSearch = ''; searchResults = []; render(); }
       else { query = ''; render(); }
