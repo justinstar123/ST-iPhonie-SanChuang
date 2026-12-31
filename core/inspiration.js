@@ -622,6 +622,189 @@ export function storeCategory(catId) {
   return STORE_CATEGORIES.find(c => c.id === catId) || STORE_CATEGORIES[0];
 }
 
+// ================= 服装店三级分类：季节 → 风格 → 部位 =================
+export const STORE_SEASONS = Object.freeze([
+  {id: 'all', name: '全部'},
+  {id: 'spring', name: '春'},
+  {id: 'summer', name: '夏'},
+  {id: 'autumn', name: '秋'},
+  {id: 'winter', name: '冬'},
+]);
+
+export const STORE_STYLES = Object.freeze([
+  {id: 'all', name: '全部风格'},
+  {id: 'spicy', name: '辣妹纯欲'},
+  {id: 'sweet', name: '甜系少女'},
+  {id: 'cool', name: '甜酷复古'},
+  {id: 'chic', name: '千金小香'},
+  {id: 'korean', name: '韩系简约'},
+  {id: 'work', name: '通勤轻熟'},
+  {id: 'chinese', name: '国风新中式'},
+  {id: 'sport', name: '运动休闲'},
+]);
+
+export const STORE_PARTS = Object.freeze([
+  {id: 'all', name: '全部'},
+  {id: 'dress', name: '连衣裙'},
+  {id: 'suit', name: '套装'},
+  {id: 'top', name: '上衣T恤'},
+  {id: 'shirt', name: '衬衫'},
+  {id: 'knit', name: '毛衣针织'},
+  {id: 'hoodie', name: '卫衣'},
+  {id: 'coat', name: '外套大衣'},
+  {id: 'skirt', name: '半身裙'},
+  {id: 'pants', name: '裤装'},
+]);
+
+export function currentSeasonId(month = new Date().getMonth() + 1) {
+  const m = Number(month) || 1;
+  if (m === 12 || m <= 2) return 'winter';
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  return 'autumn';
+}
+
+const TIER_STYLE_RULES = Object.freeze([
+  {id: 'chinese', re: /新中式|国风|汉服|马面裙|马面|旗袍|盘扣|汉元素|唐装|宋制|明制/},
+  {id: 'spicy', re: /辣妹|纯欲|性感|包臀|露腰|露脐|露背|抹胸|挂脖|一字肩|深V|低胸|紧身|收腰显瘦|修身显瘦|修身连衣裙/},
+  {id: 'sweet', re: /甜美|甜妹|少女|可爱|软妹|洛丽塔|lolita|蝴蝶结|蕾丝|蛋糕裙|蓬蓬|粉色|奶黄|碎花|兔耳|兔子|小熊|樱桃|jk制服|jk日常|背带裙/i},
+  {id: 'cool', re: /甜酷|酷飒|复古|美式|日杂|日系|学院|英伦|格纹|格子|牛仔|皮衣|机车|工装|街头|国潮|潮牌|y2k|废土|暗黑|撞色|工装风|巴恩风/i},
+  {id: 'chic', re: /小香|千金|名媛|贵气|轻奢|优雅|气质|法式|皮草|毛毛|毛领|斗篷|缎面|真丝|醋酸|珍珠|高级感/},
+  {id: 'korean', re: /韩系|韩风|简约|极简|基础款|百搭|纯色|宽松|慵懒|松弛|cleanfit|ins风|冷淡风|直筒|小众设计/i},
+  {id: 'work', re: /通勤|职场|上班|职业|ol风|西装|衬衣|衬衫/i},
+  {id: 'sport', re: /运动|休闲裤|卫裤|卫衣|帽衫|瑜伽|鲨鱼裤|防晒|冲锋衣|速干|棒球服|健身|户外/},
+]);
+
+const TIER_OLD_CAT_MAP = Object.freeze({
+  dress: {part: 'dress'}, coat: {part: 'coat'}, top: {part: 'top'}, knit: {part: 'knit'}, skirt: {part: 'skirt'},
+  pants: {part: 'pants'}, suit: {part: 'suit'}, shirt: {part: 'shirt'}, hoodie: {part: 'hoodie'},
+  chinese: {style: 'chinese'}, hanfu: {style: 'chinese'}, jk: {style: 'sweet'}, lolita: {style: 'sweet'},
+  style_korean: {style: 'korean'}, style_work: {style: 'work'}, style_sweet: {style: 'sweet'},
+  style_cool: {style: 'spicy'}, style_simple: {style: 'korean'},
+});
+
+const TIER_SHOP_HINTS = Object.freeze([
+  {re: /龙牙童/, styles: ['spicy'], prefer: 'spicy'},
+  {re: /vock/i, styles: ['chic', 'cool'], prefer: 'chic'},
+  {re: /pinksavior/i, styles: ['cool', 'spicy', 'sweet'], prefer: 'cool'},
+  {re: /mamc/i, styles: ['cool', 'spicy'], prefer: 'cool'},
+  {re: /妖精的口袋/, styles: ['sweet', 'cool'], prefer: 'sweet'},
+  {re: /一尧|eia/i, styles: ['sweet', 'spicy'], prefer: 'sweet'},
+  {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['korean', 'chic'], prefer: 'korean'},
+]);
+
+const _tierMetaCache = new WeakMap();
+
+export function storeItemTierMeta(it) {
+  if (!it || typeof it !== 'object') return {seasons: [], styles: [], parts: []};
+  const shop = String(it.shop || '');
+  const sig = `${it.title || ''}|${it.desc || ''}|${shop}|${(it.cats || []).join(',')}|${(it.seasons || []).join(',')}|${(it.styles || []).join(',')}`;
+  const hit = _tierMetaCache.get(it);
+  if (hit && hit.sig === sig) return hit.val;
+
+  const t = `${it.title || ''} ${it.desc || ''} ${(it.cats || []).map(c => TIER_OLD_CAT_MAP[c]?.part || '').join(' ')}`.toLowerCase();
+  const cats = Array.isArray(it.cats) ? it.cats : [];
+  const has = re => re.test(t);
+
+  // ---- 部位 ----
+  const isSuit = has(/套装|两件套|三件套|四件套|件套/);
+  const skirtHit = has(/半身裙|半裙|短裙|百褶裙|a字裙|伞裙|蛋糕裙|裙裤|马面裙|短裙|裙装半裙/);
+  const dressHit = has(/连衣裙|连身裙|吊带裙|抹胸裙|背心裙|公主裙|茶歇裙|针织裙|毛衣裙|卫衣裙|旗袍/) || (!skirtHit && !isSuit && has(/长裙|裙子|裙子女/));
+  const parts = [];
+  const pushP = id => { if (!parts.includes(id)) parts.push(id); };
+  if (isSuit) pushP('suit');
+  if (!isSuit) {
+    if (dressHit) pushP('dress');
+    if (skirtHit) pushP('skirt');
+    if (has(/裤子|裤装|阔腿裤|牛仔裤|直筒裤|休闲裤|运动裤|卫裤|短裤|长裤|工装裤|鲨鱼裤|皮裤|微喇裤|喇叭裤|拖地裤/) || (/裤/.test(t) && !/裤裙|裙裤|内裤|打底裤袜/.test(t))) pushP('pants');
+    if (has(/外套|大衣|风衣|羽绒服|棉服|棉衣|皮衣|夹克|派克服|西装|皮草|马甲|坎肩|冲锋衣/)) pushP('coat');
+    if (has(/毛衣|针织|开衫|羊绒|羊毛衫|线衣/)) pushP('knit');
+    if (has(/衬衫|衬衣/)) pushP('shirt');
+    if (has(/卫衣|帽衫/)) pushP('hoodie');
+    if (has(/t恤|短袖|长袖t|上衣|背心|吊带|抹胸|打底衫|打底衣/) || (!dressHit && !skirtHit && !has(/裤/))) pushP('top');
+  }
+  for (const c of cats) { const p = TIER_OLD_CAT_MAP[c]?.part; if (p) pushP(p); }
+  if (!parts.length) pushP(dressHit ? 'dress' : 'top');
+
+  // ---- 风格 ----
+  const styles = [];
+  const pushS = id => { if (id && !styles.includes(id)) styles.push(id); };
+  if (Array.isArray(it.styles)) for (const s of it.styles) pushS(s);
+  for (const r of TIER_STYLE_RULES) if (r.re.test(t)) pushS(r.id);
+  for (const c of cats) { const s = TIER_OLD_CAT_MAP[c]?.style; if (s) pushS(s); }
+  const shopHint = TIER_SHOP_HINTS.find(h => h.re.test(shop) || h.re.test(String(it.title || '')));
+  // 吊带/V领/短款修身等常见辣妹词补充
+  if (/吊带|v领|修身|显瘦包臀/.test(t) && !styles.includes('spicy') && shop && shopHint?.prefer === 'spicy') pushS('spicy');
+  if (shopHint) {
+    for (const s of shopHint.styles) {
+      // 店铺风格作为补充，但不硬塞冲突风格
+      if (!styles.length || (shopHint.prefer === 'chic' && (s === 'chic' || s === 'cool'))) pushS(s);
+    }
+  }
+  if (!styles.length) pushS(shopHint ? shopHint.prefer : 'korean');
+
+  // ---- 季节 ----
+  const seasons = [];
+  const pushSe = id => { if (!seasons.includes(id)) seasons.push(id); };
+  if (Array.isArray(it.seasons)) for (const s of it.seasons) pushSe(s);
+  const heavyWinter = has(/羽绒服|棉服|棉衣|派克服|皮草|貂|加绒|加厚|保暖|摇粒绒|羊羔毛|羊羔绒|夹棉|冬日|冬季|冬天|秋冬加绒/);
+  const midWarm = has(/大衣|毛呢|呢子|呢外套|呢大衣|双面呢|风衣|毛衣|针织|开衫|卫衣|西装|皮衣|夹克|长袖|斗篷/);
+  const summerCool = has(/短袖|吊带|抹胸|背心|无袖|露肩|一字肩|露背|挂脖|雪纺|冰丝|薄款|夏季|夏天|夏日|夏装|防晒衣|清凉|t恤/);
+  const explicitSpring = has(/春季|春日|早春|初春|春装/);
+  const explicitAutumn = has(/秋季|秋日|秋天|初秋|深秋|秋装|美拉德|秋冬/);
+  const explicitSummer = has(/夏季|夏天|夏日|夏装/);
+  if (explicitSpring) pushSe('spring');
+  if (explicitAutumn) pushSe('autumn');
+  if (explicitSummer) pushSe('summer');
+  if (has(/冬季|冬日|冬天|冬装/)) pushSe('winter');
+
+  if (!seasons.length || seasons.length > 1 || (seasons.length === 1 && seasons[0] === 'summer')) {
+    if (heavyWinter) {
+      pushSe('winter');
+      if (!has(/加绒|羽绒服|棉服|派克服|皮草/)) pushSe('autumn');
+    } else if (explicitSummer || (summerCool && !has(/毛衣|针织|开衫|卫衣|长袖|外套|大衣|风衣/))) {
+      pushSe('summer');
+      if (has(/吊带裙|连衣裙|薄款开衫/)) { pushSe('spring'); pushSe('autumn'); }
+    } else if (midWarm) {
+      pushSe('autumn'); pushSe('spring');
+      if (has(/加厚|厚款|冬/)) pushSe('winter');
+      if (has(/防晒|空调衫/)) pushSe('summer');
+    } else if (dressHit || skirtHit) {
+      pushSe('spring'); pushSe('summer'); pushSe('autumn');
+    } else {
+      pushSe('spring'); pushSe('autumn');
+      if (parts.includes('pants') || parts.includes('top')) pushSe('summer');
+    }
+  }
+  if (!seasons.length) pushSe(currentSeasonId());
+
+  const val = {seasons, styles, parts};
+  _tierMetaCache.set(it, {sig, val});
+  return val;
+}
+
+export function itemMatchesTier(it, {season = 'all', style = 'all', part = 'all'} = {}) {
+  if (!it) return false;
+  if ((season && season !== 'all') || (style && style !== 'all') || (part && part !== 'all')) {
+    const m = storeItemTierMeta(it);
+    if (season && season !== 'all' && !m.seasons.includes(season)) return false;
+    if (style && style !== 'all' && !m.styles.includes(style)) return false;
+    if (part && part !== 'all' && !m.parts.includes(part)) return false;
+  }
+  return true;
+}
+
+export function storeTierLabels({season = 'all', style = 'all', part = 'all'} = {}) {
+  const s = STORE_SEASONS.find(x => x.id === season);
+  const st = STORE_STYLES.find(x => x.id === style);
+  const p = STORE_PARTS.find(x => x.id === part);
+  return [
+    season && season !== 'all' && s ? s.name : '',
+    style && style !== 'all' && st ? st.name : '',
+    part && part !== 'all' && p ? p.name : '',
+  ].filter(Boolean);
+}
+
 /** 确定性洗牌：换一批时换 seed 就能重排，不影响分类内数据。 */
 export function seededShuffle(list, seed = 1) {
   const arr = [...list];

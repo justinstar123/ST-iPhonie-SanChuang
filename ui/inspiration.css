@@ -683,3 +683,29 @@ html:root[data-theme="dark"] .store-cta { background: var(--card, #1c1c1e); }
 .store-tb-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; margin: 0 0 8px; border-radius: 10px; background: rgba(79,123,255,.08); }
 .store-tb-name { font-size: 12px; color: var(--ink, #1c1c1e); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .store-tb-go { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #4f7bff; text-decoration: none; }
+
+
+/* ==================== 服装店三级分类：季节 → 风格 → 部位（v4.9.38） ==================== */
+.wd-store-shell .wd-body { display: block !important; flex: 1 1 auto; min-height: 0; position: relative; }
+.wd-store-shell .wd-main { height: 100%; width: 100%; }
+.store-tier-panel {
+  flex-shrink: 0; padding: 5px 10px 4px; background: var(--card, #fff);
+  border-bottom: .5px solid var(--line, rgba(60,60,67,.1));
+}
+.store-tier-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.store-tier-label { flex: 0 0 26px; font-size: 11px; font-weight: 600; color: var(--ink2, #8e8e93); }
+.store-tier-scroll {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 1px 0;
+}
+.store-tier-scroll::-webkit-scrollbar { display: none; }
+html:root .store-tier-chip {
+  flex: none !important; display: inline-flex !important; align-items: center !important; gap: 3px !important;
+  min-height: 0 !important; height: 25px !important; padding: 0 9px !important; margin: 0 !important;
+  border-radius: 13px !important; border: 0 !important; background: var(--bg, #f2f4fa) !important;
+  color: var(--ink, #1c1c1e) !important; font-size: 11.5px !important; font-weight: 500 !important;
+  box-shadow: none !important; line-height: 25px !important;
+}
+html:root .store-tier-chip[aria-pressed=true] { background: #4f7bff !important; color: #fff !important; font-weight: 600 !important; }
+html:root .store-tier-chip[aria-pressed=true] .store-tier-num { color: rgba(255,255,255,.85) !important; opacity: 1; }
+.store-tier-num { font-style: normal; font-size: 10px; opacity: .55; font-weight: 400; color: var(--ink2, #8e8e93); }

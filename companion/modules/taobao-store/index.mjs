@@ -871,42 +871,69 @@ export async function registerTaobaoStoreModule(router, ctx) {
     return list;
   }
 
-  // ================= 免登录热店直供：龙牙童（淘宝卖家ID 554847844，广州原创辣妹/纯欲女装热店） =================
-  // 通过公开商品导购索引免登录拿本店主图原图（alicdn 2000px 原图无防盗链）+ 详情懒加载补齐多角度图，不需要登录淘宝。
-  const LYT_SELLER = '554847844';
-  const LYT_SHOP = '龙牙童';
+  // ================= 免登录热店直供：甜辣/甜酷少女热店群（按淘宝卖家ID严格过滤本店货） =================
+  // 服务器侧只抓「列表页」（已多次实测稳定），且外层有硬超时保护；详情多图由本地预抓后纯 JSON 入池，
+  // 服务器绝不为详情页联网抓 taouq，杜绝拖卡主进程。
+  const TQ_SHOPS = {
+    lyt: { key: 'lyt', prefix: 'lyt_', seller: '554847844', name: '龙牙童', q: '龙牙童', aliases: ['longyatong', 'lyt', '龙牙童'], partPrefer: ['dress', 'top', 'suit', 'skirt'] },
+    vock: { key: 'vock', prefix: 'vock_', seller: '56479937', name: 'VOCK', q: 'VOCK', aliases: ['vock'], partPrefer: ['suit', 'dress', 'skirt', 'coat', 'knit'] },
+    pinksavior: { key: 'pinksavior', prefix: 'pkv_', seller: '424691078', name: 'PINKSAVIOR', q: 'PINKSAVIOR', aliases: ['pinksavior'], partPrefer: ['coat', 'suit', 'dress', 'skirt', 'top'] },
+    mamc: { key: 'mamc', prefix: 'mamc_', seller: '2206542070226', name: 'MAMC', q: 'MAMC', aliases: ['mamc'], partPrefer: ['coat', 'top', 'suit', 'dress'] },
+    elfsack: { key: 'elfsack', prefix: 'elf_', seller: '362409818', name: '妖精的口袋', q: '妖精的口袋', aliases: ['elfsack', '妖精的口袋', '妖精'], partPrefer: ['coat', 'dress', 'suit', 'knit', 'skirt'] },
+    eia: { key: 'eia', prefix: 'eia_', seller: '3890979407', name: 'EIA一尧', q: 'EIA一尧', aliases: ['eia', '一尧', 'eia一尧'], partPrefer: ['dress', 'top', 'skirt', 'coat'] },
+  };
+  const TQ_SHOP_LIST = Object.values(TQ_SHOPS);
   const TQ_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  const LYT_NON_CLOTH_RE = /(棒球帽|帽子|渔夫帽|针织帽|手提包|单肩包|斜挎包|托特包|腋下包|链条包|双肩包|钱包|卡包|女鞋|男鞋|运动鞋|帆布鞋|单鞋|高跟鞋|短靴|长靴|靴子|凉鞋|拖鞋|袜子|短袜|长筒袜|腰带|皮带|围巾|丝巾|项链|手链|耳环|耳钉|戒指|墨镜|太阳镜|眼镜|香水|发夹|发圈|发箍|手套|内裤)/;
+  const TQ_NON_CLOTH_RE = /(棒球帽|帽子|渔夫帽|针织帽|毛线帽|贝雷帽|手提包|单肩包|斜挎包|托特包|腋下包|链条包|双肩包|包包|钱包|卡包|女鞋|男鞋|运动鞋|帆布鞋|单鞋|高跟鞋|乐福鞋|玛丽珍|短靴|长靴|靴子|凉鞋|拖鞋|袜子|短袜|长筒袜|丝袜|腰带|皮带|围巾|丝巾|项链|手链|耳环|耳钉|耳饰|戒指|墨镜|太阳镜|眼镜框|香水|发夹|发圈|发箍|发饰|手套|内裤|内衣|文胸|胸贴|丝袜|光腿神器|打底袜|睡衣睡袍|浴袍|家居服套装)/;
+  const TQ_PART_WORDS = {
+    dress: ['连衣裙', '吊带裙', '连身裙'], suit: ['套装', '两件套', '三件套'], top: ['T恤', '短袖', '上衣', '吊带', '背心'],
+    shirt: ['衬衫'], knit: ['毛衣', '针织', '开衫'], hoodie: ['卫衣'], coat: ['外套', '大衣', '风衣', '羽绒服', '皮衣'],
+    skirt: ['半身裙', '半裙', '短裙'], pants: ['裤', '牛仔裤'],
+  };
 
-  async function taouqFetchHtml(path) {
+  function resolveTqShop({ brand = '', keyword = '' } = {}) {
+    const b = String(brand || '').trim().toLowerCase();
+    if (b && TQ_SHOPS[b]) return TQ_SHOPS[b];
+    if (b) {
+      const byAlias = TQ_SHOP_LIST.find(c => c.aliases.some(a => String(a).toLowerCase() === b));
+      if (byAlias) return byAlias;
+    }
+    const kw = String(keyword || '');
+    if (!kw) return null;
+    return TQ_SHOP_LIST.find(c => c.aliases.some(a => kw.toLowerCase().includes(String(a).toLowerCase()))) || null;
+  }
+
+  async function taouqFetchHtml(path, tries = 3) {
+    if (!path.startsWith('/w-')) throw new Error('仅允许列表页路径');
     let lastErr = '';
-    const maxTry = path.startsWith('/id-') ? 4 : 5;
-    for (let i = 0; i < maxTry; i++) {
+    for (let i = 0; i < tries; i++) {
       try {
         const res = await fetch('https://www.taouq.com' + path, {
           headers: {
             'User-Agent': TQ_UA,
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language': 'zh-CN,zh;q=0.9',
             'Upgrade-Insecure-Requests': '1',
             'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'none', 'Sec-Fetch-User': '?1',
           },
           redirect: 'follow',
-          signal: AbortSignal.timeout(6500),
+          signal: AbortSignal.timeout(5500),
         });
         const txt = await res.text();
-        if (res.status === 200 && txt.length > 15000 && txt.includes('href="/id-')) return txt;
+        if (res.status === 200 && txt.length > 12000 && txt.includes('href="/id-')) return txt;
         lastErr = 'HTTP ' + res.status + ' len=' + txt.length;
       } catch (e) {
         lastErr = String(e?.message || e);
       }
-      await new Promise(r => setTimeout(r, 900 + i * 400));
+      if (i < tries - 1) await new Promise(r => setTimeout(r, 500 + i * 300));
     }
-    throw new Error('龙牙童货源页暂时拉不动（' + lastErr + '）');
+    throw new Error('热店列表暂时拉不动（' + lastErr + '）');
   }
 
   function cleanTqImg(u) {
-    return String(u || '').replace(/_(\d+)x(\d+).*$/i, '').replace(/_\.jpg$/i, '').trim();
+    let s = String(u || '').trim().replace(/_(\d+)x(\d+).*$/i, '').replace(/_\.jpg$/i, '');
+    if (/\.heic$/i.test(s)) s = s + '_800x1000.jpg';
+    return s;
   }
 
   function salesNum(s) {
@@ -916,7 +943,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     return parseInt(str, 10) || 0;
   }
 
-  function parseTqList(html) {
+  function parseTqList(html, cfg) {
     const out = [];
     const re = /<a\b[^>]*href="(\/id-[^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
     let m;
@@ -932,17 +959,18 @@ export async function registerTaobaoStoreModule(router, ctx) {
       if (!rawImg) continue;
       const sellerM = rawImg.match(/alicdn\.com\/(?:bao\/uploaded\/)?i\d\/(\d+)\//) || rawImg.match(/!!(\d{6,})\./);
       const sellerId = sellerM ? sellerM[1] : '';
-      if (sellerId !== LYT_SELLER) continue;
+      if (sellerId !== cfg.seller) continue;
       const title = String((inner.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
       const bText = String((inner.match(/<b[^>]*>([\s\S]*?)<\/b>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const price = (bText.match(/^[\d.]+/) || [])[0] || '';
+      const price = (bText.match(/[\d.]+/) || [])[0] || '';
       const pText = String((inner.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const sM = pText.match(/销量([\d万+.]+)/) || pText.match(/([\d万+]+)/);
       const salesRaw = sM ? sM[1] : '';
-      if (!title || !rawImg || LYT_NON_CLOTH_RE.test(title)) continue;
+      if (!title || !rawImg || TQ_NON_CLOTH_RE.test(title)) continue;
+      if (!/裙|裤|衣|衫|T恤|t恤|外套|大衣|毛衣|针织|卫衣|套装|风衣|皮衣|西装|棉服|羽绒|夹克|背心|吊带|抹胸/.test(title)) continue;
       const cleanKey = href.replace(/[^a-zA-Z0-9]/g, '');
       out.push({
-        id: 'lyt_' + cleanKey.slice(2),
+        id: cfg.prefix + cleanKey.slice(2),
         tqHref: href.startsWith('/') ? href : '/' + href,
         title,
         price,
@@ -954,18 +982,20 @@ export async function registerTaobaoStoreModule(router, ctx) {
     return out;
   }
 
-  function lytToPoolItem(x, cat, extraChs) {
+  function tqToPoolItem(x, cfg, part) {
     const saleStr = x.salesRaw ? (x.salesRaw.endsWith('人付款') ? x.salesRaw : x.salesRaw + '人付款') : '';
-    const cats = cat && cat !== 'all' && !['trend', 'taobao', 'style_work', 'style_simple'].includes(cat) ? [cat] : [];
-    const tbQ = ('龙牙童 ' + x.title.replace(/^龙牙童(推荐)?/, '').replace(/[【】]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 30);
+    const validParts = ['dress', 'coat', 'top', 'knit', 'skirt', 'pants', 'suit', 'shirt', 'hoodie'];
+    const cats = validParts.includes(part) ? [part] : [];
+    const cleanT = x.title.replace(new RegExp('^' + cfg.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(推荐)?'), '').replace(/[【】]/g, ' ').replace(/\s+/g, ' ').trim();
+    const tbQ = (cfg.name + ' ' + cleanT).slice(0, 30);
     return {
       id: x.id,
       platform: 'taobao',
       url: 'https://www.taouq.com' + x.tqHref,
       itemUrl: '',
       title: x.title,
-      shop: LYT_SHOP,
-      author: LYT_SHOP,
+      shop: cfg.name,
+      author: cfg.name,
       price: x.price,
       sales: saleStr,
       likes: saleStr,
@@ -974,93 +1004,64 @@ export async function registerTaobaoStoreModule(router, ctx) {
       cover: x.cover,
       images: [x.cover],
       noteLoaded: false,
-      desc: `${x.title}｜龙牙童淘宝店在售款`,
+      desc: `${x.title}｜${cfg.name}淘宝店在售款`,
       cats,
-      channels: [...new Set(['taobao', ...extraChs])],
+      channels: ['taobao'],
     };
   }
 
-  async function lytDetailImages({ url = '', id = '' } = {}) {
-    let path = '';
-    try {
-      const u = new URL(url);
-      if (u.hostname.includes('taouq.com')) path = u.pathname;
-    } catch {}
-    if (!path) {
-      if (globalThis.__iphonieStoreBridge && id) {
-        const list = await globalThis.__iphonieStoreBridge.list();
-        const ex = list.find(x => x.id === id);
-        if (ex?.url && ex.url.includes('taouq.com')) path = new URL(ex.url).pathname;
+  async function tqShopRefresh({ shopKey = 'lyt', keyword = '', cat = '', part = '', channel = 'taobao', maxItems = 40, pageNum = 1 } = {}) {
+    const work = (async () => {
+      if (!globalThis.__iphonieStoreBridge) return { ok: false, error: '共享图池还没就绪，请稍后再试' };
+      const cfg = TQ_SHOPS[shopKey] || resolveTqShop({ brand: shopKey, keyword }) || TQ_SHOPS.lyt;
+      const partKey = part || (['dress', 'coat', 'top', 'knit', 'skirt', 'pants', 'suit', 'shirt', 'hoodie'].includes(cat) ? cat : '');
+      const startP = Math.max(1, Number(pageNum) || 1);
+      const paths = [];
+      paths.push(startP <= 1 ? `/w-${encodeURIComponent(cfg.q)}/` : `/w-${encodeURIComponent(cfg.q)}/p-${startP}/`);
+      paths.push(`/w-${encodeURIComponent(cfg.q)}/p-${startP + 1}/`);
+      const partWord = partKey && TQ_PART_WORDS[partKey] ? TQ_PART_WORDS[partKey][0] : '';
+      if (partWord) paths.push(`/w-${encodeURIComponent(cfg.q + partWord)}/`);
+      const htmls = await mapPoolLimit(paths, 2, async pth => {
+        try { return await taouqFetchHtml(pth, 2); } catch { return ''; }
+      });
+      const all = [];
+      const seen = new Set();
+      for (const h of htmls) {
+        for (const x of parseTqList(h, cfg)) {
+          if (seen.has(x.id)) continue;
+          seen.add(x.id);
+          all.push(x);
+        }
       }
-    }
-    if (!path.startsWith('/id-')) throw new Error('缺少龙牙童商品索引地址');
-    const html = await taouqFetchHtml(path);
-    const imgs = [];
-    const re = /https:////img/.alicdn/.com//[^/s"'<>\\]+/g;
-    let m;
-    while ((m = re.exec(html))) {
-      const u = m[0].replace(/\\&/g, '&');
-      if (u.includes('_400x400') || u.includes('yinhe')) continue;
-      if (!u.includes('/' + LYT_SELLER + '/') && !u.includes('!!' + LYT_SELLER + '.')) continue;
-      const clean = cleanTqImg(u);
-      if (clean && !imgs.includes(clean)) imgs.push(clean);
-    }
-    if (!imgs.length) throw new Error('这件的高清图暂未取到');
-    return imgs.slice(0, 6);
+      let chosen = all;
+      const partWords = partKey && TQ_PART_WORDS[partKey] ? TQ_PART_WORDS[partKey] : [];
+      if (partWords.length) {
+        const hit = all.filter(x => partWords.some(w => x.title.toLowerCase().includes(w.toLowerCase())));
+        if (hit.length >= 6) chosen = hit;
+      }
+      chosen = chosen.slice().sort((a, b) => b.saleVolume - a.saleVolume).slice(0, Math.min(50, Math.max(8, Number(maxItems) || 40)));
+      const list = chosen.map(x => tqToPoolItem(x, cfg, partKey));
+      if (!list.length) return { ok: false, error: `${cfg.name}这一页暂时没有新货，换个分类试试` };
+      const mr = await globalThis.__iphonieStoreBridge.addItems(list, partKey, { channel: channel === 'trend' ? 'trend' : 'taobao' });
+      const allItems = await globalThis.__iphonieStoreBridge.list();
+      const byId = new Map(allItems.map(x => [x.id, x]));
+      const touched = list.map(x => byId.get(x.id)).filter(Boolean);
+      return {
+        ok: true, source: 'taobao-hot-shop', shop: cfg.name, brand: cfg.key, needLogin: false, captcha: false, rateLimited: false,
+        found: all.length, built: list.length, added: mr.added, total: mr.total, matched: touched.slice(0, maxItems + 8), touched,
+      };
+    })();
+    const guard = new Promise(resolve => setTimeout(() => resolve({ ok: false, error: '热店货源响应超时，请稍后再点一次（现货可正常逛）' }), 14000));
+    return Promise.race([work, guard]);
   }
 
-  async function lytRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40, pageNum = 1 } = {}) {
+  async function brandRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40, pageNum = 1, brand = '', part = '' } = {}) {
     if (!globalThis.__iphonieStoreBridge) return { ok: false, error: '共享图池还没就绪，请稍后再试' };
     const kw = String(keyword || '').trim();
-    const core = kw.replace(/龙牙童|官方旗舰店|旗舰店|官方|推荐/g, '').replace(/\s+/g, '').trim();
-    const startP = Math.max(1, Number(pageNum) || 1);
-    const paths = [];
-    if (core && !/^(穿搭|女装|衣服|新款|热销|热店|爆款|精选|all)$/i.test(core)) {
-      paths.push(`/w-${encodeURIComponent('龙牙童' + core)}/`);
-    }
-    for (let i = 0; i < 4; i++) {
-      const p = startP + i;
-      paths.push(p === 1 ? `/w-${encodeURIComponent('龙牙童')}/` : `/w-${encodeURIComponent('龙牙童')}/p-${p}/`);
-    }
-    const htmls = await mapPoolLimit(paths, 3, async pth => {
-      try { return await taouqFetchHtml(pth); } catch { return ''; }
-    });
-    const all = [];
-    const seen = new Set();
-    for (const h of htmls) {
-      for (const x of parseTqList(h)) {
-        if (seen.has(x.id)) continue;
-        seen.add(x.id);
-        all.push(x);
-      }
-    }
-    // 关键词匹配优先（标题含核心词任意两字词），其余按销量从高到低
-    let chosen = all;
-    if (core && !/^(穿搭|女装|衣服|新款|热销|热店|爆款|精选)$/i.test(core)) {
-      const words = core.match(/[\u4e00-\u9fa5]{2}|[a-zA-Z]{2,}/g) || [core];
-      const hit = all.filter(x => words.some(w => x.title.includes(w)));
-      if (hit.length >= 6) chosen = hit;
-    }
-    chosen = chosen.slice().sort((a, b) => b.saleVolume - a.saleVolume).slice(0, Math.min(60, Math.max(8, Number(maxItems) || 40)));
-    const extraChs = channel === 'trend' ? ['trend'] : [];
-    const cleanCat = cat && cat !== 'all' ? cat : '';
-    const list = chosen.map(x => lytToPoolItem(x, cleanCat, extraChs));
-    const mr = await globalThis.__iphonieStoreBridge.addItems(list, cleanCat && cleanCat !== 'trend' ? cleanCat : '', { channel: channel === 'trend' ? 'trend' : 'taobao' });
-    const wantIds = new Set(list.map(x => x.id));
-    const allItems = await globalThis.__iphonieStoreBridge.list();
-    const byId = new Map(allItems.map(x => [x.id, x]));
-    const matched = chosen.map(c => byId.get(c.id)).filter(Boolean).filter(x => wantIds.has(x.id));
-    return {
-      ok: true, source: 'lyt-hot', shop: LYT_SHOP, needLogin: false, captcha: false, rateLimited: false,
-      keyword: kw, found: all.length, built: list.length, added: mr.added, total: mr.total, matched: matched.slice(0, maxItems + 8), touched: list.map(x => byId.get(x.id)).filter(Boolean),
-    };
-  }
-
-  async function brandRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40, pageNum = 1, brand = '' } = {}) {
-    if (!globalThis.__iphonieStoreBridge) return { ok: false, error: '共享图池还没就绪，请稍后再试' };
-    const kw = String(keyword || '').trim();
-    if (brand === 'longyatong' || brand === 'lyt' || /龙牙童|longyatong/i.test(kw)) {
-      return lytRefresh({ keyword: kw, cat, channel, maxItems, pageNum });
+    const tqShop = resolveTqShop({ brand, keyword: kw });
+    if (tqShop || brand === 'hot') {
+      const fallback = tqShop || TQ_SHOP_LIST[(Math.max(1, pageNum) - 1) % TQ_SHOP_LIST.length];
+      return tqShopRefresh({ shopKey: fallback.key, keyword: kw, cat, part, channel, maxItems, pageNum });
     }
     const cleanCat = String(cat || '');
     const extraChs = channel === 'trend' ? ['trend'] : [];
@@ -1104,7 +1105,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
   router.post('/brand-refresh', async ({ readJson, json }) => {
     const b = await readJson(65536).catch(() => ({}));
     try {
-      const out = await brandRefresh({ keyword: b.keyword || '', cat: b.cat || '', channel: b.channel || 'taobao', maxItems: b.maxItems || b.limit || 36, pageNum: Math.max(1, Number(b.pageNum) || 1), brand: b.brand || '' });
+      const out = await brandRefresh({ keyword: b.keyword || '', cat: b.cat || '', channel: b.channel || 'taobao', maxItems: b.maxItems || b.limit || 36, pageNum: Math.max(1, Number(b.pageNum) || 1), brand: b.brand || '', part: b.part || '' });
       json(out, out.ok ? 200 : 500);
     } catch (e) {
       json({ ok: false, error: String(e?.message || e) }, 500);
@@ -1116,9 +1117,8 @@ export async function registerTaobaoStoreModule(router, ctx) {
     search: doSearch,
     fetchItem: doFetchItem,
     brandRefresh,
-    lytRefresh,
-    lytDetailImages,
+    tqShopRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.3', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.0', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }

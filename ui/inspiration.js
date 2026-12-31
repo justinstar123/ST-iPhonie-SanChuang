@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.37';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, itemMatchesCat, storeTrendKeywords} from '../core/inspiration.js?v=4.9.37';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.38';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.38';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -29,7 +29,10 @@ export function inspirationApp(ctx) {
     saved: `sttts-insp-saved:${scope}`,
   };
 
-  let catId = 'all';                // 左栏选中的分类
+  let selSeason = 'all';            // 三级筛选：季节（all = 不限）
+  let selStyle = 'all';             // 三级筛选：风格（all = 不限）
+  let selPart = 'all';              // 三级筛选：部位（all = 不限）
+  const tierKey = () => `${selSeason}|${selStyle}|${selPart}`;
   let viewFilter = 'all';           // 细分胶囊：all | unsaved | saved
   let query = '';                   // 搜索框本地过滤词
   let activeSearch = '';            // 已执行的小红书搜索词（非空时展示该次搜索结果）
@@ -103,6 +106,11 @@ export function inspirationApp(ctx) {
 
   function isLyt(it) {
     return Boolean(it && (it.shop === '龙牙童' || String(it.id || '').startsWith('lyt_')));
+  }
+
+  function isHotShopItem(it) {
+    if (!it) return false;
+    return /^(lyt_|vock_|pkv_|mamc_|elf_|eia_)/.test(String(it.id || '')) || ['龙牙童', 'VOCK', 'PINKSAVIOR', 'MAMC', '妖精的口袋', 'EIA一尧'].includes(it.shop || '');
   }
 
   function isPureTb(it) {
@@ -196,27 +204,23 @@ export function inspirationApp(ctx) {
       loadingPool = false;
       render();
       // 图库还是空的（或当前分类太少），自动去小红书补一次货
-      const cat = storeCategory(catId);
-      if (!disposed && !activeSearch && catId !== 'all' && itemsForCat(catId).length < 8 && !autoTriedCats.has(catId)) {
-        autoTriedCats.add(catId);
-        doRestock({catObj: cat, auto: true});
+      const key = tierKey();
+      if (!disposed && !activeSearch && filteredItems().length < 6 && !autoTriedCats.has(key)) {
+        autoTriedCats.add(key);
+        doRestock({auto: true});
       }
     }
   }
 
-  function itemsForCat(cid) {
-    return [...poolMap.values()].filter(it => itemMatchesCat(it, cid)).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-  }
-
-  function catChannel(cid) {
-    if (cid === 'taobao') return 'taobao';
-    if (cid === 'trend') return 'trend';
-    return 'xhs';
+  function itemsForTier({ season = selSeason, style = selStyle, part = selPart } = {}) {
+    return [...poolMap.values()].filter(it => itemMatchesTier(it, { season, style, part })).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   }
 
   function pinHintForCat() {
-    const c = storeCategory(catId);
-    return (!c || c.special || c.id === 'all') ? '' : c.name;
+    const pmap = { dress: '连衣裙', coat: '外套', top: '上衣', knit: '毛衣针织', skirt: '半身裙', pants: '裤装', suit: '套装', shirt: '衬衫', hoodie: '卫衣' };
+    if (selPart && pmap[selPart]) return pmap[selPart];
+    const st = STORE_STYLES.find(x => x.id === selStyle);
+    return st && st.id !== 'all' ? st.name : '';
   }
 
   function filteredItems() {
@@ -227,8 +231,12 @@ export function inspirationApp(ctx) {
       const order = new Map(searchResults.map((id, i) => [id, i]));
       list.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     } else {
-      list = itemsForCat(catId);
-      if (catId === 'all') list = seededShuffle(list, shuffleSeed);
+      list = itemsForTier();
+      // 换一批：按游标整批轮转窗口，让新货优先露脸且不重复刷同一批
+      if (list.length > PAGE_SIZE) {
+        const off = (Number(shuffleSeed) * 23) % list.length;
+        list = [...list.slice(off), ...list.slice(0, off)];
+      }
     }
     if (viewFilter === 'unsaved') list = list.filter(it => !isSaved(it));
     else if (viewFilter === 'saved') list = list.filter(it => isSaved(it));
@@ -237,64 +245,71 @@ export function inspirationApp(ctx) {
     return list;
   }
 
-  function nextRestockPlan(catObj) {
-    // 在「全部」点「上新」时，轮流给流行/淘宝热店/具体品类补货
-    const poolCats = catObj.id === 'all' ? STORE_CATEGORIES.slice(1) : [catObj];
-    const cur = Number(restockCursor[catObj.id]) || 0;
-    restockCursor[catObj.id] = cur + 1;
-    const targetCat = poolCats[cur % poolCats.length];
-    const kws = targetCat.id === 'trend' ? storeTrendKeywords(new Date().getMonth() + 1) : (targetCat.keywords || []);
-    const ki = Number(kwCursor[targetCat.id]) || 0;
-    kwCursor[targetCat.id] = ki + 1;
-    const kw = kws[ki % kws.length] || targetCat.name;
-    const isSpecial = targetCat.id === 'trend' || targetCat.id === 'taobao';
-    return {
-      keyword: kw,
-      targetCatId: isSpecial ? '' : targetCat.id,
-      channel: catChannel(targetCat.id),
-      sort: targetCat.id === 'trend' ? 'popularity_descending' : 'general',
-      catName: targetCat.name,
+  function pickRestockTarget(kwCustom = '') {
+    const partKey = selPart && selPart !== 'all' ? selPart : '';
+    const pmap = { dress: '连衣裙', coat: '外套', top: '上衣', knit: '毛衣针织', skirt: '半身裙', pants: '裤装', suit: '套装', shirt: '衬衫', hoodie: '卫衣' };
+    const kwStyleMap = { spicy: '辣妹', sweet: '甜美少女', cool: '甜酷复古', chic: '小香风', korean: '韩系', work: '通勤', chinese: '新中式', sport: '休闲运动' };
+    const partKw = pmap[partKey] || (kwCustom ? '' : '女装新款');
+    const styleKw = kwStyleMap[selStyle] || '';
+    const byStyle = {
+      spicy: ['lyt', 'pinksavior', 'mamc'],
+      sweet: ['elfsack', 'pinksavior', 'eia'],
+      cool: ['mamc', 'pinksavior', 'vock'],
+      chic: ['vock', 'ur', 'pinksavior'],
+      korean: ['ur', 'eia', 'vock'],
+      work: ['ur'], chinese: ['ur'], sport: ['ur', 'mamc'],
     };
+    const shopPool = byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'elfsack', 'eia', 'ur'];
+    const ck = 'shop:' + tierKey();
+    const idx = Number(restockCursor[ck]) || 0;
+    restockCursor[ck] = idx + 1;
+    const shopKey = kwCustom ? '' : shopPool[idx % shopPool.length];
+    const pageKey = 'pg:' + shopKey;
+    const pgIdx = Number(restockCursor[pageKey]) || 0;
+    restockCursor[pageKey] = pgIdx + 1;
+    const pageNum = 1 + (pgIdx % 6);
+    const kw = kwCustom || (shopKey === 'ur' ? (partKw || '连衣裙') + ' 穿搭' : ((partKw && partKw !== '女装新款' ? partKw : styleKw) || '连衣裙'));
+    const label = shopKey === 'ur' ? 'UR官方店' : (shopKey ? ({ lyt: '龙牙童', vock: 'VOCK', pinksavior: 'PINKSAVIOR', mamc: 'MAMC', elfsack: '妖精的口袋', eia: 'EIA一尧' }[shopKey] || shopKey) : '热店');
+    return { keyword: kw, partKey, brand: shopKey, pageNum, label };
   }
 
-  async function doRestock({catObj = storeCategory(catId), customKeyword = '', auto = false} = {}) {
+  async function doRestock({ customKeyword = '', auto = false } = {}) {
     if (restockBusy) { if (!auto) ctx.notify('正在淘新衣服，稍等一下…'); return; }
     restockBusy = true;
     const isCustom = Boolean(customKeyword);
-    let kw = '', targetCatId = '', channel = catChannel(catObj.id), sort = catObj.id === 'trend' ? 'popularity_descending' : 'general';
-    if (isCustom) kw = customKeyword.trim().slice(0, 40);
-    else {
-      const plan = nextRestockPlan(catObj);
-      kw = plan.keyword; targetCatId = plan.targetCatId; channel = plan.channel; sort = plan.sort;
-    }
-    restockLabel = isLyt({ shop: /龙牙童/.test(kw) ? '龙牙童' : '' }) ? `正在龙牙童热店按销量拉「${kw || '热销款'}」…` : `正在品牌官方店按销量拉「${kw.replace(/\s*穿搭\s*$/, '') || catObj.name}」…`;
+    const kwRaw = customKeyword.trim().slice(0, 40);
+    const plan = pickRestockTarget(kwRaw);
+    restockLabel = isCustom
+      ? `正在按「${kwRaw}」免登录搜热店新货…`
+      : `正在 ${plan.label} 按当前筛选拉新款…`;
     refreshToolbarMeta();
     try {
-      const catForTb = targetCatId || (!catObj.special && catObj.id !== 'all' ? catObj.id : '');
       const d = await api.companionRequest('/xhs-comments/store-refresh', {
         method: 'POST',
-        body: {keyword: kw, cat: catForTb, channel: channel === 'xhs' ? 'cat' : channel, sort: 'sale-desc', scrolls: 1, source: 'taobao'},
+        body: {
+          keyword: plan.keyword, cat: plan.partKey || '', part: plan.partKey || '', channel: 'taobao',
+          brand: plan.brand || '', pageNum: plan.pageNum, maxItems: 40, sort: 'sale-desc', source: 'taobao',
+        },
         timeoutMs: 95000,
       });
-      if (d?.needLogin) throw Error('官方店货源暂时需要重新同步，请稍后再点一次');
-      if (!d?.ok) throw Error(d?.error || '淘宝淘货失败，稍后再试');
+      if (!d?.ok) throw Error(d?.error || '热店货源暂时没拉到，稍后再点一次');
       const list = Array.isArray(d.matched) && d.matched.length ? d.matched : (Array.isArray(d.touched) ? d.touched : []);
       mergeItems(list);
       poolLoaded = true;
       if (isCustom) {
-        activeSearch = kw;
+        activeSearch = kwRaw;
         searchResults = list.map(x => x.id);
         query = '';
         limit = PAGE_SIZE;
       }
       refreshCatsAndGrid(true);
       if (!auto) {
-        ctx.notify(isCustom ? `搜到 ${list.length} 件衣服（新增 ${d.added || 0} 件）` : `补货完成：新增 ${d.added || 0} 件，服装店共 ${d.total || poolMap.size} 件`);
+        ctx.notify(isCustom
+          ? `搜到 ${list.length} 件衣服（新增 ${d.added || 0} 件）`
+          : `已从${d.shop || plan.label}补货：新增 ${d.added || 0} 件，当前筛选下有 ${filteredItems().length} 件`);
       }
-      if (d.captcha) ctx.notify(d.error || '平台弹出了滑块验证，需要到服务器浏览器窗口滑一下', {error: true});
     } catch (e) {
-      if (!auto) ctx.notify(e.message || '连接服装店图库失败，请检查伴侣后端和服务器浏览器登录状态', {error: true});
-      else { loadError = loadError || String(e.message || ''); if (!/还没登录/.test(e.message || '')) ctx.notify(e.message || '自动补货未成功，现货照常能逛', {error: true}); }
+      if (!auto) ctx.notify(e.message || '补货没成功，现货照常能逛', { error: true });
       refreshCatsAndGrid(false);
     } finally {
       restockBusy = false;
@@ -345,19 +360,32 @@ export function inspirationApp(ctx) {
   }
 
   // ---------- 渲染：衣柜式货架 ----------
-  function catsRailHtml() {
-    const item = (c) => {
-      const count = itemsForCat(c.id).length;
-      const on = !activeSearch && catId === c.id;
-      return `<button type="button" class="wd-cat-btn${c.special ? ' store-cat-special' : ''}" data-cat="${esc(c.id)}" aria-pressed="${on}"><span class="wd-cat-name">${c.special ? '<i class="store-cat-dot" aria-hidden="true"></i>' : ''}${esc(c.name)}</span><span class="wd-cat-count">${count || ''}</span></button>`;
+  function tierFiltersHtml() {
+    const curSeason = currentSeasonId();
+    const countOf = probe => poolMap.size ? [...poolMap.values()].reduce((n, it) => n + (itemMatchesTier(it, probe) ? 1 : 0), 0) : 0;
+    const row = (kind, label, opts, activeVal) => {
+      const chips = opts.map(o => {
+        const on = activeVal === o.id;
+        const name = kind === 'season' && o.id === curSeason && o.id !== 'all' ? `${o.name}·当季` : o.name;
+        const probe = kind === 'season' ? { season: o.id, style: selStyle, part: selPart }
+          : kind === 'style' ? { season: selSeason, style: o.id, part: selPart }
+          : { season: selSeason, style: selStyle, part: o.id };
+        const c = countOf(probe);
+        return `<button type="button" class="store-tier-chip" data-tier="${kind}" data-val="${esc(o.id)}" aria-pressed="${on}"><span>${esc(name)}</span>${c ? `<i class="store-tier-num">${c > 999 ? '999+' : c}</i>` : ''}</button>`;
+      }).join('');
+      return `<div class="store-tier-row"><span class="store-tier-label">${label}</span><div class="store-tier-scroll" data-tier-scroll="${kind}">${chips}</div></div>`;
     };
-    return STORE_CATEGORIES.map(item).join('')
-      + `<button type="button" class="wd-cat-manage" data-act="open-wardrobe" title="打开我的衣柜">${icon('hanger')}<span>去衣柜</span></button>`;
+    return row('season', '季节', STORE_SEASONS, selSeason)
+      + row('style', '风格', STORE_STYLES, selStyle)
+      + row('part', '部位', STORE_PARTS, selPart);
   }
 
   function subsHtml() {
     const chip = (key, label) => `<button type="button" class="wd-sub-chip" data-vf="${key}" aria-pressed="${viewFilter === key}">${label}</button>`;
-    return chip('all', '全部') + chip('unsaved', '还没入柜') + chip('saved', '已入柜')
+    const resetChip = !activeSearch && tierKey() !== 'all|all|all'
+      ? `<button type="button" class="wd-sub-chip store-search-chip" data-act="reset-tier" aria-pressed="false">当前：${esc(storeTierLabels({ season: selSeason, style: selStyle, part: selPart }).join(' · ') || '筛选')} ✕</button>`
+      : '';
+    return chip('all', '全部') + chip('unsaved', '还没入柜') + chip('saved', '已入柜') + resetChip
       + (activeSearch ? `<button type="button" class="wd-sub-chip store-search-chip" data-act="clear-search" aria-pressed="true">「${esc(activeSearch)}」✕</button>` : '');
   }
 
@@ -387,9 +415,10 @@ export function inspirationApp(ctx) {
     }
     const list = filteredItems(), slice = list.slice(0, limit), rest = list.length - slice.length;
     if (!list.length) {
-      const emptyText = query ? `没有找到「${esc(query)}」相关的衣服` : viewFilter === 'saved' ? '还没有从服装店买过衣服' : viewFilter === 'unsaved' ? '这一类都买齐啦（都已入柜）' : '这一格货架暂时是空的';
+      const tLabels = storeTierLabels({ season: selSeason, style: selStyle, part: selPart });
+      const emptyText = query ? `没有找到「${esc(query)}」相关的衣服` : viewFilter === 'saved' ? '还没有从服装店买过衣服' : viewFilter === 'unsaved' ? '这一类都买齐啦（都已入柜）' : (tLabels.length ? `「${esc(tLabels.join(' · '))}」这一格暂时缺货` : '这一格货架暂时是空的');
       return `<div class="wd-grid-empty">${icon('hanger')}<p>${emptyText}</p>
-        <button type="button" class="wd-btn wd-btn-primary" data-act="restock">${icon('add')}${catId === 'taobao' ? '去淘淘宝热店款' : (catId === 'trend' ? '去补当季流行款' : '去淘宝淘这一类热销模特图')}</button></div>`;
+        <button type="button" class="wd-btn wd-btn-primary" data-act="restock">${icon('add')}去热店补这一类新款</button></div>`;
     }
     return `<div class="wd-grid">${slice.map(cardHtml).join('')}</div>`
       + (rest > 0 ? `<button type="button" class="wd-more-btn" data-act="load-more">再显示 ${Math.min(PAGE_SIZE, rest)} 件（还有 ${rest} 件）</button>` : '');
@@ -418,14 +447,14 @@ export function inspirationApp(ctx) {
         </div>
       </div>
       <div class="wd-body">
-        <aside class="wd-cats" data-keep-scroll="store-cats" aria-label="服装分类">${catsRailHtml()}</aside>
         <section class="wd-main">
           <div class="wd-toolbar">
             <form class="wd-search store-search-form" data-store-search-form="1">
-              ${icon('search')}<input type="search" data-field="storeSearch" data-store-input="1" value="${esc(query)}" placeholder="${catId === 'taobao' ? '筛货架；回车搜淘宝热店款' : (catId === 'trend' ? '筛货架；回车搜当季流行款' : '筛货架；回车去淘宝搜热销款')}" aria-label="搜索衣服" autocomplete="off">${query || activeSearch ? `<button type="button" data-act="clear-search" aria-label="清空搜索" style="${query || activeSearch ? '' : 'display:none!important'}" data-clear-btn="1">${icon('close')}</button>` : ''}
+              ${icon('search')}<input type="search" data-field="storeSearch" data-store-input="1" value="${esc(query)}" placeholder="搜款式或店名：龙牙童、VOCK、PINKSAVIOR、连衣裙…" aria-label="搜索衣服" autocomplete="off">${query || activeSearch ? `<button type="button" data-act="clear-search" aria-label="清空搜索" style="${query || activeSearch ? '' : 'display:none!important'}" data-clear-btn="1">${icon('close')}</button>` : ''}
             </form>
             <button type="button" class="wd-multi-btn" data-act="toggle-multi" aria-pressed="${multi}">${multi ? '完成' : '多选'}</button>
           </div>
+          <div class="store-tier-panel" data-tier-panel="1">${tierFiltersHtml()}</div>
           <div class="wd-subs">${subsHtml()}</div>
           <div class="wd-list-meta">
             <span data-count-text>${activeSearch ? `${headTitle} · ` : ''}${list.length} 件</span>
@@ -471,7 +500,7 @@ export function inspirationApp(ctx) {
       <div class="store-detail-top">
         <button type="button" class="store-back-btn" data-act="back">‹ 服装店</button>
         <strong class="store-detail-ttl">衣服详情</strong>
-        <a class="store-ext-link" href="${esc(isUr(it) ? (it.itemUrl || it.url) : (isPureTb(it) ? taobaoSearchUrl(it) : it.url))}" target="_blank" rel="noopener noreferrer">${isUr(it) ? '官方商城 ›' : (isLyt(it) ? '去淘宝搜 ›' : (isPureTb(it) ? '淘宝原商品 ›' : '小红书原帖 ›'))}</a>
+        <a class="store-ext-link" href="${esc(isUr(it) ? (it.itemUrl || it.url) : (isPureTb(it) ? taobaoSearchUrl(it) : it.url))}" target="_blank" rel="noopener noreferrer">${isUr(it) ? '官方商城 ›' : (isPureTb(it) ? '去淘宝搜 ›' : '小红书原帖 ›')}</a>
       </div>
       <div class="store-detail-scroll" data-keep-scroll="store-detail-scroll">
         <div class="store-stage">
@@ -564,16 +593,17 @@ export function inspirationApp(ctx) {
     slot.innerHTML = gridHtml();
     const sub = v.root.querySelector('.wd-subs');
     if (sub) sub.innerHTML = subsHtml();
+    const panel = v.root.querySelector('[data-tier-panel]');
+    if (panel) {
+      const sl = {};
+      for (const el of panel.querySelectorAll('[data-tier-scroll]')) sl[el.getAttribute('data-tier-scroll')] = el.scrollLeft;
+      panel.innerHTML = tierFiltersHtml();
+      for (const el of panel.querySelectorAll('[data-tier-scroll]')) el.scrollLeft = sl[el.getAttribute('data-tier-scroll')] || 0;
+    }
     refreshToolbarMeta();
     if (resetScroll) { const sc = v.root.querySelector('.wd-grid-scroll'); if (sc) sc.scrollTop = 0; }
   }
-  function refreshCatsOnly() {
-    const rail = v.root.querySelector('.wd-cats');
-    if (!rail) return;
-    const top = rail.scrollTop;
-    rail.innerHTML = catsRailHtml();
-    rail.scrollTop = top;
-  }
+  function refreshCatsOnly() { /* 分类已改为顶部三级面板，由 refreshGridOnly 一并刷新 */ }
   function refreshCatsAndGrid(resetScroll = false) { refreshCatsOnly(); refreshGridOnly(resetScroll); }
   function refreshToolbarMeta() {
     if (openItemId) return;
@@ -912,19 +942,22 @@ export function inspirationApp(ctx) {
   });
 
   v.root.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-cat], button[data-vf]');
+    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf]');
     if (!btn || !v.root.contains(btn)) return;
     const act = btn.dataset.act;
-    if (btn.dataset.cat !== undefined) {
-      catId = btn.dataset.cat; activeSearch = ''; searchResults = []; query = '';
-      limit = PAGE_SIZE; viewFilter = viewFilter; multi = false; picked.clear();
-      refreshCatsAndGrid(true);
-      refreshToolbarMeta();
-      // 本地过滤框保留 DOM 值同步清空
+    if (btn.dataset.tier) {
+      const val = btn.dataset.val || 'all';
+      if (btn.dataset.tier === 'season') selSeason = val;
+      else if (btn.dataset.tier === 'style') selStyle = val;
+      else if (btn.dataset.tier === 'part') selPart = val;
+      activeSearch = ''; searchResults = []; query = '';
+      limit = PAGE_SIZE; multi = false; picked.clear();
+      refreshGridOnly(true);
       const inp = v.root.querySelector('[data-store-input]'); if (inp) inp.value = '';
-      if (catId !== 'all' && itemsForCat(catId).length < 8 && !autoTriedCats.has(catId) && poolLoaded) {
-        autoTriedCats.add(catId);
-        doRestock({catObj: storeCategory(catId), auto: true});
+      const key = tierKey();
+      if (poolLoaded && !activeSearch && filteredItems().length < 6 && !autoTriedCats.has(key)) {
+        autoTriedCats.add(key);
+        doRestock({ auto: true });
       }
       return;
     }
@@ -970,7 +1003,8 @@ export function inspirationApp(ctx) {
       openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: pinHintForCat()}, {focusIdx: act === 'detail-add-all' ? 0 : curSlide, selectAll: act === 'detail-add-all'});
       return;
     }
-    if (act === 'restock') { doRestock({catObj: storeCategory(catId)}); return; }
+    if (act === 'restock') { doRestock({}); return; }
+    if (act === 'reset-tier') { selSeason = 'all'; selStyle = 'all'; selPart = 'all'; activeSearch = ''; searchResults = []; limit = PAGE_SIZE; render(); return; }
     if (act === 'reload') { loadPool(); return; }
     if (act === 'shuffle') { shuffleSeed += 7; limit = PAGE_SIZE; refreshGridOnly(true); return; }
     if (act === 'clear-search') {
@@ -1002,7 +1036,7 @@ export function inspirationApp(ctx) {
     if (total > limit) { limit += PAGE_SIZE; refreshGridOnly(false); }
   }, true);
 
-  v.pagePath = () => openItemId ? ['detail', openItemId] : ['store', catId];
+  v.pagePath = () => openItemId ? ['detail', openItemId] : ['store', selSeason, selStyle, selPart];
   v.back = () => {
     if (openItemId) { openItemId = ''; render(); return true; }
     if (multi || picked.size) { multi = false; picked.clear(); refreshMultiUI(); return true; }
