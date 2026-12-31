@@ -92,6 +92,15 @@ export async function createCompanionCore({ pluginRoot, dataDir, reloadCore, rel
     console.warn('[ST-iPhonie Companion] optional xhs-comments module skipped:', e?.message || e);
   }
 
+  try {
+    const taobaoExtra = await importFresh('modules/taobao-store/index.mjs');
+    if (typeof taobaoExtra?.registerTaobaoStoreModule === 'function') {
+      await mountModule(taobaoExtra.registerTaobaoStoreModule);
+    }
+  } catch (e) {
+    console.warn('[ST-iPhonie Companion] optional taobao-store module skipped:', e?.message || e);
+  }
+
   // ---------- System & Health Routes ----------
   router.get('/health', async ({ json }) => {
     const updateInfo = await updater.inspect().catch(() => ({}));
