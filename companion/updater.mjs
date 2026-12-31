@@ -36,6 +36,7 @@ export function readManifest(dir) {
 export function findBundledCompanion(pluginRoot) {
   const stRoot = path.resolve(pluginRoot, '..', '..');
   const candidates = [
+    path.join(stRoot, 'public', 'scripts', 'extensions', 'third-party', 'ST-iPhonie-SanChuang', 'companion'),
     path.join(stRoot, 'public', 'scripts', 'extensions', 'third-party', 'ST-iPhonie', 'companion'),
     path.join(stRoot, 'public', 'scripts', 'extensions', 'third-party', 'ST-TTS', 'companion'),
   ];
@@ -44,6 +45,7 @@ export function findBundledCompanion(pluginRoot) {
     if (fs.existsSync(dataRoot)) {
       for (const entry of fs.readdirSync(dataRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
+        candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-iPhonie-SanChuang', 'companion'));
         candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-iPhonie', 'companion'));
         candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-TTS', 'companion'));
       }

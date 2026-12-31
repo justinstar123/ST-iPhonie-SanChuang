@@ -82,6 +82,16 @@ export async function createCompanionCore({ pluginRoot, dataDir, reloadCore, rel
     }
   }
 
+  // Optional xhs clothing store module (isolated failure domain so it never breaks core modules)
+  try {
+    const xhsExtra = await importFresh('modules/xhs-comments/index.mjs');
+    if (typeof xhsExtra?.registerXhsCommentsModule === 'function') {
+      await mountModule(xhsExtra.registerXhsCommentsModule);
+    }
+  } catch (e) {
+    console.warn('[ST-iPhonie Companion] optional xhs-comments module skipped:', e?.message || e);
+  }
+
   // ---------- System & Health Routes ----------
   router.get('/health', async ({ json }) => {
     const updateInfo = await updater.inspect().catch(() => ({}));

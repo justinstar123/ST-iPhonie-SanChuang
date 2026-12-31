@@ -564,3 +564,43 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
   const firstStyle = catKeys.find(k => styleOrder.includes(k)) || catKeys[0] || '轻奢';
   return {cat: firstStyle, isStyle: true};
 }
+
+// ---------- 服装店（小红书衣服图池 + 衣柜式货架） ----------
+// 左边竖排分类：keywords 是该分类向小红书补货/上新轮换使用的搜索词。
+export const STORE_CATEGORIES = Object.freeze([
+  {id: 'all', name: '全部', keywords: Object.freeze(['连衣裙 穿搭', '韩系穿搭', '小香风外套', '通勤穿搭', '甜妹穿搭', '新中式穿搭'])},
+  {id: 'dress', name: '连衣裙', keywords: Object.freeze(['连衣裙 穿搭', '气质连衣裙', '法式连衣裙', '显瘦连衣裙'])},
+  {id: 'coat', name: '外套', keywords: Object.freeze(['外套 穿搭', '小香风外套', '风衣穿搭', '大衣穿搭'])},
+  {id: 'top', name: '上衣', keywords: Object.freeze(['上衣 穿搭', 'T恤穿搭', '显瘦上衣'])},
+  {id: 'knit', name: '毛衣针织', keywords: Object.freeze(['毛衣 穿搭', '针织开衫', '软糯毛衣'])},
+  {id: 'skirt', name: '半身裙', keywords: Object.freeze(['半身裙 穿搭', '百褶裙穿搭', '半裙穿搭'])},
+  {id: 'pants', name: '裤装', keywords: Object.freeze(['裤子 穿搭', '牛仔裤穿搭', '阔腿裤穿搭'])},
+  {id: 'suit', name: '套装', keywords: Object.freeze(['套装 穿搭', '两件套穿搭', '懒人套装'])},
+  {id: 'shirt', name: '衬衫', keywords: Object.freeze(['衬衫 穿搭', '白衬衫穿搭'])},
+  {id: 'hoodie', name: '卫衣', keywords: Object.freeze(['卫衣 穿搭', '连帽卫衣'])},
+  {id: 'chinese', name: '新中式', keywords: Object.freeze(['新中式穿搭', '马面裙穿搭', '国风穿搭'])},
+  {id: 'hanfu', name: '汉服', keywords: Object.freeze(['汉服 穿搭', '汉服日常穿搭'])},
+  {id: 'lolita', name: '洛丽塔', keywords: Object.freeze(['lolita 穿搭', '洛丽塔裙子'])},
+  {id: 'jk', name: 'JK制服', keywords: Object.freeze(['jk制服 穿搭', 'jk日常穿搭'])},
+  {id: 'style_korean', name: '韩系', keywords: Object.freeze(['韩系穿搭', '韩系简约穿搭'])},
+  {id: 'style_work', name: '通勤', keywords: Object.freeze(['通勤穿搭', '职场穿搭'])},
+  {id: 'style_sweet', name: '甜系少女', keywords: Object.freeze(['甜妹穿搭', '少女感穿搭'])},
+  {id: 'style_cool', name: '辣妹酷飒', keywords: Object.freeze(['辣妹穿搭', '酷飒穿搭'])},
+  {id: 'style_simple', name: '简约高级', keywords: Object.freeze(['简约高级感穿搭', '极简穿搭'])},
+]);
+
+export function storeCategory(catId) {
+  return STORE_CATEGORIES.find(c => c.id === catId) || STORE_CATEGORIES[0];
+}
+
+/** 确定性洗牌：换一批时换 seed 就能重排，不影响分类内数据。 */
+export function seededShuffle(list, seed = 1) {
+  const arr = [...list];
+  let s = (Number(seed) || 1) >>> 0;
+  const rand = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}

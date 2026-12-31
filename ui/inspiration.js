@@ -1,43 +1,21 @@
-// 灵感 App：像小红书一样的刷灵感社区，首个板块是「穿搭」（后续可扩展更多板块）。
-// 数据：伴侣后端代理拉取百度图片聚合的小红书/得物等真实穿搭帖图与标题简介；
-// 评论区：地道小红书版式（IP 属地/楼中楼/热评）的同风格穿搭讨论（诚实标注非原帖评论），附参考穿搭图看大图入柜；
-// 联动：评论参考图点击 → 全屏大图查看 → 确认「放进衣柜」；详情图直接进衣柜面板。
-import {createView, esc, menu} from './common.js';
-import {icon, spark} from './icons.js';
+// 服装店（原「灵感」App 改版）：以衣柜的形式摆满从小红书抓来的真实服装图。
+// 布局：左侧竖排分类栏 + 右侧搜索/多选工具栏 + 3 列衣服卡片网格（复用衣柜 .wd-* 样式）。
+// 联动：点卡片看大图/滑整篇原图 → 「放进衣柜」确认面板（沿用衣柜分类、归属、AI 识图并保持所选大类）。
+import {createView, esc} from './common.js';
+import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.30';
-import {
-  INSPIRATION_BOARDS, outfitBoard, boardTag, queryFor, baiduForwardBody,
-  parseBaiduOutfitRows, rankBySource, mergePosts, localCommentsFor,
-  buildCommentPrompt, parseAiComments, guessWardrobePin, fmtCount, hash32,
-  ipForName, XHS_REFERER, DEWU_REFERER,
-} from '../core/inspiration.js?v=4.9.30';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.31';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle} from '../core/inspiration.js?v=4.9.31';
 
 const SHARED_OWNER = 'shared';
+const XHS_REFERER = 'https://www.xiaohongshu.com/';
 const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
 const CAT_ORDER_KEY = 'sttts-wardrobe-cat-order';
 const REC_BATCH_KEY = 'sttts-wardrobe-recognition-batch';
-const CACHE_TTL = 6 * 3600 * 1000;
+const PAGE_SIZE = 36;
 
-const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 16) || '穿搭';
+const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 16) || '衣服';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
-
-function agoText(at) {
-  const s = Math.max(1, (Date.now() - (Number(at) || Date.now())) / 1000);
-  if (s < 60) return '刚刚';
-  if (s < 3600) return `${Math.floor(s / 60)}分钟前`;
-  if (s < 86400) return `${Math.floor(s / 3600)}小时前`;
-  if (s < 2 * 86400) return '昨天';
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}天前`;
-  if (s < 30 * 86400) return `${Math.max(1, Math.floor(s / (7 * 86400)))}周前`;
-  if (s < 365 * 86400) return `${Math.max(1, Math.floor(s / (30 * 86400)))}个月前`;
-  return `${Math.floor(s / (365 * 86400))}年前`;
-}
-
-function avatarHtml(name, extra = '') {
-  const ch = String(name || '搭').trim().slice(0, 1) || '搭';
-  return `<span class="ins-ava ${extra} ins-ava-${hash32(name) % 8}">${esc(ch)}</span>`;
-}
 
 function readJson(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || ''); return v ?? fallback; } catch { return fallback; }
@@ -48,96 +26,96 @@ export function inspirationApp(ctx) {
   v.root.classList.add('ins-root');
   const scope = String(api.getState?.().scope || 'default');
   const LS = {
-    liked: `sttts-insp-liked:${scope}`,
-    star: `sttts-insp-star:${scope}`,
-    follow: `sttts-insp-follow:${scope}`,
     saved: `sttts-insp-saved:${scope}`,
-    aiComments: `sttts-insp-aic:${scope}`,
-    myComments: `sttts-insp-myc:${scope}`,
-    feed: k => `sttts-insp-feed:${scope}:${k}`,
   };
 
-  const boards = INSPIRATION_BOARDS;
-  let boardId = boards[0].id;
-  let tagId = 'all';
-  let customQuery = '';           // 搜索框提交后的自定义搜索词（空 = 正常推荐流）
-  let searchDraft = '';
-  let mainTab = 'home';           // home | liked | saved
-  let likedFilter = 'liked';      // liked | star （喜欢页内的细分）
-  let openPostId = '';
-  let loading = false, loadingMore = false, feedError = '', proxyReady = false;
-  let salt = 0, nextPn = 30;
-  let posts = [];                 // 当前 feed 展示的帖子
-  let allLoaded = [];             // 会话内所有拉到的帖子池（供评论配图、搜索后跳转详情用）
-  let likedIds = new Set(readJson(LS.liked, []));
-  let starIds = new Set(readJson(LS.star, []));
-  let followNames = new Set(readJson(LS.follow, []));
-  let savedItems = readJson(LS.saved, []);   // [{itemId, postId, title, thumb, cat, owner, at}]
-  let aiCommentsCache = readJson(LS.aiComments, {});
-  let myComments = readJson(LS.myComments, {});
-  const localSalt = {}, aiBusy = new Set();
-  const expandedSubs = new Set(); // 楼中楼已展开的评论 key
-  let commentCursors = {};        // 详情轮播当前页码
-  let disposed = false, lastAutoLoadAt = 0;
+  let catId = 'all';                // 左栏选中的分类
+  let viewFilter = 'all';           // 细分胶囊：all | unsaved | saved
+  let query = '';                   // 搜索框本地过滤词
+  let activeSearch = '';            // 已执行的小红书搜索词（非空时展示该次搜索结果）
+  let searchResults = [];           // 自定义搜索命中的 item id 列表（有序）
+  let openItemId = '';              // 非空 = 正在看这件衣服的大图详情
+  let curSlide = 0;                 // 详情当前图片页码
+
+  let poolMap = new Map();          // id -> store item（含 title/cover/images/cats/author/likes/desc）
+  let poolLoaded = false, loadError = '', loadingPool = false;
+  let proxyReady = false;
+  let limit = PAGE_SIZE;
+  let shuffleSeed = 3;
+  let restockBusy = false, restockLabel = '';
+  let multi = false;
+  let picked = new Set();           // 多选模式选中的商品 id
+  const restockCursor = {};         // 每个分类下次「上新」用第几个关键词
+  const autoTriedCats = new Set();  // 每个分类本次会话自动补过货一次（避免反复请求）
+  const noteBusy = new Set();       // 正在拉整篇原图的商品 id
+  const noteDone = new Set();       // 已经尝试拉过整篇原图的商品 id
+
+  let savedItems = readJson(LS.saved, []);
+  let savedNoteIds = new Set(), savedCovers = new Set();
+  function rebuildSavedSets() {
+    savedNoteIds = new Set(savedItems.map(s => s.noteId || s.postId).filter(Boolean));
+    savedCovers = new Set(savedItems.map(s => s.cover || s.thumb || s.full).filter(Boolean));
+  }
+  rebuildSavedSets();
+
+  let disposed = false;
   const ac = new AbortController();
 
   const saveArr = (key, arr) => { try { localStorage.setItem(key, JSON.stringify(arr)); } catch { /* quota */ } };
-  const saveObj = (key, obj) => { try { localStorage.setItem(key, JSON.stringify(obj)); } catch { /* quota */ } };
-  const feedCacheKey = (b = boardId, t = tagId) => customQuery ? `${b}:q:${customQuery.slice(0, 20)}` : `${b}:${t}`;
+  const findItem = id => poolMap.get(id) || null;
 
-  const board = () => boards.find(b => b.id === boardId) || outfitBoard();
-  const findPost = id => posts.find(p => p.id === id) || allLoaded.find(p => p.id === id) || null;
+  function isSaved(item) {
+    if (!item) return false;
+    return savedNoteIds.has(item.id) || savedCovers.has(item.cover);
+  }
 
-  function poolForComments() {
-    const seen = new Set(), pool = [];
-    for (const p of [...posts, ...allLoaded]) {
-      if (!p?.images?.length || seen.has(p.id)) continue;
-      seen.add(p.id); pool.push(p);
+  function mergeItems(list) {
+    for (const raw of list || []) {
+      if (!raw || !raw.id) continue;
+      const prev = poolMap.get(raw.id);
+      if (prev) {
+        poolMap.set(raw.id, {
+          ...raw,
+          title: raw.title || prev.title,
+          images: prev.noteLoaded && prev.images?.length ? prev.images : (raw.images?.length ? raw.images : prev.images),
+          noteLoaded: Boolean(prev.noteLoaded || raw.noteLoaded),
+          desc: prev.desc || raw.desc || '',
+          cats: [...new Set([...(raw.cats || []), ...(prev.cats || [])])],
+        });
+      } else {
+        poolMap.set(raw.id, {...raw, images: raw.images?.length ? raw.images : (raw.cover ? [raw.cover] : [])});
+      }
     }
-    return pool;
   }
 
-  function addToPool(list) {
-    const map = new Map(allLoaded.map(p => [p.id, p]));
-    for (const p of list || []) map.set(p.id, p);
-    allLoaded = [...map.values()].slice(-400);
-  }
-
-  // ---------- 图片地址：走伴侣防盗链代理，失败回退百度缓存直链 ----------
-  function refererFor(url) {
-    const s = String(url || '');
-    if (/xiaohongshu|xhscdn/i.test(s)) return XHS_REFERER;
-    if (/dewu|poizon/i.test(s)) return DEWU_REFERER;
-    return '';
-  }
-
-  function imgUrl(u, {preferThumb = false} = {}) {
-    const raw = String(u || '');
+  // ---------- 图片地址：伴侣防盗链代理 + 直连回退 ----------
+  function imgUrl(u) {
+    const raw = String(u || '').trim();
     if (!raw) return '';
     if (!proxyReady) return raw;
-    const params = {url: raw};
-    const ref = refererFor(raw);
-    if (ref) params.referer = ref;
-    return companionEndpoint(api.readState?.().companion || {}, '/proxy/image', params);
+    return companionEndpoint(api.readState?.().companion || {}, '/proxy/image', {url: raw, referer: XHS_REFERER});
   }
 
-  function imgTag(im, {cls = '', alt = '穿搭图', lazy = true} = {}) {
-    const primary = imgUrl(im.thumb || im.full);
-    const origThumb = String(im.thumb || '').replace(/^http:/, 'https:');
-    const fullProxy = proxyReady && im.full ? imgUrl(im.full) : '';
-    return `<img ${cls ? `class="${cls}"` : ''} src="${esc(primary)}" ${fullProxy ? `data-full="${esc(fullProxy)}"` : ''} data-orig="${esc(origThumb)}" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : ''} alt="${esc(alt)}">`;
+  function imgHtml(url, {cls = '', alt = '衣服'} = {}) {
+    const primary = imgUrl(url);
+    const orig = String(url || '').replace(/^http:/, 'https:');
+    return `<img ${cls ? `class="${cls}"` : ''} src="${esc(primary)}" data-orig="${esc(orig)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" draggable="false" alt="${esc(alt)}">`;
   }
+
+  function onImgError(e) {
+    const im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.dataset?.orig || im.dataset.origTried) return;
+    if (im.src !== im.dataset.orig) { im.dataset.origTried = '1'; im.src = im.dataset.orig; }
+  }
+  v.root.addEventListener('error', onImgError, true);
 
   async function fetchImageBlob(im) {
-    const tryUrls = [im.full, im.thumb].filter(Boolean);
+    const tryUrls = [...new Set([im.full, im.thumb].filter(Boolean))];
     let lastErr = null;
     if (api.companionRequest && proxyReady) {
       for (const u of tryUrls) {
         try {
-          const params = {url: u};
-          const ref = refererFor(u);
-          if (ref) params.referer = ref;
-          const blob = await api.companionRequest('/proxy/image', {params, responseType: 'blob', timeoutMs: 25000});
+          const blob = await api.companionRequest('/proxy/image', {params: {url: u, referer: XHS_REFERER}, responseType: 'blob', timeoutMs: 30000});
           if (blob && blob.size > 500 && /^image\//.test(blob.type || 'image/jpeg')) return blob;
         } catch (e) { lastErr = e; }
       }
@@ -154,7 +132,6 @@ export function inspirationApp(ctx) {
     throw lastErr || Error('这张图片暂时下载不下来，换一张试试');
   }
 
-  // 某些上游返回 avif/gif，衣柜只认 png/jpeg/webp，必要时转成 jpeg
   async function normalizeBlob(blob) {
     const t = blob?.type || '';
     if (/^image\/(png|jpeg|webp)$/.test(t)) return blob;
@@ -170,7 +147,6 @@ export function inspirationApp(ctx) {
     return blob;
   }
 
-  // ---------- 数据拉取 ----------
   async function ensureProxy() {
     try {
       const h = await api.companionHealth?.({force: false});
@@ -178,382 +154,429 @@ export function inspirationApp(ctx) {
     } catch { proxyReady = false; }
   }
 
-  function restoreCachedFeed() {
-    const key = feedCacheKey();
-    const cached = readJson(LS.feed(key), null);
-    if (Array.isArray(cached?.posts) && cached.posts.length) {
-      posts = cached.posts;
-      addToPool(posts);
-      feedError = '';
-      return true;
-    }
-    posts = [];
-    return false;
-  }
-
-  async function fetchBatch({reset = false, more = false} = {}) {
-    if (reset) {
-      loading = true; feedError = ''; salt += 1; nextPn = 0;
-      if (!more) render();
-    } else {
-      loadingMore = true;
+  // ---------- 数据拉取 ----------
+  async function loadPool({silent = false} = {}) {
+    if (loadingPool) return;
+    loadingPool = true;
+    if (!silent) { loadError = ''; render(); }
+    try {
+      await ensureProxy();
+      const d = await api.companionRequest('/xhs-comments/store-items', {timeoutMs: 20000});
+      if (d?.ok && Array.isArray(d.items)) {
+        mergeItems(d.items);
+        poolLoaded = true;
+        loadError = '';
+      } else {
+        throw Error(d?.error || '服装店图库暂时打不开');
+      }
+    } catch (e) {
+      poolLoaded = poolMap.size > 0;
+      loadError = String(e?.message || e || '读取图库失败');
+    } finally {
+      loadingPool = false;
       render();
-    }
-    try {
-      if (!proxyReady) await ensureProxy();
-      if (!proxyReady || !api.companionRequest) throw Object.assign(Error('需要连接伴侣后端才能刷网络穿搭图'), {code: 'NO_COMPANION'});
-      const b = boardId, t = tagId, qStr = customQuery;
-      const q = qStr ? `${qStr.trim().slice(0, 40)} 穿搭` : queryFor(b, t, salt, salt, '');
-      const pn = nextPn;
-      const json = await api.companionRequest('/proxy/forward', {method: 'POST', body: baiduForwardBody(q, pn, 30), timeoutMs: 24000});
-      nextPn = pn + 30;
-      const parsed = rankBySource(parseBaiduOutfitRows(json, {keyword: q, board: b}), 'all');
-      addToPool(parsed);
-      // 换一批时若关键词没变，合并进新列表放前面；加载更多直接追加去重
-      const merged = more ? mergePosts(posts, parsed, 200) : mergePosts(parsed, posts, 80);
-      if (boardId === b && tagId === t && customQuery === qStr) {
-        posts = merged;
-        saveObj(LS.feed(feedCacheKey(b, t)), {at: Date.now(), posts: posts.slice(0, 60)});
+      // 图库还是空的（或当前分类太少），自动去小红书补一次货
+      const cat = storeCategory(catId);
+      if (!disposed && !activeSearch && catId !== 'all' && itemsForCat(catId).length < 8 && !autoTriedCats.has(catId)) {
+        autoTriedCats.add(catId);
+        doRestock({catObj: cat, auto: true});
       }
-      feedError = parsed.length ? '' : feedError;
-    } catch (e) {
-      feedError = e?.message || '加载失败，请稍后重试';
-    } finally {
-      loading = false; loadingMore = false;
-      if (!disposed) render();
     }
   }
 
-  function switchTag(nextTag, custom = '') {
-    tagId = nextTag;
-    customQuery = custom;
-    searchDraft = custom;
-    openPostId = '';
-    if (mainTab !== 'home') mainTab = 'home';
-    if (!restoreCachedFeed()) fetchBatch({reset: true});
-    else { render(); lastAutoLoadAt = Date.now(); }
+  function itemsForCat(cid) {
+    if (!cid || cid === 'all') return [...poolMap.values()];
+    return [...poolMap.values()].filter(it => Array.isArray(it.cats) && it.cats.includes(cid));
   }
 
-  // ---------- 评论读取与生成 ----------
-  function normalizeComment(c) {
-    return {
-      ...c,
-      ip: c.mine ? '' : (c.ip || ipForName(c.name)),
-      replies: Array.isArray(c.replies) ? c.replies : [],
+  function filteredItems() {
+    let list;
+    if (activeSearch) {
+      const ids = new Set(searchResults);
+      list = [...poolMap.values()].filter(it => ids.has(it.id));
+      const order = new Map(searchResults.map((id, i) => [id, i]));
+      list.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    } else {
+      list = itemsForCat(catId);
+      if (catId === 'all') list = seededShuffle(list, shuffleSeed);
+    }
+    if (viewFilter === 'unsaved') list = list.filter(it => !isSaved(it));
+    else if (viewFilter === 'saved') list = list.filter(it => isSaved(it));
+    const q = query.trim().toLowerCase();
+    if (q) list = list.filter(it => `${it.title || ''} ${it.author || ''} ${it.desc || ''}`.toLowerCase().includes(q));
+    return list;
+  }
+
+  function nextRestockPlan(catObj) {
+    // 在「全部」点「上新」时，轮流给具体品类分类补货，避免只塞一堆无分类的图
+    const poolCats = catObj.id === 'all' ? STORE_CATEGORIES.slice(1) : [catObj];
+    const seedKey = catObj.id;
+    const cur = Number(restockCursor[seedKey]) || 0;
+    restockCursor[seedKey] = cur + 1;
+    const targetCat = poolCats[cur % poolCats.length];
+    const kw = targetCat.keywords[cur % targetCat.keywords.length] || targetCat.keywords[0];
+    return {keyword: kw, targetCatId: targetCat.id, catName: targetCat.name};
+  }
+
+  async function doRestock({catObj = storeCategory(catId), customKeyword = '', auto = false} = {}) {
+    if (restockBusy) { if (!auto) ctx.notify('正在小红书淘新衣服，稍等一下…'); return; }
+    restockBusy = true;
+    const isCustom = Boolean(customKeyword);
+    let kw = '', targetCatId = '';
+    if (isCustom) kw = customKeyword.trim().slice(0, 40);
+    else { const plan = nextRestockPlan(catObj); kw = plan.keyword; targetCatId = plan.targetCatId; }
+    restockLabel = `正在小红书搜「${kw}」…`;
+    refreshToolbarMeta();
+    try {
+      const d = await api.companionRequest('/xhs-comments/store-refresh', {
+        method: 'POST',
+        body: {keyword: kw, cat: targetCatId, scrolls: 1},
+        timeoutMs: 95000,
+      });
+      if (!d?.ok) throw Error(d?.error || '淘货失败，稍后再试');
+      const list = Array.isArray(d.matched) && d.matched.length ? d.matched : (Array.isArray(d.touched) ? d.touched : []);
+      mergeItems(list);
+      poolLoaded = true;
+      if (isCustom) {
+        activeSearch = kw;
+        searchResults = list.map(x => x.id);
+        query = '';
+        limit = PAGE_SIZE;
+      }
+      refreshCatsAndGrid(true);
+      if (!auto) {
+        ctx.notify(isCustom ? `搜到 ${list.length} 件衣服（新增 ${d.added || 0} 件）` : `补货完成：新增 ${d.added || 0} 件，服装店共 ${d.total || poolMap.size} 件`);
+      }
+      if (d.captcha) ctx.notify('小红书弹出了安全验证，请到服务器浏览器窗口手动滑一下验证', {error: true});
+    } catch (e) {
+      if (!auto) ctx.notify(e.message || '连接小红书失败，请检查伴侣后端和服务器浏览器登录状态', {error: true});
+      else loadError = loadError || String(e.message || '');
+      refreshCatsAndGrid(false);
+    } finally {
+      restockBusy = false;
+      restockLabel = '';
+      refreshToolbarMeta();
+    }
+  }
+
+  // ---------- 单篇整图补齐 ----------
+  async function loadNoteImages(item) {
+    if (!item || item.noteLoaded || noteBusy.has(item.id)) return;
+    noteBusy.add(item.id);
+    updateDetailStatusOnly();
+    try {
+      const d = await api.companionRequest('/xhs-comments/store-note', {
+        method: 'POST',
+        body: {id: item.id, url: item.url},
+        timeoutMs: 60000,
+      });
+      if (d?.ok) {
+        if (Array.isArray(d.images) && d.images.length) item.images = d.images;
+        if (d.title && (!item.title || item.title === '穿搭分享')) item.title = d.title;
+        if (d.desc) item.desc = d.desc;
+        if (d.author) item.author = d.author;
+        item.noteLoaded = true;
+        noteDone.add(item.id);
+        noteBusy.delete(item.id);
+        if (!disposed && openItemId === item.id) render();
+        else refreshGridOnly();
+      } else if (!disposed && openItemId === item.id) {
+        item.noteErr = d?.error || '高清图暂未取到';
+        updateDetailStatusOnly();
+      }
+    } catch (e) {
+      item.noteErr = String(e?.message || e || '');
+      if (!disposed && openItemId === item.id) updateDetailStatusOnly();
+    } finally {
+      noteBusy.delete(item.id);
+    }
+  }
+
+  // ---------- 渲染：衣柜式货架 ----------
+  function catsRailHtml() {
+    const item = (c) => {
+      const count = itemsForCat(c.id).length;
+      const on = !activeSearch && catId === c.id;
+      return `<button type="button" class="wd-cat-btn" data-cat="${esc(c.id)}" aria-pressed="${on}"><span class="wd-cat-name">${esc(c.name)}</span><span class="wd-cat-count">${count || ''}</span></button>`;
     };
+    return STORE_CATEGORIES.map(item).join('')
+      + `<button type="button" class="wd-cat-manage" data-act="open-wardrobe" title="打开我的衣柜">${icon('hanger')}<span>去衣柜</span></button>`;
   }
 
-  function commentsOf(post) {
-    const ai = Array.isArray(aiCommentsCache[post.id]) && aiCommentsCache[post.id].length
-      ? aiCommentsCache[post.id] : null;
-    const base = (ai || localCommentsFor(post, poolForComments(), {count: 9, salt: localSalt[post.id] || 0})).map(c => normalizeComment(c));
-    const mine = (myComments[post.id] || []).map(c => normalizeComment({...c, mine: true}));
-    return [...mine, ...base];
+  function subsHtml() {
+    const chip = (key, label) => `<button type="button" class="wd-sub-chip" data-vf="${key}" aria-pressed="${viewFilter === key}">${label}</button>`;
+    return chip('all', '全部') + chip('unsaved', '还没入柜') + chip('saved', '已入柜')
+      + (activeSearch ? `<button type="button" class="wd-sub-chip store-search-chip" data-act="clear-search" aria-pressed="true">「${esc(activeSearch)}」✕</button>` : '');
   }
 
-  function totalCommentCount(list) {
-    return (list || []).reduce((n, c) => n + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
-  }
-
-  async function generateAiComments(post) {
-    if (aiBusy.has(post.id)) return;
-    if (typeof api.storeAsk !== 'function') {
-      ctx.notify('模型接口还没加载：按 Ctrl+F5 刷新酒馆页面后再试', {error: true});
-      return;
-    }
-    aiBusy.add(post.id);
-    render();
-    try {
-      const {system, prompt} = buildCommentPrompt(post);
-      const raw = await api.storeAsk({system, prompt, responseLength: 900});
-      const saltN = (localSalt[post.id] || 0) + 1;
-      localSalt[post.id] = saltN;
-      const parsed = parseAiComments(raw, post, poolForComments(), saltN);
-      if (!parsed) throw Error('模型这次写的评论没解析出来，再点一次试试');
-      aiCommentsCache = {...aiCommentsCache, [post.id]: parsed};
-      // 只保留最近 25 篇帖子的 AI 评论缓存
-      const keys = Object.keys(aiCommentsCache);
-      if (keys.length > 25) { const next = {...aiCommentsCache}; for (const k of keys.slice(0, keys.length - 25)) delete next[k]; aiCommentsCache = next; }
-      saveObj(LS.aiComments, aiCommentsCache);
-      ctx.notify('已生成更贴这套穿搭的讨论（含参考图分享）');
-    } catch (e) {
-      ctx.notify(e.message || 'AI 写评论失败，可先用当前评论', {error: true});
-    } finally {
-      aiBusy.delete(post.id);
-      if (!disposed) render();
-    }
-  }
-
-  // ---------- 渲染 ----------
-  v.pagePath = () => openPostId ? ['detail', openPostId] : [mainTab];
-
-  function visibleFeedPosts() {
-    const kw = customQuery.trim().toLowerCase();
-    return posts.filter(p => {
-      if (kw && !`${p.title} ${p.desc} ${(p.tags || []).join(' ')} ${p.keyword || ''}`.toLowerCase().includes(kw)) return false;
-      return true;
-    });
-  }
-
-  function cardHtml(p) {
-    const liked = likedIds.has(p.id);
-    const nLikes = (p.likes || 0) + (liked ? 1 : 0);
-    const im = p.images[0] || {};
-    const ratio = im.boxRatio || 0.75;
-    const addedCount = savedItems.filter(s => s.postId === p.id).length;
-    return `<article class="ins-card" data-card="${esc(p.id)}">
-      <div class="ins-cover" data-act="open-post" data-id="${esc(p.id)}" role="button" tabindex="0" style="aspect-ratio:${ratio}" aria-label="看穿搭详情：${esc(p.title)}">
-        <span class="ins-plat" data-k="${esc(p.platformKind)}">${esc(p.platform)}</span>
-        ${p.images.length > 1 ? `<span class="ins-multi">${icon('copy') || ''}${p.images.length}图</span>` : ''}
-        ${addedCount ? `<span class="ins-added-pill">${icon('check')}已入柜</span>` : ''}
-        ${imgTag(im, {alt: p.title})}
-      </div>
-      <div class="ins-card-info">
-        <button type="button" class="ins-card-title" data-act="open-post" data-id="${esc(p.id)}">${esc(p.title)}</button>
-        <div class="ins-card-meta">
-          ${avatarHtml(p.blogger)}
-          <span class="ins-author">${esc(p.blogger)}</span>
-          <button type="button" class="ins-like-mini" data-liked="${liked ? 1 : 0}" data-act="toggle-like" data-id="${esc(p.id)}" aria-label="${liked ? '取消点赞' : '点赞'}">${icon('heart', liked)}<span>${fmtCount(nLikes)}</span></button>
-        </div>
-      </div>
-    </article>`;
-  }
-
-  function waterfallHtml(list) {
-    const width = Math.max(120, ((v.root.clientWidth || 360) - 32) / 2);
-    const cols = [[], []], heights = [0, 0];
-    for (const p of list) {
-      const ratio = p.images?.[0]?.boxRatio || 0.75;
-      const est = width / ratio + 74;
-      const idx = heights[0] <= heights[1] ? 0 : 1;
-      cols[idx].push(cardHtml(p));
-      heights[idx] += est + 9;
-    }
-    return `<div class="ins-waterfall"><div class="ins-col">${cols[0].join('')}</div><div class="ins-col">${cols[1].join('')}</div></div>`;
-  }
-
-  function topHtml() {
-    const b = board();
-    return `<div class="ins-top">
-      <div class="ins-bar">
-        <button type="button" class="ins-logo" data-act="go-home" aria-label="回到灵感首页">灵感</button>
-        <div class="ins-channels" role="tablist" aria-label="灵感板块">
-          ${boards.map(item => `<button type="button" class="ins-ch-btn" role="tab" aria-selected="${item.id === boardId}" data-on="${item.id === boardId && mainTab === 'home' ? 1 : 0}" data-act="switch-board" data-board="${esc(item.id)}">${esc(item.name)}</button>`).join('')}
-        </div>
-        <button type="button" class="ins-more-btn" data-act="top-menu" aria-label="更多选项" title="更多">${icon('more')}</button>
-      </div>
-      ${mainTab === 'home' ? `
-      <div class="ins-tools">
-        <form class="ins-search" data-ins-search-form>
-          ${icon('search')}
-          <input type="search" placeholder="${esc(b.placeholder)}" value="${esc(searchDraft)}" data-ins-search="1" enterkeyhint="search" aria-label="搜索穿搭灵感">
-          ${searchDraft ? `<button type="button" class="ins-search-clear" data-act="clear-search" aria-label="清空搜索">${icon('close')}</button>` : ''}
-        </form>
-        <button type="button" class="ins-refresh-btn" data-act="refresh" ${loading || loadingMore ? 'disabled' : ''} title="换一批新图">${icon('refresh')}<span>${loading ? '刷新中' : '换一批'}</span></button>
-      </div>
-      <div class="ins-tags" data-keep-scroll="ins-tags">
-        ${b.tags.map(t => `<button type="button" class="ins-tag-chip" data-on="${t.id === tagId && !customQuery ? 1 : 0}" data-act="switch-tag" data-tag="${esc(t.id)}">${esc(t.name)}</button>`).join('')}
-      </div>` : ''}
+  function cardHtml(it) {
+    const id = esc(it.id), sel = picked.has(it.id), saved = isSaved(it);
+    const imgs = it.images?.length || (it.cover ? 1 : 0);
+    const name = it.title || '衣服';
+    const sub = [it.author, it.likes ? `♥ ${it.likes}` : ''].filter(Boolean).join(' · ');
+    return `<div class="wd-card store-card" data-item="${id}" data-picked="${sel}" data-saved="${saved}">
+      <button type="button" class="wd-card-main" data-act="open-item" data-id="${id}" aria-pressed="${multi ? sel : false}" aria-label="查看 ${esc(name)}">
+        <span class="wd-photo">${imgHtml(it.cover, {alt: name})}<span class="wd-worn-pill store-saved-pill"${saved ? '' : ' hidden'}>已入柜</span><span class="wd-pick-ring">${icon('check')}</span>${imgs > 1 ? `<span class="store-multi-tag">${imgs}图</span>` : ''}</span>
+        <span class="wd-name">${esc(name)}</span>
+        ${sub ? `<span class="store-card-sub">${esc(sub)}</span>` : ''}
+      </button>
+      <button type="button" class="wd-more store-quick-add" data-act="quick-add" data-id="${id}" aria-label="把这件放进衣柜">${icon('add')}</button>
     </div>`;
   }
 
-  function tabbarHtml() {
-    const likedCount = posts.filter(p => likedIds.has(p.id)).length || likedIds.size;
-    return `<nav class="ins-tabbar" aria-label="底部导航">
-      <button type="button" class="ins-tab" data-on="${mainTab === 'home' ? 1 : 0}" data-act="switch-tab" data-tab="home">${icon(mainTab === 'home' ? 'compass' : 'grid')}<span>首页</span></button>
-      <button type="button" class="ins-tab" data-on="${mainTab === 'liked' ? 1 : 0}" data-act="switch-tab" data-tab="liked">${icon('heart', mainTab === 'liked')}<span>喜欢</span>${likedIds.size ? `<i class="ins-tab-n">${likedIds.size > 99 ? '99+' : likedIds.size}</i>` : ''}</button>
-      <button type="button" class="ins-tab" data-on="${mainTab === 'saved' ? 1 : 0}" data-act="switch-tab" data-tab="saved">${icon('hanger')}<span>已入柜</span>${savedItems.length ? `<i class="ins-tab-n">${savedItems.length > 99 ? '99+' : savedItems.length}</i>` : ''}</button>
-    </nav>`;
-  }
-
-  function stateCardHtml({iconKey = 'spark', title, text, btnLabel, act, extraBtn}) {
-    const ic = iconKey === 'spark' ? spark('icon') : icon(iconKey);
-    return `<div class="ins-state-card">
-      <div class="ins-state-icon">${ic}</div>
-      <p class="ins-state-title">${esc(title)}</p>
-      <p class="ins-state-text">${esc(text)}</p>
-      ${btnLabel ? `<button type="button" class="ins-primary-btn" data-act="${esc(act)}">${esc(btnLabel)}</button>` : ''}
-      ${extraBtn || ''}
-    </div>`;
-  }
-
-  function homeBodyHtml() {
-    if (loading && !posts.length) {
-      return stateCardHtml({iconKey: 'spark', title: '正在刷博主们的穿搭…', text: '第一次加载在从网络拉取真实穿搭图，稍等几秒'});
+  function gridHtml() {
+    if (!poolLoaded && loadingPool) {
+      return `<div class="wd-grid-empty"><p>正在打开服装店货架…</p></div>`;
     }
-    if (feedError && !posts.length) {
-      if (/伴侣/.test(feedError) || !proxyReady) {
-        return stateCardHtml({
-          iconKey: 'alert', title: '还没连上伴侣后端',
-          text: '「灵感」要靠小手机的伴侣后端拉取网上的穿搭图（你服务器上已经装了它）。点下面按钮检查连接，装好后回来点重试。',
-          btnLabel: '检查伴侣后端连接', act: 'companion-settings',
-          extraBtn: `<div style="margin-top:10px"><button type="button" class="ins-mini-btn" data-act="refresh">我已连接，重试刷新</button></div>`,
-        });
-      }
-      return stateCardHtml({iconKey: 'alert', title: '这批图没刷出来', text: feedError, btnLabel: '重新刷一批', act: 'refresh'});
+    if (!poolLoaded && loadError) {
+      return `<div class="wd-grid-empty">${icon('hanger')}<p>${esc(loadError)}</p><p class="store-empty-sub">需要伴侣后端连接正常，并且服务器上的小红书浏览器保持登录。</p><button type="button" class="wd-btn wd-btn-primary" data-act="reload">${icon('check')}重新加载</button></div>`;
     }
-    const list = visibleFeedPosts();
+    const list = filteredItems(), slice = list.slice(0, limit), rest = list.length - slice.length;
     if (!list.length) {
-      return stateCardHtml({iconKey: 'hanger', title: customQuery ? '没找到相关穿搭' : '这里还没有内容', text: customQuery ? '换个关键词试试，比如「小香风」「风衣」「韩系」' : '点「换一批」刷点新穿搭吧', btnLabel: '换一批看看', act: 'refresh'});
+      const emptyText = query ? `没有找到「${esc(query)}」相关的衣服` : viewFilter === 'saved' ? '还没有从服装店买过衣服' : viewFilter === 'unsaved' ? '这一类都买齐啦（都已入柜）' : '这一格货架暂时是空的';
+      return `<div class="wd-grid-empty">${icon('hanger')}<p>${emptyText}</p>
+        <button type="button" class="wd-btn wd-btn-primary" data-act="restock">${icon('add')}去小红书淘这一类衣服</button></div>`;
     }
-    return waterfallHtml(list) + `<div class="ins-foot-status">${loadingMore ? '正在往下刷更多穿搭…' : feedError ? esc(feedError) + ' · 点下方按钮重试' : '刷灵感不用急，慢慢挑'}</div>
-      ${!loadingMore ? `<button type="button" class="ins-more-btn-line" data-act="load-more">加载更多穿搭</button>` : ''}`;
+    return `<div class="wd-grid">${slice.map(cardHtml).join('')}</div>`
+      + (rest > 0 ? `<button type="button" class="wd-more-btn" data-act="load-more">再显示 ${Math.min(PAGE_SIZE, rest)} 件（还有 ${rest} 件）</button>` : '');
   }
 
-  function likedBodyHtml() {
-    const allLiked = allLoaded.filter(p => likedIds.has(p.id) || starIds.has(p.id));
-    const list = allLiked.filter(p => likedFilter === 'liked' ? likedIds.has(p.id) : starIds.has(p.id));
-    return `<div class="ins-body-inner">
-      <div class="ins-sub-row" style="margin:0 0 10px">
-        <button type="button" class="ins-sub-chip" data-on="${likedFilter === 'liked' ? 1 : 0}" data-act="liked-filter" data-f="liked">点赞过的</button>
-        <button type="button" class="ins-sub-chip" data-on="${likedFilter === 'star' ? 1 : 0}" data-act="liked-filter" data-f="star">收藏过的</button>
-      </div>
-      ${list.length ? waterfallHtml(list) : stateCardHtml({iconKey: 'heart', title: '还没有点过这里的赞', text: '刷到喜欢的穿搭，点笔记里的小心心或收藏星标，就会收在这里。'})}
+  function selectBarHtml() {
+    if (!multi && !picked.size) return '';
+    return `<div class="wd-select-bar store-select-bar" role="toolbar" aria-label="批量放进衣柜">
+      <span class="wd-select-count">已选 ${picked.size} 件</span>
+      <button type="button" class="wd-btn wd-btn-primary" data-act="pick-add" ${picked.size ? '' : 'disabled'}>放进衣柜</button>
+      <button type="button" class="wd-link-btn" data-act="pick-cancel">取消</button>
     </div>`;
   }
 
-  function savedBodyHtml() {
-    if (!savedItems.length) {
-      return `<div class="ins-body-inner">${stateCardHtml({iconKey: 'hanger', title: '还没有从灵感放进衣柜的衣服', text: '刷穿搭时点进笔记，点图片或「加进衣柜」，挑中的衣服就会直接放进你的衣柜里。'})}</div>`;
-    }
-    return `<div class="ins-saved-list">
-      ${savedItems.map(s => `<div class="ins-saved-row">
-        <button type="button" class="ins-saved-thumb" data-act="add-again" data-item="${esc(s.itemId)}" aria-label="再加一次">${imgTag({thumb: s.thumb, full: s.full || s.thumb}, {alt: s.title || '衣服'})}</button>
-        <div class="ins-saved-info">
-          <div class="ins-saved-name">${esc(s.title || '衣柜单品')}</div>
-          <div class="ins-saved-sub">${esc(s.cat || '衣柜')} · ${esc(s.ownerLabel || '通用衣柜')} · ${agoText(s.at)}加入</div>
-          <div class="ins-saved-acts">
-            <button type="button" class="ins-mini-btn" data-kind="primary" data-act="go-wardrobe">去衣柜穿</button>
-            <button type="button" class="ins-mini-btn" data-act="add-again" data-item="${esc(s.itemId)}">换个分类再存</button>
+  function homeHtml() {
+    const list = filteredItems();
+    const headTitle = activeSearch ? `搜索「${esc(activeSearch)}」` : '服装店';
+    return `<div class="wd-store-shell">
+      <div class="wd-top">
+        <div class="wd-nav">
+          <h1 class="wd-title">服装店</h1>
+          <div class="wd-nav-actions">
+            <button type="button" class="wd-circle-btn" data-act="menu" aria-label="服装店菜单">${icon('more')}</button>
+            <button type="button" class="wd-add-btn" data-act="restock" ${restockBusy ? 'disabled' : ''}>${icon('add')}<span data-restock-btn-txt>${restockBusy ? '淘货中' : '上新'}</span></button>
           </div>
         </div>
-      </div>`).join('')}
+      </div>
+      <div class="wd-body">
+        <aside class="wd-cats" data-keep-scroll="store-cats" aria-label="服装分类">${catsRailHtml()}</aside>
+        <section class="wd-main">
+          <div class="wd-toolbar">
+            <form class="wd-search store-search-form" data-store-search-form="1">
+              ${icon('search')}<input type="search" data-field="storeSearch" data-store-input="1" value="${esc(query)}" placeholder="筛货架；回车去小红书搜" aria-label="搜索衣服" autocomplete="off">${query || activeSearch ? `<button type="button" data-act="clear-search" aria-label="清空搜索" style="${query || activeSearch ? '' : 'display:none!important'}" data-clear-btn="1">${icon('close')}</button>` : ''}
+            </form>
+            <button type="button" class="wd-multi-btn" data-act="toggle-multi" aria-pressed="${multi}">${multi ? '完成' : '多选'}</button>
+          </div>
+          <div class="wd-subs">${subsHtml()}</div>
+          <div class="wd-list-meta">
+            <span data-count-text>${activeSearch ? `${headTitle} · ` : ''}${list.length} 件</span>
+            <span class="store-meta-right"><span class="store-tip-txt" data-meta-tip>${restockBusy ? esc(restockLabel) : '点衣服看大图入柜'}</span>${!activeSearch && viewFilter === 'all' ? `<button type="button" class="store-shuffle-btn" data-act="shuffle">换一批</button>` : ''}</span>
+          </div>
+          <div class="wd-grid-scroll" data-keep-scroll="store-grid"><div data-grid-slot>${gridHtml()}</div></div>
+        </section>
+      </div>
+      <div data-bar-slot>${selectBarHtml()}</div>
     </div>`;
   }
 
-  function subRowHtml(r, post) {
-    const likedKey = `${post.id}:${r.id}`;
-    const cLiked = likedIds.has(likedKey);
-    const likeN = (r.likes || 0) + (cLiked ? 1 : 0);
-    return `<div class="ins-csub-row">
-      ${avatarHtml(r.name, 'ins-c-ava ins-csub-ava')}
-      <div class="ins-c-main">
-        <div class="ins-c-name">${esc(r.name)}${r.mine ? '<i class="ins-c-me">我</i>' : ''}</div>
-        <div class="ins-c-text">${esc(r.text)}</div>
-        <div class="ins-c-foot">
-          <span>${agoText(r.at)}${r.ip ? ` · ${esc(r.ip)}` : ''}</span>
-          <button type="button" class="ins-c-link" data-act="reply-c" data-name="${esc(r.name)}">回复</button>
-        </div>
-      </div>
-      <button type="button" class="ins-c-like ins-csub-like" data-on="${cLiked ? 1 : 0}" data-act="like-comment" data-key="${esc(likedKey)}">${icon('heart', cLiked)}${likeN > 0 ? `<span>${fmtCount(likeN)}</span>` : ''}</button>
-    </div>`;
+  function detailImgs(it) {
+    const arr = (it.images && it.images.length ? it.images : [it.cover]).filter(Boolean);
+    return [...new Set(arr)];
   }
 
-  function commentHtml(c, post) {
-    const likedKey = `${post.id}:${c.id}`;
-    const cLiked = likedIds.has(likedKey);
-    const likeN = (c.likes || 0) + (cLiked ? 1 : 0);
-    const subs = Array.isArray(c.replies) ? c.replies : [];
-    const subKey = `${post.id}:${c.id}`;
-    const subOpen = expandedSubs.has(subKey);
-    const shownSubs = subOpen ? subs : subs.slice(0, 1);
-    return `<div class="ins-c-row">
-      ${avatarHtml(c.name, 'ins-c-ava')}
-      <div class="ins-c-main">
-        <div class="ins-c-name">${esc(c.name)}${c.mine ? '<i class="ins-c-me">我</i>' : ''}</div>
-        <div class="ins-c-text">${esc(c.text)}</div>
-        ${c.photos?.length ? `<div class="ins-c-imgs">${c.photos.map((im, idx) => `<button type="button" class="ins-c-img-btn" data-act="open-cphoto" data-post="${esc(post.id)}" data-cid="${esc(c.id)}" data-idx="${idx}" aria-label="点开看穿搭大图" title="点图看大图">${imgTag(im, {alt: '参考穿搭图'})}${c.photos.length > 1 ? `<span class="ins-c-img-n">${idx + 1}/${c.photos.length}</span>` : ''}<span class="ins-c-img-zoom" aria-hidden="true">⤢</span></button>`).join('')}</div>` : ''}
-        <div class="ins-c-foot">
-          <span>${agoText(c.at)}${c.ip ? ` · ${esc(c.ip)}` : ''}</span>
-          ${c.mine ? `<button type="button" class="ins-c-link" data-act="del-comment" data-cid="${esc(c.id)}" data-id="${esc(post.id)}">删除</button>` : `<button type="button" class="ins-c-link ins-c-reply-btn" data-act="reply-c" data-name="${esc(c.name)}">回复</button>`}
-        </div>
-        ${subs.length ? `<div class="ins-sub-list">${shownSubs.map(r => subRowHtml(normalizeComment(r), post)).join('')}${subs.length > 1 ? `<button type="button" class="ins-sub-fold" data-act="toggle-sub" data-key="${esc(subKey)}">${subOpen ? '收起回复' : `展开 ${subs.length - 1} 条回复`}</button>` : ''}</div>` : ''}
-      </div>
-      <button type="button" class="ins-c-like" data-on="${cLiked ? 1 : 0}" data-act="like-comment" data-key="${esc(likedKey)}">${icon('heart', cLiked)}${likeN > 0 ? `<span>${fmtCount(likeN)}</span>` : ''}</button>
-    </div>`;
+  function detailStatusHtml(it) {
+    const n = detailImgs(it).length;
+    if (noteBusy.has(it.id)) return '正在从小红书取这篇的全部高清原图（大概几秒）…';
+    if (it.noteLoaded && n > 1) return `已取到本篇全部 ${n} 张图，滑动或用下方小图切换，可整篇打包放进衣柜`;
+    if (it.noteLoaded || noteDone.has(it.id)) return n > 1 ? `本篇共 ${n} 张图` : '当前为封面高清图，可直接放进衣柜';
+    if (it.noteErr) return '高清原图这次没取到，可以先用封面入柜';
+    return '';
   }
 
-  function detailHtml(post) {
-    const liked = likedIds.has(post.id), starred = starIds.has(post.id);
-    const likedN = (post.likes || 0) + (liked ? 1 : 0);
-    const comments = commentsOf(post);
-    const aiOn = !!(aiCommentsCache[post.id]?.length);
-    const busy = aiBusy.has(post.id);
-    const curIdx = commentCursors[post.id] || 0;
-    const following = followNames.has(post.blogger);
-    const imagesHtml = post.images.map((im, idx) => `<div class="ins-slide" data-act="img-to-wardrobe" data-id="${esc(post.id)}" data-idx="${idx}" role="button" aria-label="点开这张图加进衣柜">
-      ${imgTag(im, {alt: `${post.title} 图${idx + 1}`})}
-    </div>`).join('');
-    return `
-      <div class="ins-detail-top">
-        <button type="button" class="ins-back-btn" data-action="back-detail" data-act="back-detail" aria-label="返回">${icon('back')}</button>
-        <div class="ins-d-author">${avatarHtml(post.blogger)}<span class="ins-d-name">${esc(post.blogger)}</span></div>
-        <button type="button" class="ins-follow-btn" data-on="${following ? 1 : 0}" data-act="follow">${following ? '已关注' : '关注'}</button>
+  function detailHtml(it) {
+    const imgs = detailImgs(it);
+    if (curSlide >= imgs.length) curSlide = Math.max(0, imgs.length - 1);
+    const idx = curSlide;
+    return `<div class="store-detail">
+      <div class="store-detail-top">
+        <button type="button" class="store-back-btn" data-act="back">‹ 服装店</button>
+        <strong class="store-detail-ttl">衣服详情</strong>
+        <a class="store-ext-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">小红书原帖 ›</a>
       </div>
-      <div class="ins-detail-body" data-keep-scroll="ins-detail-body">
-        <div class="ins-carousel-wrap">
-          <div class="ins-carousel" data-carousel="${esc(post.id)}" data-keep-scroll="ins-carousel">${imagesHtml}</div>
-          ${post.images.length > 1 ? `<span class="ins-page-idx" data-page-idx>${curIdx + 1}/${post.images.length}</span>` : `<span class="ins-page-idx" data-page-idx>1/${post.images.length}</span>`}
-        </div>
-        <div class="ins-engage">
-          <div class="ins-engage-btns">
-            <button type="button" class="ins-e-btn" data-on="${liked ? 1 : 0}" data-act="toggle-like" data-id="${esc(post.id)}">${icon('heart', liked)}<span>${fmtCount(likedN)}</span></button>
-            <button type="button" class="ins-e-btn" data-on="${starred ? 1 : 0}" data-act="toggle-star" data-id="${esc(post.id)}">${icon('star', starred)}<span>${starred ? '已收藏' : '收藏'}</span></button>
+      <div class="store-detail-scroll" data-keep-scroll="store-detail-scroll">
+        <div class="store-stage">
+          <div class="store-track" data-track="1">
+            ${imgs.map((u, i) => `<div class="store-slide">${imgHtml(u, {alt: `${it.title || '衣服'} ${i + 1}`}).replace('loading="lazy"', i < 2 ? 'loading="eager"' : 'loading="lazy"')}<button type="button" class="store-zoom-hit" data-zoom="${i}" aria-label="放大看这张"></button></div>`).join('')}
           </div>
-          <button type="button" class="ins-e-btn" data-act="img-to-wardrobe" data-id="${esc(post.id)}" data-idx="${curIdx}" style="color:var(--ins-blue)!important">${icon('hanger')}<span style="font-size:12.5px">放这件</span></button>
+          ${imgs.length > 1 ? `<button type="button" class="store-arrow left" data-act="prev-slide" aria-label="上一张">‹</button><button type="button" class="store-arrow right" data-act="next-slide" aria-label="下一张">›</button>` : ''}
+          <span class="store-idx-badge" data-idx-badge="1">${idx + 1}/${imgs.length}</span>
+          <button type="button" class="store-zoom-tip" data-zoom="${idx}">放大</button>
         </div>
-        <div class="ins-note">
-          <h3 class="ins-note-title">${esc(post.title)}</h3>
-          ${post.desc && post.desc !== post.title ? `<p class="ins-note-desc">${esc(post.desc)}</p>` : ''}
-          ${post.tags?.length ? `<div class="ins-note-tags">${post.tags.map(t => `<button type="button" class="ins-n-tag" data-act="search-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
-          <div class="ins-note-meta">
-            <span>${esc(post.platform)} · ${agoText(post.at)}</span>
-            ${post.pageUrl ? `<button type="button" class="ins-copy-link" data-act="copy-link" data-url="${esc(post.pageUrl)}">复制原帖链接</button>` : ''}
-          </div>
-        </div>
-        <div class="ins-cta">
-          <div class="ins-cta-txt"><strong>看中这套穿搭了？</strong><span>直接放进衣柜，可自动识图并归好分类</span></div>
-          <button type="button" class="ins-primary-btn" data-act="open-wardrobe" data-id="${esc(post.id)}">${icon('add') || ''}加进衣柜</button>
-        </div>
-        <div class="ins-comments">
-          <div class="ins-c-head">
-            <span>评论 · 共 ${totalCommentCount(comments)} 条</span>
-            <button type="button" class="ins-ai-btn" data-act="ai-comments" data-id="${esc(post.id)}" ${busy ? 'disabled' : ''}>${spark('icon')}${busy ? '正在写评论…' : aiOn ? 'AI 换一批讨论' : '让 AI 写讨论'}</button>
-          </div>
-          <div class="ins-c-notice">
-            <span>穿搭交流讨论区（非原帖评论，参考图来自公开穿搭帖）</span>
-            ${post.pageUrl ? `<a class="ins-orig-link" href="${esc(post.pageUrl)}" target="_blank" rel="noopener noreferrer">去原帖看真评论 ›</a>` : ''}
-          </div>
-          ${comments.map(c => commentHtml(c, post)).join('')}
+        ${imgs.length > 1 ? `<div class="store-thumbs" data-thumbs="1">${imgs.map((u, i) => `<button type="button" class="store-thumb" data-thumb="${i}" aria-pressed="${i === idx}" aria-label="第 ${i + 1} 张">${imgHtml(u, {alt: ''})}</button>`).join('')}</div>` : ''}
+        <div class="store-info">
+          <h2 class="store-info-title">${esc(it.title || '衣服')}</h2>
+          <p class="store-info-meta">来自小红书${it.author ? ` · @${esc(it.author)}` : ''}${it.likes ? ` · ♥ ${esc(it.likes)}` : ''}</p>
+          ${it.desc ? `<p class="store-info-desc">${esc(it.desc.replace(/\s+/g, ' ').slice(0, 180))}${it.desc.length > 180 ? '…' : ''}</p>` : ''}
+          <p class="store-note-status ${noteBusy.has(it.id) ? 'is-busy' : ''}" data-note-status="1">${esc(detailStatusHtml(it))}</p>
         </div>
       </div>
-      <form class="ins-composer" data-ins-comment-form>
-        <input type="text" placeholder="说点什么…" data-ins-comment="1" enterkeyhint="send" aria-label="发表评论">
-        <button type="submit" class="ins-send-btn" aria-label="发送评论">${icon('up')}</button>
-      </form>`;
+      <div class="store-cta">
+        <button type="button" class="store-cta-sub" data-act="detail-add-all">${icon('hanger')}整篇 ${imgs.length} 张入柜</button>
+        <button type="button" class="store-cta-main" data-act="detail-add">${icon('add')}放进衣柜（当前这张）</button>
+      </div>
+    </div>`;
   }
 
   function render() {
     if (disposed) return;
-    if (openPostId) {
-      const p = findPost(openPostId);
-      if (p) {
-        v.draw(`<div class="ins-wrap">${detailHtml(p)}</div>`, root => {
-          const car = root.querySelector('[data-carousel]');
-          if (car) {
-            const idx = commentCursors[p.id] || 0;
-            if (idx > 0 && car.clientWidth) car.scrollLeft = car.clientWidth * idx;
-          }
-        });
+    if (openItemId) {
+      const it = findItem(openItemId);
+      if (it) {
+        v.draw(detailHtml(it), root => bindTrack(root, true));
         return;
       }
-      openPostId = '';
+      openItemId = '';
     }
-    const body = mainTab === 'liked' ? likedBodyHtml() : mainTab === 'saved' ? savedBodyHtml() : `<div class="ins-body-inner">${homeBodyHtml()}</div>`;
-    v.draw(`<div class="ins-wrap">${topHtml()}<div class="ins-body" data-keep-scroll="ins-feed-body">${body}</div>${tabbarHtml()}</div>`);
+    v.draw(homeHtml(), root => {
+      if (multi || picked.size) root.classList.add('store-multi-on');
+    });
   }
 
-  // ---------- 衣柜联动：放进衣柜弹窗 ----------
+  function bindTrack(root, setInitial) {
+    const track = root.querySelector('[data-track]');
+    if (!track) return;
+    if (setInitial && curSlide > 0 && track.clientWidth) track.scrollLeft = track.clientWidth * curSlide;
+    let t = null;
+    track.addEventListener('scroll', () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => {
+        if (!track.isConnected || !track.clientWidth) return;
+        const i = Math.round(track.scrollLeft / track.clientWidth);
+        if (i !== curSlide) { curSlide = i; syncSlideUi(root); }
+      }, 60);
+    }, {passive: true});
+  }
+
+  function syncSlideUi(root) {
+    const it = findItem(openItemId);
+    if (!it) return;
+    const total = detailImgs(it).length;
+    const badge = root.querySelector('[data-idx-badge]');
+    if (badge) badge.textContent = `${curSlide + 1}/${total}`;
+    root.querySelectorAll('.store-thumb').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.thumb) === curSlide)));
+  }
+
+  function updateDetailStatusOnly() {
+    const it = findItem(openItemId);
+    const el = v.root.querySelector('[data-note-status]');
+    if (it && el) { el.textContent = detailStatusHtml(it); el.classList.toggle('is-busy', noteBusy.has(it.id)); }
+  }
+
+  function goSlide(delta) {
+    const it = findItem(openItemId);
+    if (!it) return;
+    const n = detailImgs(it).length;
+    if (n < 2) return;
+    curSlide = (curSlide + delta + n) % n;
+    const track = v.root.querySelector('[data-track]');
+    if (track && track.clientWidth) track.scrollTo({left: track.clientWidth * curSlide, behavior: 'smooth'});
+    syncSlideUi(v.root);
+  }
+
+  // 局部刷新（不重画搜索框，不打断输入）
+  function refreshGridOnly(resetScroll = false) {
+    const slot = v.root.querySelector('[data-grid-slot]');
+    if (!slot || openItemId) { if (!openItemId) render(); return; }
+    slot.innerHTML = gridHtml();
+    const sub = v.root.querySelector('.wd-subs');
+    if (sub) sub.innerHTML = subsHtml();
+    refreshToolbarMeta();
+    if (resetScroll) { const sc = v.root.querySelector('.wd-grid-scroll'); if (sc) sc.scrollTop = 0; }
+  }
+  function refreshCatsOnly() {
+    const rail = v.root.querySelector('.wd-cats');
+    if (!rail) return;
+    const top = rail.scrollTop;
+    rail.innerHTML = catsRailHtml();
+    rail.scrollTop = top;
+  }
+  function refreshCatsAndGrid(resetScroll = false) { refreshCatsOnly(); refreshGridOnly(resetScroll); }
+  function refreshToolbarMeta() {
+    if (openItemId) return;
+    const list = filteredItems();
+    const cnt = v.root.querySelector('[data-count-text]');
+    if (cnt) cnt.textContent = `${list.length} 件`;
+    const tip = v.root.querySelector('[data-meta-tip]');
+    if (tip) tip.textContent = restockBusy ? restockLabel : '点衣服看大图入柜';
+    const rBtn = v.root.querySelector('[data-act="restock"]');
+    if (rBtn && rBtn.classList.contains('wd-add-btn')) rBtn.disabled = restockBusy;
+    const rTxt = v.root.querySelector('[data-restock-btn-txt]');
+    if (rTxt) rTxt.textContent = restockBusy ? '淘货中' : '上新';
+    const bar = v.root.querySelector('[data-bar-slot]');
+    if (bar) bar.innerHTML = selectBarHtml();
+    const mt = v.root.querySelector('[data-act="toggle-multi"]');
+    if (mt) { mt.setAttribute('aria-pressed', String(multi)); mt.textContent = multi ? '完成' : '多选'; }
+    v.root.classList.toggle('store-multi-on', !!(multi || picked.size));
+  }
+  function refreshMultiUI() { refreshToolbarMeta(); refreshGridOnly(false); }
+
+  // ---------- 全屏看大图（可滑动、点图放大、确认入柜） ----------
+  function openZoom(it, startIdx = 0) {
+    const urls = detailImgs(it);
+    if (!urls.length) return;
+    let zCur = Math.min(Math.max(0, Number(startIdx) || 0), urls.length - 1);
+    const trackHtml = `<div class="store-z-track" data-z-track>${urls.map((u, i) => `<div class="store-z-slide"><img data-z-img src="${esc(imgUrl(u))}" data-orig="${esc(String(u).replace(/^http:/, 'https:'))}" referrerpolicy="no-referrer" alt="大图 ${i + 1}"></div>`).join('')}</div>`;
+    const d = ctx.dialog('大图', `<div class="store-z-wrap">
+        <div class="store-z-top"><span data-z-cnt>${zCur + 1}/${urls.length}</span><button type="button" class="store-z-close" data-z-close aria-label="关闭大图">${icon('close')}</button></div>
+        ${trackHtml}
+        ${urls.length > 1 ? `<button type="button" class="store-z-arrow left" data-z-prev aria-label="上一张">‹</button><button type="button" class="store-z-arrow right" data-z-next aria-label="下一张">›</button>` : ''}
+        <div class="store-z-foot">
+          <div class="store-z-info"><strong>${esc(it.title || '衣服')}</strong><small>点图片可放大看细节 · 来自小红书${it.author ? ' @' + esc(it.author) : ''}</small></div>
+          <button type="button" class="store-z-add" data-z-add>${icon('hanger')}放进衣柜</button>
+        </div>
+      </div>`, {over: true});
+    d.overlay.classList.add('store-zoom-overlay');
+    d.body.addEventListener('error', onImgError, true);
+
+    const track = d.body.querySelector('[data-z-track]');
+    const go = n => {
+      zCur = (n + urls.length) % urls.length;
+      if (track && track.clientWidth) track.scrollTo({left: track.clientWidth * zCur, behavior: 'smooth'});
+      const c = d.body.querySelector('[data-z-cnt]'); if (c) c.textContent = `${zCur + 1}/${urls.length}`;
+    };
+    if (track) {
+      const setInit = () => { if (track.clientWidth) track.scrollLeft = track.clientWidth * zCur; };
+      setInit(); requestAnimationFrame(setInit);
+      let tm = null;
+      track.addEventListener('scroll', () => {
+        clearTimeout(tm);
+        tm = setTimeout(() => {
+          if (!d.live || !track.clientWidth) return;
+          const i = Math.round(track.scrollLeft / track.clientWidth);
+          if (i !== zCur) { zCur = i; const c = d.body.querySelector('[data-z-cnt]'); if (c) c.textContent = `${zCur + 1}/${urls.length}`; }
+        }, 60);
+      }, {passive: true});
+    }
+    d.body.addEventListener('click', e => {
+      if (e.target.closest('[data-z-close]')) { d.close(); return; }
+      if (e.target.closest('[data-z-prev]')) { go(zCur - 1); return; }
+      if (e.target.closest('[data-z-next]')) { go(zCur + 1); return; }
+      if (e.target.closest('[data-z-add]')) {
+        openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: storeCategory(catId).name}, {focusIdx: zCur, onSaved: () => { if (d.live) d.close(); }});
+        return;
+      }
+      const im = e.target.closest('[data-z-img]');
+      if (im) im.classList.toggle('is-zoomed');
+    });
+    return d;
+  }
+
+  // ---------- 放进衣柜确认面板（沿用衣柜大类、细分、归属与识图） ----------
   function wardrobeMeta() {
     const extraCats = (() => { try { return JSON.parse(localStorage.getItem(EXTRA_CATS_KEY) || '[]').filter(x => typeof x === 'string' && x.trim()); } catch { return []; } })();
     let customOrder = [];
@@ -561,14 +584,20 @@ export function inspirationApp(ctx) {
     return {extraCats, customOrder};
   }
 
-  async function openWardrobeSheet(target, {focusIdx = 0, post = null, onSaved = null} = {}) {
-    // target: {title, desc, tags, images}
+  function itemImagesForSheet(it) {
+    return detailImgs(it).map(u => ({thumb: u, full: u}));
+  }
+
+  async function openWardrobeSheet(target, {focusIdx = 0, selectAll = false, onSaved = null} = {}) {
+    // target: {title, desc, images: [{thumb, full}], noteId, cover, pinHint}
     const images = (target.images || []).filter(im => im && (im.thumb || im.full));
-    if (!images.length) { ctx.notify('这组图是空的，换一张试试', {error: true}); return; }
-    const picked = new Set([Math.min(Math.max(0, focusIdx), images.length - 1)]);
-    const defaultPin = guessWardrobePin(`${target.title} ${target.desc || ''}`, [...WD_STYLE_ORDER, ...wardrobeMeta().extraCats], WD_STYLE_ORDER);
+    if (!images.length) { ctx.notify('这组图是空的，换一件试试', {error: true}); return; }
+    const safeFocus = Math.min(Math.max(0, focusIdx), images.length - 1);
+    const pickedImgs = selectAll ? new Set(images.map((_, i) => i)) : new Set([safeFocus]);
+    const guessText = `${target.pinHint || ''} ${target.title || ''} ${target.desc || ''}`;
+    const defaultPin = guessWardrobePin(guessText, [...WD_STYLE_ORDER, ...wardrobeMeta().extraCats], WD_STYLE_ORDER);
     const pin = {cat: defaultPin.cat, isStyle: defaultPin.isStyle, sub: ''};
-    let wantShared = true, ownerVal = SHARED_OWNER, autoRec = true, busyAdd = false, loadedCats = null;
+    let ownerVal = SHARED_OWNER, autoRec = true, busyAdd = false, lastErrMsg = '';
 
     let preWardrobe = {items: []};
     try { preWardrobe = await api.wardrobe(); } catch { preWardrobe = {items: []}; }
@@ -581,7 +610,7 @@ export function inspirationApp(ctx) {
     const roleOptions = contacts.filter(c => c?.name).map(c => ({key: `role:${c.name}`, name: c.name}));
     const userLabel = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
 
-    const initialGuess = guessWardrobePin(`${target.title} ${target.desc || ''}`, catKeys(), WD_STYLE_ORDER);
+    const initialGuess = guessWardrobePin(guessText, catKeys(), WD_STYLE_ORDER);
     if (catKeys().includes(initialGuess.cat)) { pin.cat = initialGuess.cat; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats); }
 
     const pinFields = () => {
@@ -595,15 +624,15 @@ export function inspirationApp(ctx) {
     function sheetHtml() {
       const keys = catKeys();
       if (!keys.includes(pin.cat) && keys.length) { pin.cat = keys[0]; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats); }
-      const selCount = picked.size;
+      const selCount = pickedImgs.size;
       return `
-        <div class="ins-pick-head"><span>选图放进衣柜（点缩略图可多选）</span><button type="button" class="ins-pick-all" data-pa="all">${selCount === images.length ? '只选当前图' : `全选 ${images.length} 张`}</button></div>
-        <div class="ins-pick-strip">${images.map((im, i) => `<button type="button" class="ins-pick-item" data-sel="${picked.has(i) ? 1 : 0}" data-pi="${i}" aria-label="选择第 ${i + 1} 张图">
-          <img src="${esc(imgUrl(im.thumb || im.full))}" referrerpolicy="no-referrer" alt="">
-          <span class="ins-pick-check">${picked.has(i) ? icon('check') : ''}</span>
+        <div class="ins-pick-head"><span>选图放进衣柜（点缩略图可增减）</span><button type="button" class="ins-pick-all" data-pa="all">${selCount === images.length ? '只选第一张' : `全选 ${images.length} 张`}</button></div>
+        <div class="ins-pick-strip">${images.map((im, i) => `<button type="button" class="ins-pick-item" data-sel="${pickedImgs.has(i) ? 1 : 0}" data-pi="${i}" aria-label="选择第 ${i + 1} 张图">
+          <img src="${esc(imgUrl(im.thumb || im.full))}" data-orig="${esc(String(im.thumb || im.full).replace(/^http:/, 'https:'))}" referrerpolicy="no-referrer" alt="">
+          <span class="ins-pick-check">${pickedImgs.has(i) ? icon('check') : ''}</span>
         </button>`).join('')}</div>
 
-        <div class="ins-sec-label">放进分类<span data-cat-count>已选 ${selCount} 张图，将存为 ${selCount} 件衣服</span></div>
+        <div class="ins-sec-label">放进分类<span>已选 ${selCount} 张图，将存为 ${selCount} 件衣服</span></div>
         <div class="ins-cat-grid">${keys.map(k => `<button type="button" class="ins-cat-chip" data-on="${k === pin.cat ? 1 : 0}" data-pcat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
         <div data-sub-wrap>${pin.isStyle ? `<div class="ins-sub-row"><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">细分自动识别</button>${WD_SUB_SUGGESTIONS.map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}</div>
 
@@ -641,14 +670,14 @@ export function inspirationApp(ctx) {
       if (busyAdd) return;
       const root = d.body.querySelector('[data-sheet-root]');
       const nameInput = root?.querySelector('[data-p-name]')?.value?.trim() || '';
-      const idxs = [...picked].sort((a, b) => a - b);
-      if (!idxs.length) { ctx.notify('先点缩略图勾选至少一张图', {error: true}); return; }
+      const idxs = [...pickedImgs].sort((a, b) => a - b);
+      if (!idxs.length) { ctx.notify('先勾选至少一张图', {error: true}); return; }
       busyAdd = true;
       const mainBtn = root.querySelector('[data-p-submit]'), mainTxt = root.querySelector('[data-p-submit-txt]');
       mainBtn.disabled = true;
       const setStep = text => { if (mainTxt) mainTxt.textContent = text; };
 
-      const forOwner = ownerVal === SHARED_OWNER ? SHARED_OWNER : ownerVal;
+      const forOwner = ownerVal;
       const wantSharedNow = forOwner === SHARED_OWNER;
       const fields = pinFields();
       const ids = [], newSaved = [];
@@ -658,16 +687,16 @@ export function inspirationApp(ctx) {
           const im = images[idxs[i]];
           setStep(`正在下载图片 ${i + 1}/${idxs.length}…`);
           let blob;
-          try {
-            blob = await normalizeBlob(await fetchImageBlob(im));
-          } catch (err) { downloadedFail++; lastErrMsg = err.message; continue; }
+          try { blob = await normalizeBlob(await fetchImageBlob(im)); }
+          catch (err) { downloadedFail++; lastErrMsg = err.message; continue; }
           setStep(`正在放进衣柜 ${i + 1}/${idxs.length}…`);
           const ext = extOf(blob);
-          const photo = await api.addPhoto({name: `灵感-${fileSafe(nameInput || target.title)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
+          const photo = await api.addPhoto({name: `服装店-${fileSafe(nameInput || target.title)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
           const item = await api.saveWardrobeItem({owner: forOwner, photoId: photo.id, ...fields, shared: wantSharedNow, ...(nameInput ? {name: nameInput} : {})});
           ids.push(item.id);
           newSaved.push({
-            itemId: item.id, postId: post?.id || '', title: nameInput || String(target.title || '灵感穿搭').slice(0, 24),
+            itemId: item.id, noteId: target.noteId || '', cover: target.cover || im.thumb || im.full,
+            title: nameInput || String(target.title || '衣服').slice(0, 24),
             thumb: im.thumb, full: im.full, cat: pin.cat || '衣柜',
             owner: forOwner, ownerLabel: forOwner === SHARED_OWNER ? '通用衣柜' : forOwner === 'me' ? userLabel : String(forOwner).replace(/^role:/, ''),
             at: Date.now(),
@@ -675,7 +704,7 @@ export function inspirationApp(ctx) {
         }
         if (!ids.length) throw Error(lastErrMsg || '图片下载失败，请换一张或检查伴侣后端连接');
 
-        let recCount = 0, recErr = '';
+        let recCount = 0;
         if (autoRec) {
           let batchSize = 1;
           try { batchSize = Math.min(4, Math.max(1, Number(localStorage.getItem(REC_BATCH_KEY)) || 1)); } catch { batchSize = 1; }
@@ -686,9 +715,9 @@ export function inspirationApp(ctx) {
             try {
               if (group.length > 1 && api.wardrobeRecognizeBatch) { await api.wardrobeRecognizeBatch(group); recCount += group.length; }
               else { await api.wardrobeRecognize(group[0], {onlyEmpty: !nameInput}); recCount++; }
-            } catch (e) { recErr = e.message || '识图未完成'; }
+            } catch { /* 识图失败保留衣服本体 */ }
           }
-          // 保证仍落在用户选定的分类里（与衣柜 recognizeAll 一致）
+          // 保持落在用户选定的大类里（识图后 pin 回，与衣柜一致）
           try {
             const latest = (await api.wardrobe()).items;
             for (const id of ids) {
@@ -701,26 +730,31 @@ export function inspirationApp(ctx) {
                 await api.saveWardrobeItem({...item, category: next.category || item.category, collections: next.collections, ...(nameInput ? {name: nameInput} : {}), keepNaiTags: true});
               }
             }
-          } catch { /* 保留识图写入的分类 */ }
-          const updated = (await api.wardrobe()).items;
-          for (const rec of newSaved) {
-            const cur = updated.find(x => x.id === rec.itemId);
-            if (cur?.name) rec.title = cur.name;
-          }
+          } catch { /* ignore */ }
+          try {
+            const updated = (await api.wardrobe()).items;
+            for (const rec of newSaved) {
+              const cur = updated.find(x => x.id === rec.itemId);
+              if (cur?.name) rec.title = cur.name;
+            }
+          } catch { /* ignore */ }
         }
 
-        savedItems = [...newSaved.reverse(), ...savedItems].slice(0, 200);
+        savedItems = [...newSaved.reverse(), ...savedItems].slice(0, 400);
         saveArr(LS.saved, savedItems);
+        rebuildSavedSets();
         if (disposed) { d.close(); return; }
         d.close();
         try { onSaved?.(); } catch { /* ignore */ }
+        multi = false; picked.clear();
         render();
         const doneText = `已放进衣柜 ${ids.length} 件衣服（${pin.cat || '衣柜'}${wantSharedNow ? ' · 通用' : ''}）。`
-          + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。');
-        const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p style="font-size:13.5px;line-height:1.65;margin:0 0 14px;color:var(--ink)">${esc(doneText)}</p>
-          <div style="display:flex;gap:8px;justify-content:flex-end">
-            <button type="button" class="ins-mini-btn" data-d-close style="height:34px!important;padding:0 14px!important">继续刷灵感</button>
-            <button type="button" class="ins-primary-btn" data-d-go style="height:34px!important;font-size:12.5px!important">去衣柜穿</button>
+          + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。')
+          + (downloadedFail ? `（另有 ${downloadedFail} 张图下载失败未保存）` : '');
+        const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p class="store-done-text">${esc(doneText)}</p>
+          <div class="store-done-acts">
+            <button type="button" class="store-done-btn is-ghost" data-d-close>继续逛服装店</button>
+            <button type="button" class="store-done-btn is-main" data-d-go>去衣柜穿</button>
           </div>`, {over: true});
         doneDlg.body.querySelector('[data-d-close]')?.addEventListener('click', () => doneDlg.close());
         doneDlg.body.querySelector('[data-d-go]')?.addEventListener('click', () => { doneDlg.close(); ctx.open('wardrobe'); });
@@ -732,20 +766,19 @@ export function inspirationApp(ctx) {
       }
     }
 
-    let lastErrMsg = '';
-
+    d.body.addEventListener('error', onImgError, true);
     d.body.addEventListener('click', e => {
       const pi = e.target.closest('[data-pi]');
       if (pi) {
         const idx = Number(pi.dataset.pi);
-        if (picked.has(idx)) { if (picked.size > 1) picked.delete(idx); else { ctx.notify('至少保留选一张图'); return; } }
-        else picked.add(idx);
+        if (pickedImgs.has(idx)) { if (pickedImgs.size > 1) pickedImgs.delete(idx); else { ctx.notify('至少保留一张图'); return; } }
+        else pickedImgs.add(idx);
         refreshSheetDom();
         return;
       }
       if (e.target.closest('[data-pa="all"]')) {
-        if (picked.size === images.length) { picked.clear(); picked.add(Math.min(focusIdx, images.length - 1)); }
-        else images.forEach((_, i) => picked.add(i));
+        if (pickedImgs.size === images.length) { pickedImgs.clear(); pickedImgs.add(safeFocus); }
+        else images.forEach((_, i) => pickedImgs.add(i));
         refreshSheetDom();
         return;
       }
@@ -760,7 +793,7 @@ export function inspirationApp(ctx) {
       const ps = e.target.closest('[data-psub]');
       if (ps) { pin.sub = ps.dataset.psub || ''; refreshSheetDom(); return; }
       if (e.target.closest('[data-p-close]')) { if (!busyAdd) d.close(); return; }
-      if (e.target.closest('[data-p-submit]')) { submitAdd(); }
+      if (e.target.closest('[data-p-submit]')) submitAdd();
     });
     d.body.addEventListener('change', e => {
       if (e.target.matches('[data-p-owner]')) ownerVal = e.target.value;
@@ -769,371 +802,150 @@ export function inspirationApp(ctx) {
     return d;
   }
 
-  // ---------- 评论区穿搭参考图：先看大图 → 再确认放进衣柜 ----------
-  function openCPhotoViewer(post, comment, startIdx = 0) {
-    const photos = (comment?.photos || []).filter(im => im && (im.thumb || im.full));
-    if (!photos.length) { ctx.notify('这张图暂时没有大图地址', {error: true}); return; }
-    let cur = Math.min(Math.max(0, Number(startIdx) || 0), photos.length - 1);
-    let zoomed = false;
-
-    const slideImgHtml = (im, i) => {
-      const primary = imgUrl(im.full || im.thumb);
-      const mid = imgUrl(im.thumb || im.full);
-      const orig = String(im.thumb || im.full || '').replace(/^http:/, 'https:');
-      return `<img data-v-img src="${esc(primary)}" data-full="${esc(mid)}" data-orig="${esc(orig)}" referrerpolicy="no-referrer" alt="穿搭参考大图 ${i + 1}">`;
-    };
-
-    const srcHtml = im => {
-      const label = im?.sourceTitle ? `${im.platform || '公开穿搭帖'} · 《${im.sourceTitle}》` : '公开穿搭搜索参考图';
-      return `<span class="ins-v-src-txt" title="${esc(label)}">图片出处：${esc(label)}</span>${im?.pageUrl ? `<a class="ins-v-src-link" href="${esc(im.pageUrl)}" target="_blank" rel="noopener noreferrer">看原帖 ›</a>` : ''}`;
-    };
-
-    const d = ctx.dialog('穿搭参考大图', `
-      <div class="ins-v-root${zoomed ? ' is-zoomed' : ''}" data-v-root>
-        <div class="ins-v-top">
-          <button type="button" class="ins-v-close" data-v-close aria-label="关闭大图">${icon('back')}</button>
-          <span class="ins-v-count" data-v-count>${cur + 1} / ${photos.length}</span>
-          <button type="button" class="ins-v-zoom-btn" data-v-zoom data-on="${zoomed ? 1 : 0}">${zoomed ? '还原' : '放大'}</button>
-        </div>
-        <div class="ins-v-stage">
-          <div class="ins-v-track" data-v-track>
-            ${photos.map((im, i) => `<div class="ins-v-slide${i === cur ? ' is-cur' : ''}" data-v-slide="${i}"><div class="ins-v-img-scroll">${slideImgHtml(im, i)}</div></div>`).join('')}
-          </div>
-          ${photos.length > 1 ? `<button type="button" class="ins-v-arrow ins-v-prev" data-v-step="-1" aria-label="上一张">‹</button><button type="button" class="ins-v-arrow ins-v-next" data-v-step="1" aria-label="下一张">›</button>` : ''}
-          <div class="ins-v-hint">${photos.length > 1 ? '左右滑动切换 · ' : ''}点大图可放大看布料细节</div>
-        </div>
-        <div class="ins-v-card">
-          <div class="ins-v-user">
-            ${avatarHtml(comment.name, 'ins-c-ava')}
-            <div class="ins-v-uinfo"><strong>${esc(comment.name)}</strong><span>分享的穿搭参考图</span></div>
-          </div>
-          <p class="ins-v-ctext">${esc(comment.text)}</p>
-          <div class="ins-v-src" data-v-src>${srcHtml(photos[cur])}</div>
-          <div class="ins-v-btns">
-            <button type="button" class="ins-v-wd" data-v-wardrobe>${icon('hanger')}<span>放进衣柜</span></button>
-            <button type="button" class="ins-v-backc" data-v-close2>返回评论</button>
-          </div>
-        </div>
-      </div>`, {over: true});
-
-    d.overlay.classList.add('ins-v-overlay');
-    const root = d.body.querySelector('[data-v-root]');
-    const track = d.body.querySelector('[data-v-track]');
-
-    function syncCur(next, {scroll = false} = {}) {
-      cur = Math.min(Math.max(0, next), photos.length - 1);
-      zoomed = false;
-      root.classList.remove('is-zoomed');
-      d.body.querySelector('[data-v-zoom]')?.setAttribute('data-on', '0');
-      const zBtn = d.body.querySelector('[data-v-zoom]');
-      if (zBtn) zBtn.textContent = '放大';
-      d.body.querySelectorAll('[data-v-slide]').forEach((s, i) => s.classList.toggle('is-cur', i === cur));
-      const cnt = d.body.querySelector('[data-v-count]');
-      if (cnt) cnt.textContent = `${cur + 1} / ${photos.length}`;
-      const src = d.body.querySelector('[data-v-src]');
-      if (src) src.innerHTML = srcHtml(photos[cur]);
-      if (scroll && track?.clientWidth) track.scrollTo({left: track.clientWidth * cur, behavior: 'smooth'});
-    }
-
-    function toggleZoom() {
-      zoomed = !zoomed;
-      root.classList.toggle('is-zoomed', zoomed);
-      const zBtn = d.body.querySelector('[data-v-zoom]');
-      if (zBtn) { zBtn.setAttribute('data-on', zoomed ? '1' : '0'); zBtn.textContent = zoomed ? '还原' : '放大'; }
-    }
-
-    // 初始定位到点的那张图（等一帧确保布局宽度已算出）
-    requestAnimationFrame(() => {
-      if (d.live && track?.clientWidth) track.scrollLeft = track.clientWidth * cur;
-    });
-    d.body.querySelectorAll('.ins-v-slide.is-cur').forEach(s => s.classList.add('is-cur'));
-    syncCur(cur);
-
-    // 弹窗在 v.root 外：图片防盗链失败回退自己监听（高清原图 → 缩略图代理 → 原站直链）
-    d.overlay.addEventListener('error', e => {
-      const img = e.target;
-      if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-v-img')) return;
-      if (img.dataset.fbStep === '2') return;
-      if (!img.dataset.fbStep && img.dataset.full && img.getAttribute('src') !== img.dataset.full) {
-        img.dataset.fbStep = '1';
-        img.src = img.dataset.full;
-        return;
-      }
-      if (img.dataset.orig && img.getAttribute('src') !== img.dataset.orig) {
-        img.dataset.fbStep = '2';
-        img.src = img.dataset.orig;
-      }
-    }, true);
-
-    track?.addEventListener('scroll', () => {
-      if (!track.clientWidth) return;
-      const idx = Math.round(track.scrollLeft / track.clientWidth);
-      if (idx >= 0 && idx < photos.length && idx !== cur) syncCur(idx);
-    }, {passive: true});
-
-    d.body.addEventListener('click', e => {
-      if (e.target.closest('a')) return; // 让「看原帖 ›」正常打开新页面
-      if (e.target.closest('[data-v-close], [data-v-close2]')) { d.close(); return; }
-      if (e.target.closest('[data-v-zoom]')) { toggleZoom(); return; }
-      const stepBtn = e.target.closest('[data-v-step]');
-      if (stepBtn) {
-        const delta = Number(stepBtn.dataset.vStep) || 0;
-        syncCur((cur + delta + photos.length) % photos.length, {scroll: true});
-        return;
-      }
-      if (e.target.closest('[data-v-img]')) { toggleZoom(); return; }
-      const wdBtn = e.target.closest('[data-v-wardrobe]');
-      if (wdBtn) {
-        if (wdBtn.disabled) return;
-        wdBtn.disabled = true;
-        const im = photos[cur];
-        openWardrobeSheet(
-          {title: im.sourceTitle || `${post.title}（参考图）`, desc: comment.text, tags: post.tags, images: photos},
-          {focusIdx: cur, post, onSaved: () => { if (d.live) d.close(); }},
-        ).finally(() => { if (wdBtn.isConnected) wdBtn.disabled = false; });
-      }
+  function openStoreMenu() {
+    const d = ctx.dialog('服装店', `<div class="wd-sheet store-menu-sheet">
+      <button type="button" class="store-menu-row" data-m="wardrobe">${icon('hanger')}<span><strong>去我的衣柜</strong><small>穿上刚放进衣柜的衣服</small></span></button>
+      <button type="button" class="store-menu-row" data-m="sync">${icon('check')}<span><strong>同步最新货架</strong><small>拉取服务器上刚补进图库的新衣服</small></span></button>
+      <button type="button" class="store-menu-row" data-m="unsaved">${icon('add')}<span><strong>只看还没入柜的</strong><small>自动隐藏已经买过的衣服</small></span></button>
+    </div>`, {over: true});
+    d.body.addEventListener('click', async e => {
+      const b = e.target.closest('[data-m]');
+      if (!b) return;
+      const m = b.dataset.m;
+      d.close();
+      if (m === 'wardrobe') ctx.open('wardrobe');
+      else if (m === 'sync') { await loadPool(); ctx.notify('货架已同步'); }
+      else if (m === 'unsaved') { viewFilter = 'unsaved'; if (openItemId) openItemId = ''; render(); }
     });
   }
 
   // ---------- 事件 ----------
-  function openPost(id) {
-    const p = findPost(id);
-    if (!p) return;
-    openPostId = id;
-    commentCursors[id] = 0;
-    render();
-  }
+  v.on('input', '[data-store-input]', el => {
+    query = el.value || '';
+    limit = PAGE_SIZE;
+    refreshGridOnly(false);
+    const clearBtn = v.root.querySelector('[data-clear-btn]');
+    if (clearBtn) clearBtn.style.setProperty('display', (query || activeSearch) ? 'inline-flex' : 'none', 'important');
+  });
 
-  v.on('click', '[data-act]', async el => {
-    const act = el.dataset.act;
-    if (act === 'open-post') { openPost(el.dataset.id); return; }
-    if (act === 'back-detail') { openPostId = ''; render(); return; }
-    if (act === 'go-home') {
-      openPostId = ''; mainTab = 'home';
-      if (tagId !== 'all' || customQuery) switchTag('all');
-      else render();
-      return;
-    }
-    if (act === 'switch-board') {
-      if (!boards.some(b => b.id === el.dataset.board)) return;
-      boardId = el.dataset.board; mainTab = 'home'; openPostId = '';
-      if (!restoreCachedFeed()) fetchBatch({reset: true}); else render();
-      return;
-    }
-    if (act === 'switch-tab') {
-      mainTab = el.dataset.tab || 'home'; openPostId = '';
-      render();
-      if (mainTab === 'home' && !posts.length && !loading) fetchBatch({reset: true});
-      return;
-    }
-    if (act === 'switch-tag') { switchTag(el.dataset.tag || 'all'); return; }
-    if (act === 'liked-filter') { likedFilter = el.dataset.f || 'liked'; render(); return; }
-    if (act === 'clear-search') {
-      searchDraft = '';
-      if (customQuery) switchTag('all'); else render();
-      return;
-    }
-    if (act === 'search-tag') {
-      const t = el.dataset.tag || '';
-      switchTag('all', t);
-      return;
-    }
-    if (act === 'refresh') { await fetchBatch({reset: true}); return; }
-    if (act === 'load-more') { if (!loadingMore && !loading) await fetchBatch({more: true}); return; }
-    if (act === 'toggle-like') {
-      const id = el.dataset.id;
-      if (likedIds.has(id)) likedIds.delete(id); else likedIds.add(id);
-      saveArr(LS.liked, [...likedIds]);
-      render();
-      return;
-    }
-    if (act === 'toggle-star') {
-      const id = el.dataset.id;
-      if (starIds.has(id)) starIds.delete(id); else starIds.add(id);
-      saveArr(LS.star, [...starIds]);
-      ctx.notify(starIds.has(id) ? '已收藏到「喜欢 → 收藏过的」' : '已取消收藏');
-      render();
-      return;
-    }
-    if (act === 'follow') {
-      const p = findPost(openPostId);
-      if (!p) return;
-      if (followNames.has(p.blogger)) followNames.delete(p.blogger); else followNames.add(p.blogger);
-      saveArr(LS.follow, [...followNames]);
-      ctx.notify(followNames.has(p.blogger) ? `已关注「${p.blogger}」` : '已取消关注');
-      render();
-      return;
-    }
-    if (act === 'copy-link') {
-      const url = el.dataset.url || '';
-      try { await navigator.clipboard.writeText(url); ctx.notify('已复制原帖链接'); } catch { ctx.notify(url); }
-      return;
-    }
-    if (act === 'ai-comments') {
-      const p = findPost(el.dataset.id);
-      if (p) await generateAiComments(p);
-      return;
-    }
-    if (act === 'like-comment') {
-      const k = el.dataset.key;
-      if (likedIds.has(k)) likedIds.delete(k); else likedIds.add(k);
-      saveArr(LS.liked, [...likedIds]);
-      render();
-      return;
-    }
-    if (act === 'del-comment') {
-      const pid = el.dataset.id, cid = el.dataset.cid;
-      if (!await ctx.confirm('删除这条评论？', '只删除你刚发的这条评论。')) return;
-      myComments[pid] = (myComments[pid] || []).filter(c => c.id !== cid);
-      saveObj(LS.myComments, myComments);
-      render();
-      return;
-    }
-    if (act === 'reply-c') {
-      const input = v.root.querySelector('[data-ins-comment]');
-      if (input) { input.value = `回复 @${el.dataset.name} `; input.focus(); }
-      return;
-    }
-    if (act === 'toggle-sub') {
-      const k = el.dataset.key || '';
-      if (expandedSubs.has(k)) expandedSubs.delete(k); else expandedSubs.add(k);
-      render();
-      return;
-    }
-    if (act === 'open-cphoto') {
-      const p = findPost(el.dataset.post);
-      if (!p) return;
-      const cs = commentsOf(p), c = cs.find(x => x.id === el.dataset.cid);
-      if (!c?.photos?.length) return;
-      openCPhotoViewer(p, c, Number(el.dataset.idx) || 0);
-      return;
-    }
-    if (act === 'open-wardrobe' || act === 'img-to-wardrobe') {
-      const p = findPost(el.dataset.id || openPostId);
-      if (!p) return;
-      const idx = act === 'open-wardrobe' ? (commentCursors[p.id] || 0) : Number(el.dataset.idx || 0);
-      await openWardrobeSheet(p, {focusIdx: idx, post: p});
-      return;
-    }
-    if (act === 'go-wardrobe') { ctx.open('wardrobe'); return; }
-    if (act === 'add-again') {
-      const rec = savedItems.find(s => s.itemId === el.dataset.item);
-      if (rec) await openWardrobeSheet({title: rec.title, desc: '', tags: [], images: [{thumb: rec.thumb, full: rec.full || rec.thumb}]}, {focusIdx: 0, post: findPost(rec.postId)});
-      return;
-    }
-    if (act === 'companion-settings') {
-      const {openCompanionSheet} = await import('./companion-settings.js');
-      openCompanionSheet(ctx, {over: true, onChanged: () => { ensureProxy().then(() => { render(); if (!posts.length) fetchBatch({reset: true}); }); }});
-      return;
-    }
-    if (act === 'top-menu') {
-      const k = await menu(ctx, '灵感 · 穿搭板块', [
-        {key: 'fresh', icon: 'refresh', label: '换一批穿搭图', note: '重新拉一批新的穿搭图'},
-        {key: 'companion', icon: 'compass', label: '伴侣后端连接', note: proxyReady ? '当前已连接，图片加速开启' : '未连接（刷网络图需要它）'},
-        {key: 'wardrobe', icon: 'hanger', label: '打开衣柜', note: '看看刚放进去的衣服'},
-        {key: 'help', icon: 'search', label: '玩法说明'},
-      ], {over: true});
-      if (!k) return;
-      if (k === 'fresh') await fetchBatch({reset: true});
-      else if (k === 'companion') {
-        const {openCompanionSheet} = await import('./companion-settings.js');
-        openCompanionSheet(ctx, {over: true, onChanged: () => { ensureProxy().then(() => { render(); if (!posts.length) fetchBatch({reset: true}); }); }});
-      } else if (k === 'wardrobe') ctx.open('wardrobe');
-      else if (k === 'help') ctx.help('「灵感」怎么玩：\n1. 首页就是穿搭板块，上面能选风格标签（韩系、小香风、通勤等），也能直接搜想要的穿搭。点开卡片看大图、简介和评论。\n2. 点开笔记里的图片，或点「加进衣柜」按钮，就能把这张图放进衣柜：可勾选多张、挑衣柜里原有的 18 个大类、选通用或给谁穿、自动识图。\n3. 评论区里分享的穿搭参考小图，先点一下看全屏大图（可滑动切换、点图放大看布料细节），看清楚后再点底部「放进衣柜」确认入柜，不会一点就入柜。\n4. 小红书原帖评论有登录与防盗限制，评论区为「穿搭交流讨论区」（非原帖评论，页面已明确标注）：参考图来自公开穿搭帖并展示真实出处；点「去原帖看真评论 ›」可打开原帖查看真实评论。点「让 AI 写讨论」会用你的文字模型换一批更贴穿搭的讨论（需你主动点按，不自动消耗模型额度）。');
-      return;
+  v.root.addEventListener('submit', e => {
+    if (e.target.matches('[data-store-search-form]')) {
+      e.preventDefault();
+      const kw = query.trim();
+      if (!kw) return;
+      // 回车：先本地筛；若结果太少或用户明确想搜新货，则直接去小红书搜这个关键词
+      doRestock({customKeyword: kw});
     }
   });
 
-  // 表单提交（搜索 / 评论）与输入同步
-  v.root.addEventListener('submit', e => {
-    e.preventDefault();
-    if (e.target.closest('[data-ins-search-form]')) {
-      const q = searchDraft.trim();
-      if (!q) { if (customQuery) switchTag('all'); return; }
-      switchTag('all', q);
-      v.root.querySelector('[data-ins-search]')?.blur();
-    }
-    if (e.target.closest('[data-ins-comment-form]')) {
-      const input = e.target.querySelector('[data-ins-comment]');
-      const text = String(input?.value || '').trim();
-      if (!text) return;
-      const pid = openPostId;
-      if (!pid) return;
-      const mineName = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
-      myComments[pid] = [{id: `my_${Date.now().toString(36)}`, name: mineName, text: text.slice(0, 200), likes: 0, photos: [], at: Date.now()}, ...(myComments[pid] || [])];
-      saveObj(LS.myComments, myComments);
-      render();
-      // 重新聚焦输入框方便连续聊
-      v.root.querySelector('[data-ins-comment]')?.focus({preventScroll: true});
-    }
-  }, {signal: ac.signal});
+  v.root.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openItemId) { openItemId = ''; render(); }
+  });
 
-  v.root.addEventListener('input', e => {
-    if (e.target.matches?.('[data-ins-search]')) {
-      searchDraft = e.target.value;
-      // 只切换清空小叉按钮，不整页重绘避免丢焦点
-      const box = e.target.closest('.ins-search');
-      let clearBtn = box?.querySelector('.ins-search-clear');
-      if (searchDraft && !clearBtn) {
-        box.insertAdjacentHTML('beforeend', `<button type="button" class="ins-search-clear" data-act="clear-search" aria-label="清空搜索">${icon('close')}</button>`);
-      } else if (!searchDraft && clearBtn) clearBtn.remove();
-    }
-  }, {signal: ac.signal});
-
-  // 图片加载失败回退：高清原图代理 → 百度缓存直链
-  v.root.addEventListener('error', e => {
-    const img = e.target;
-    if (!(img instanceof ctx.win.HTMLImageElement)) return;
-    if (img.dataset.fbStep === '2') return;
-    if (!img.dataset.fbStep && img.dataset.full && img.getAttribute('src') !== img.dataset.full) {
-      img.dataset.fbStep = '1';
-      img.src = img.dataset.full;
+  v.root.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-cat], button[data-vf]');
+    if (!btn || !v.root.contains(btn)) return;
+    const act = btn.dataset.act;
+    if (btn.dataset.cat !== undefined) {
+      catId = btn.dataset.cat; activeSearch = ''; searchResults = []; query = '';
+      limit = PAGE_SIZE; viewFilter = viewFilter; multi = false; picked.clear();
+      refreshCatsAndGrid(true);
+      refreshToolbarMeta();
+      // 本地过滤框保留 DOM 值同步清空
+      const inp = v.root.querySelector('[data-store-input]'); if (inp) inp.value = '';
+      if (catId !== 'all' && itemsForCat(catId).length < 8 && !autoTriedCats.has(catId) && poolLoaded) {
+        autoTriedCats.add(catId);
+        doRestock({catObj: storeCategory(catId), auto: true});
+      }
       return;
     }
-    if (img.dataset.orig) {
-      img.dataset.fbStep = '2';
-      img.src = img.dataset.orig;
+    if (btn.dataset.vf) { viewFilter = btn.dataset.vf; limit = PAGE_SIZE; refreshGridOnly(true); return; }
+    if (btn.dataset.thumb !== undefined) {
+      const i = Number(btn.dataset.thumb) || 0;
+      curSlide = i;
+      const track = v.root.querySelector('[data-track]');
+      if (track && track.clientWidth) track.scrollTo({left: track.clientWidth * i, behavior: 'smooth'});
+      syncSlideUi(v.root);
+      return;
     }
+    if (btn.dataset.zoom !== undefined) {
+      const it = findItem(openItemId); if (it) openZoom(it, Number(btn.dataset.zoom) || 0);
+      return;
+    }
+    if (!act) return;
+    if (act === 'open-item') {
+      const id = btn.dataset.id;
+      if (multi) {
+        if (picked.has(id)) picked.delete(id); else picked.add(id);
+        refreshMultiUI();
+        return;
+      }
+      const it = findItem(id);
+      if (!it) return;
+      openItemId = id; curSlide = 0;
+      render();
+      loadNoteImages(it);
+      return;
+    }
+    if (act === 'quick-add') {
+      const it = findItem(btn.dataset.id);
+      if (!it) return;
+      openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: storeCategory(catId).name}, {focusIdx: 0});
+      return;
+    }
+    if (act === 'back') { openItemId = ''; render(); return; }
+    if (act === 'prev-slide') { goSlide(-1); return; }
+    if (act === 'next-slide') { goSlide(1); return; }
+    if (act === 'detail-add' || act === 'detail-add-all') {
+      const it = findItem(openItemId); if (!it) return;
+      openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: storeCategory(catId).name}, {focusIdx: act === 'detail-add-all' ? 0 : curSlide, selectAll: act === 'detail-add-all'});
+      return;
+    }
+    if (act === 'restock') { doRestock({catObj: storeCategory(catId)}); return; }
+    if (act === 'reload') { loadPool(); return; }
+    if (act === 'shuffle') { shuffleSeed += 7; limit = PAGE_SIZE; refreshGridOnly(true); return; }
+    if (act === 'clear-search') {
+      if (activeSearch) { activeSearch = ''; searchResults = []; render(); }
+      else { query = ''; render(); }
+      return;
+    }
+    if (act === 'toggle-multi') { multi = !multi; if (!multi) picked.clear(); refreshMultiUI(); return; }
+    if (act === 'pick-cancel') { multi = false; picked.clear(); refreshMultiUI(); return; }
+    if (act === 'pick-add') {
+      const list = [...picked].map(id => findItem(id)).filter(Boolean);
+      if (!list.length) { ctx.notify('先点衣服勾选要买的款式'); return; }
+      const images = list.map(it => ({thumb: it.cover, full: it.cover})).filter(x => x.thumb);
+      openWardrobeSheet({title: list[0].title || '服装店衣服', desc: '', images, noteId: list.length === 1 ? list[0].id : '', cover: '', pinHint: storeCategory(catId).name}, {selectAll: true, focusIdx: 0});
+      return;
+    }
+    if (act === 'load-more') { limit += PAGE_SIZE; refreshGridOnly(false); return; }
+    if (act === 'menu') { openStoreMenu(); return; }
+    if (act === 'open-wardrobe') { ctx.open('wardrobe'); return; }
+  });
+
+  v.root.addEventListener('scroll', () => {}, {passive: true});
+  // 滚动到底部附近自动再显示一批（挂在 grid 滚动容器上，用委托捕获）
+  v.root.addEventListener('scroll', e => {
+    const sc = e.target;
+    if (!sc || !sc.classList?.contains('wd-grid-scroll') || openItemId) return;
+    if (!sc.clientHeight || sc.scrollTop + sc.clientHeight < sc.scrollHeight - 260) return;
+    const total = filteredItems().length;
+    if (total > limit) { limit += PAGE_SIZE; refreshGridOnly(false); }
   }, true);
 
-  // 轮播页码更新 + 瀑布流滚到底自动加载下一页
-  v.root.addEventListener('scroll', e => {
-    const t = e.target;
-    if (t?.matches?.('[data-carousel]')) {
-      const id = t.dataset.carousel;
-      const n = findPost(id)?.images?.length || 1;
-      const idx = t.clientWidth ? Math.min(n - 1, Math.round(t.scrollLeft / t.clientWidth)) : 0;
-      commentCursors[id] = idx;
-      const label = v.root.querySelector('[data-page-idx]');
-      if (label && label.textContent !== `${idx + 1}/${n}`) label.textContent = `${idx + 1}/${n}`;
-      return;
-    }
-    if (t?.classList?.contains('ins-body') && mainTab === 'home' && !openPostId) {
-      if (loadingMore || loading || feedError || customQuery) return;
-      const nearBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 220;
-      if (nearBottom && Date.now() - lastAutoLoadAt > 1500) {
-        lastAutoLoadAt = Date.now();
-        fetchBatch({more: true}).catch(() => {});
-      }
-    }
-  }, {capture: true, signal: ac.signal});
-
+  v.pagePath = () => openItemId ? ['detail', openItemId] : ['store', catId];
   v.back = () => {
-    if (openPostId) { openPostId = ''; render(); return true; }
-    if (mainTab !== 'home') { mainTab = 'home'; render(); return true; }
+    if (openItemId) { openItemId = ''; render(); return true; }
+    if (multi || picked.size) { multi = false; picked.clear(); refreshMultiUI(); return true; }
+    if (activeSearch) { activeSearch = ''; searchResults = []; render(); return true; }
     return false;
   };
-  v.refresh = () => fetchBatch({reset: true});
+  v.refresh = () => loadPool();
   v.leave = () => {};
-  v.dispose = () => { disposed = true; ac.abort(); };
+  const baseDispose = v.dispose;
+  v.dispose = () => { ac.abort(); baseDispose(); };
 
-  // 启动：先检查伴侣代理 → 有缓存立即展示，无缓存立刻拉一批
   render();
-  ensureProxy().then(() => {
-    if (disposed) return;
-    if (!restoreCachedFeed()) fetchBatch({reset: true});
-    else render();
-  }).catch(() => { if (!disposed) fetchBatch({reset: true}); });
-
+  loadPool();
   return v;
 }
