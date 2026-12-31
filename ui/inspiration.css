@@ -710,3 +710,93 @@ html:root .store-tier-chip {
 html:root .store-tier-chip[aria-pressed=true] { background: #4f7bff !important; color: #fff !important; font-weight: 600 !important; }
 html:root .store-tier-chip[aria-pressed=true] .store-tier-num { color: rgba(255,255,255,.85) !important; opacity: 1; }
 .store-tier-num { font-style: normal; font-size: 10px; opacity: .55; font-weight: 400; color: var(--ink2, #8e8e93); }
+
+/* ==================== 购物页紧凑筛选（v4.9.46：把空间还给衣服） ==================== */
+.wd-store-shell .wd-top { padding: 8px 12px 5px; }
+.wd-store-shell .wd-nav-actions { gap: 7px; }
+.wd-store-shell .wd-nav .wd-circle-btn { width: 28px; height: 28px; }
+.wd-store-shell .wd-nav .wd-add-btn {
+  height: 28px !important; min-height: 0 !important; padding: 0 10px 0 8px !important;
+  font-size: 12px !important; border-radius: 14px !important;
+}
+.wd-store-shell .wd-nav .wd-add-btn .icon { width: 13px; height: 13px; }
+.wd-store-shell .wd-toolbar { padding: 4px 10px 5px !important; gap: 6px; }
+.wd-store-shell .wd-toolbar .wd-search { height: 30px; border-radius: 9px; }
+.wd-store-shell .wd-toolbar .wd-multi-btn { padding: 0 4px; font-size: 12px !important; }
+
+html:root .store-filter-btn {
+  flex: none !important; display: inline-flex !important; align-items: center !important; gap: 2px !important;
+  height: 30px !important; min-height: 0 !important; padding: 0 8px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 9px !important; background: var(--bg, #f2f4fa) !important;
+  color: var(--ink, #1c1c1e) !important; font-size: 11.5px !important; font-weight: 600 !important;
+  box-shadow: none !important; white-space: nowrap !important; position: relative;
+}
+html:root .store-filter-btn .icon { width: 12px; height: 12px; }
+.store-filter-arrow { font-style: normal; font-size: 9px; line-height: 1; opacity: .6; transition: transform .18s ease; }
+.store-filter-btn[aria-expanded="true"] .store-filter-arrow { transform: rotate(180deg); }
+html:root .store-filter-btn[data-on="1"] { background: rgba(79,123,255,.12) !important; color: #4f7bff !important; }
+.store-filter-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 7px; background: #4f7bff; color: #fff; font-size: 9px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-style: normal;
+  box-shadow: 0 0 0 1.5px var(--card, #fff);
+}
+
+.store-tier-panel { padding: 4px 10px 4px !important; background: var(--card, #fff); }
+.store-tier-panel[hidden] { display: none !important; }
+.store-tier-row { margin: 3px 0 !important; gap: 5px !important; }
+.store-tier-label { flex: 0 0 24px !important; font-size: 10.5px !important; }
+.store-tier-scroll { gap: 4px !important; }
+html:root .wd-store-shell .store-tier-chip {
+  height: 23px !important; line-height: 23px !important; padding: 0 8px !important;
+  font-size: 11px !important; border-radius: 11.5px !important;
+}
+.store-tier-num { font-size: 9.5px !important; }
+.store-tier-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding-top: 4px; border-top: .5px dashed var(--line, rgba(60,60,67,.12)); }
+.store-tier-foot-tip { font-size: 10px; color: var(--ink2, #8e8e93); }
+.store-tier-foot-acts { display: inline-flex; align-items: center; gap: 10px; }
+html:root .store-tier-reset,
+html:root .store-tier-collapse {
+  min-height: 0 !important; height: auto !important; padding: 0 !important; border: 0 !important;
+  background: transparent !important; box-shadow: none !important; font-size: 10.5px !important; font-weight: 600 !important;
+}
+html:root .store-tier-reset { color: var(--ink2, #8e8e93) !important; }
+html:root .store-tier-collapse { color: #4f7bff !important; }
+
+.store-active-filters {
+  display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none;
+  padding: 1px 10px 4px; flex-shrink: 0; -webkit-overflow-scrolling: touch;
+}
+.store-active-filters::-webkit-scrollbar { display: none; }
+.store-active-filters[hidden] { display: none !important; }
+html:root .store-af-chip {
+  flex: none !important; height: 23px !important; min-height: 0 !important; padding: 0 8px !important;
+  border: 0 !important; border-radius: 12px !important; background: rgba(79,123,255,.11) !important;
+  color: #4f7bff !important; font-size: 10.5px !important; font-weight: 600 !important;
+  box-shadow: none !important; line-height: 23px !important; white-space: nowrap !important;
+}
+
+.store-meta-row {
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  padding: 2px 10px 6px !important; gap: 8px !important; background: var(--card, #fff);
+}
+.store-vf-tabs {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 9px; background: var(--bg, #f2f4fa); flex-shrink: 0;
+}
+html:root .store-vf-tab {
+  min-height: 0 !important; height: 22px !important; padding: 0 9px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 7px !important; background: transparent !important;
+  color: var(--ink2, #8e8e93) !important; font-size: 11px !important; font-weight: 500 !important;
+  line-height: 22px !important; box-shadow: none !important;
+}
+html:root .store-vf-tab[aria-pressed="true"] {
+  background: var(--card, #fff) !important; color: #4f7bff !important; font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08) !important;
+}
+.store-meta-right { font-size: 11px; color: var(--ink2, #8e8e93); }
+html:root .store-shuffle-btn { font-size: 11px !important; color: #4f7bff !important; }
+.store-shuffle-btn[hidden] { display: none !important; }
+
+/* 详情页顶部同样紧凑一点 */
+.store-detail-top { padding: 6px 12px; }

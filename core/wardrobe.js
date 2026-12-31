@@ -221,19 +221,55 @@ export function pickRequest({wearer, profile = '', catalog = [], prompts = {}}) 
   return [{role: 'system', content: promptText(prompts, 'wardrobe', 'pick', {'穿的人': wearer, '设定': clip(profile, 1600), '衣柜': list})},
     {role: 'user', content: '只输出 JSON 对象。'}];
 }
-/** {风格名: [编号…]} → Map(风格名 → 编号数组)，只留给定风格与编号，每种最多 10 个。 */
+/** {风格名: [编号…]} → Map(风格名 → 编号数组)，只留给定风格与编号，每种最多 10 个。兼容代码块、中文键、数组写法与风格名多字少字。 */
 export function parsePick(text, catalog = []) {
-  const raw = String(text ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
-  let obj = null;
-  for (const candidate of [raw.replace(/^```(?:json)?\s*|\s*```$/g, ''), raw.match(/\{[\s\S]*\}/)?.[0]]) { try { obj = JSON.parse(candidate); break; } catch { /* next */ } }
-  if (obj && typeof obj === 'object' && !Array.isArray(obj) && obj.picks && typeof obj.picks === 'object') obj = obj.picks;
-  const out = new Map(), valid = new Map(catalog.map(g => [g.style, new Set(g.items.map(x => x.index))]));
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
-  for (const [style, value] of Object.entries(obj)) {
+  const raw = String(text ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/<think(?:ing)?>[\s\S]*$/i, '').trim();
+  const unfence = s => String(s || '').replace(/```(?:json)?/gi, '').trim();
+  const ti = String(text ?? '').toLowerCase().lastIndexOf('</think>');
+  const body = ti >= 0 ? String(text ?? '').slice(ti + 8).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim() : raw;
+  const candidates = [];
+  for (const m of String(raw).matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) candidates.push(m[1].trim());
+  candidates.push(unfence(raw), unfence(body), raw.match(/\{[\s\S]*\}/)?.[0], raw.match(/\[[\s\S]*\]/)?.[0]);
+  let data = null;
+  for (const c of candidates) {
+    if (!c) continue;
+    try { data = JSON.parse(c); break; } catch { /* next */ }
+  }
+  if (!data || typeof data !== 'object') return new Map();
+  // 常见包装：{picks:…} / {结果:…}，或直接 [{style, ids}…]
+  if (!Array.isArray(data)) {
+    for (const k of ['picks', 'result', '选择', '结果', '配衣']) if (data[k] && typeof data[k] === 'object') { data = data[k]; break; }
+  }
+  const entries = [];
+  if (Array.isArray(data)) {
+    for (const row of data) {
+      if (!row || typeof row !== 'object') continue;
+      const style = row.style ?? row['风格'] ?? row.category ?? row['分类'] ?? row.name;
+      const vals = row.ids ?? row['编号'] ?? row['序号'] ?? row.items ?? row.value;
+      if (style != null) entries.push([String(style), vals]);
+    }
+  } else entries.push(...Object.entries(data));
+
+  const styles = catalog.map(g => g.style), valid = new Map(catalog.map(g => [g.style, new Set(g.items.map(x => x.index))]));
+  const resolveStyle = key => {
+    const k = String(key || '').trim();
+    if (!k) return '';
+    if (styles.includes(k)) return k;
+    const bare = k.replace(/(风格|穿搭|风|系|类)$/g, '').trim();
+    if (styles.includes(bare)) return bare;
+    const hits = styles.filter(s => k.includes(s) || (bare.length >= 2 && s.includes(bare)));
+    return hits.length === 1 ? hits[0] : '';
+  };
+  const out = new Map();
+  for (const [rawKey, value] of entries) {
+    const style = resolveStyle(rawKey);
+    if (!style) continue;
     const allowed = valid.get(style);
-    if (!allowed) continue;
-    const nums = [...new Set((Array.isArray(value) ? value : []).map(v => Number(v)).filter(n => Number.isInteger(n) && allowed.has(n)))].slice(0, 10);
-    if (nums.length) out.set(style, nums);
+    const list = Array.isArray(value) ? value : value != null && typeof value !== 'object' ? [value] : Array.isArray(value?.ids) ? value.ids : [];
+    const nums = [...new Set(list.map(v => Number(typeof v === 'string' ? v.replace(/[^\d-]/g, '') : v)).filter(n => Number.isInteger(n) && allowed.has(n)))];
+    if (!nums.length) continue;
+    const merged = [...new Set([...(out.get(style) || []), ...nums])].slice(0, 10);
+    out.set(style, merged);
   }
   return out;
 }

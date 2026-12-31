@@ -108,28 +108,51 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
   }
   /** AI 配衣：读角色设定，从衣柜库里按风格各挑 5–10 件（catalog 由手机端按风格分好组传进来）。 */
   async function pick({ owner, wearer, catalog = [] } = {}) {
-    const ctx = context(), s = settings(), groups = [], byIndex = new Map();
-    let index = 0;
-    for (const g of Array.isArray(catalog) ? catalog : []) {
-      const style = String(g?.style || '').trim().slice(0, 20), rows = [];
-      for (const it of Array.isArray(g?.items) ? g.items : []) {
-        const id = String(it?.id || '');
-        if (!/^wardrobe:item:[\w-]{4,80}$/.test(id)) continue;
-        const n = ++index;
-        byIndex.set(n, id);
-        rows.push({index: n, name: String(it?.name || '衣物').slice(0, 30), part: String(it?.part || '').slice(0, 12), desc: String(it?.desc || '').replace(/\s+/g, ' ').slice(0, 30)});
-        if (rows.length >= 36) break;
+    try {
+      const ctx = context(), s = settings(), groups = [], byIndex = new Map();
+      let index = 0;
+      for (const g of Array.isArray(catalog) ? catalog : []) {
+        const style = String(g?.style || '').trim().slice(0, 20), rows = [];
+        for (const it of Array.isArray(g?.items) ? g.items : []) {
+          const id = String(it?.id || '');
+          if (!id.startsWith('wardrobe:item:') || id.length > 120) continue;
+          if (rows.length >= 24) break;
+          const n = ++index;
+          byIndex.set(n, id);
+          rows.push({index: n, name: String(it?.name || '衣物').slice(0, 24), part: String(it?.part || '').slice(0, 10), desc: String(it?.desc || '').replace(/\s+/g, ' ').slice(0, 20)});
+        }
+        if (style && rows.length) groups.push({style, items: rows});
       }
-      if (style && rows.length) groups.push({style, items: rows});
+      if (!groups.length) throw Error('衣柜库里还没有能按风格分类的衣服，先去衣柜库添加几件');
+      const name = String(wearer || ownerName(owner, userName()));
+      const prompt = pickRequest({prompts: s.promptRules, wearer: name, profile: roleProfile(name, ctx, s), catalog: groups});
+      const label = '衣柜 · AI 配衣';
+      // 和「识图」走同一个已验证通道（requestAssistantText → 酒馆 ChatCompletionService 结构化消息），
+      // 不走 generateRaw 字符串拼接（后者会展开提示词里的 {{宏}}，角色卡/描述含 {{}} 时容易在酒馆内部报英文错）。
+      const runOnce = async msgs => {
+        const res = await ask(ctx, backend, s, msgs, {label, use: 'wardrobe'});
+        return typeof res === 'string' ? res : String(res?.text || '');
+      };
+      let raw = await runOnce(prompt);
+      let got = parsePick(raw, groups);
+      if (![...got.values()].some(a => a.length)) {
+        backend.reportDiagnostic?.('衣柜 · AI 配衣', {message: '第一次返回未解析出编号，自动重试一次', answer: String(raw || '').slice(0, 3000)}, 'warn');
+        const retryPrompt = [prompt[0], {role: 'user', content: '只输出一个 JSON 对象：键是上面列出的风格名，值是挑中的编号数组（每种风格 5 到 10 个数字）。不要解释、不要代码块。'}];
+        raw = await runOnce(retryPrompt);
+        got = parsePick(raw, groups);
+      }
+      const picks = [...got].map(([style, nums]) => ({style, ids: nums.map(n => byIndex.get(n)).filter(Boolean)})).filter(x => x.ids.length);
+      if (!picks.length) {
+        backend.reportDiagnostic?.('衣柜 · AI 配衣', {message: 'AI 配衣两次都没解析到衣服编号', answer: String(raw || '').slice(0, 3000)}, 'error');
+        throw Error('模型这次没按格式挑出衣服（原话已记在日志 App），请再点一次');
+      }
+      return {picks, total: picks.reduce((n, x) => n + x.ids.length, 0)};
+    } catch (error) {
+      try { backend.reportDiagnostic?.('衣柜 · AI 配衣', error, 'error'); } catch { /* ignore */ }
+      const msg = String(error?.message || error || '未知错误').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+      // 带中文前缀抛出：避免手机把英文错误吞成「小手机这里出了点问题」，直接让你看到真实原因
+      throw Error(/^AI 配衣/.test(msg) ? msg : `AI 配衣失败：${msg || '请再试一次'}`);
     }
-    if (!groups.length) throw Error('衣柜库还是空的，先放几件衣服进来');
-    const name = String(wearer || ownerName(owner, userName()));
-    const prompt = pickRequest({prompts: s.promptRules, wearer: name, profile: roleProfile(name, ctx, s), catalog: groups});
-    const raw = await backend.generateText(ctx, {use:'wardrobe', prompt, plainText:true, trimNames:false, responseLength:2400});
-    const got = parsePick(raw, groups);
-    const picks = [...got].map(([style, nums]) => ({style, ids: nums.map(n => byIndex.get(n)).filter(Boolean)})).filter(x => x.ids.length);
-    if (!picks.length) throw Error('模型没有挑出衣服，再试一次');
-    return {picks, total: picks.reduce((n, x) => n + x.ids.length, 0)};
   }
   /** What the story is at now, briefly (the last two replies), so an outfit fits the scene. */
   const scene = ctx => (ctx?.chat || []).filter(m => !m.is_user && !m.is_system && typeof m.mes === 'string').slice(-2).map(m => plainStory(m.mes, [], settings().narration)).join(' ').slice(-600);
