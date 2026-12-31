@@ -1358,6 +1358,38 @@ export async function registerXhsCommentsModule(router, ctx) {
     }
   });
 
+
+  // 临时探测路由：测试淘宝/天猫等页面结构（仅服务器管理员接口）
+  router.post('/probe-page', async ({ readJson, json }) => {
+    const body = await readJson(65536).catch(() => ({}));
+    const url = String(body.url || '');
+    let u = null;
+    try { u = new URL(url); } catch {}
+    if (!u || !/^https?:$/.test(u.protocol) || !/(taobao|tmall|alicdn|xiaohongshu)[.]com$/i.test(u.hostname)) {
+      return json({ ok: false, error: 'domain not allowed' }, 400);
+    }
+    try {
+      const out = await runStoreJob(async () => {
+        const cdp = await openStoreCdp();
+        try {
+          await cdp.send('Page.navigate', { url });
+          await sleep(Number(body.waitMs) || 7000);
+          const expr = `(() => {
+            const txt = (document.body && document.body.innerText || '').replace(/\\s+/g, ' ');
+            const imgs = [...document.querySelectorAll('img')].map(i => i.src || i.getAttribute('data-src') || '').filter(s => /^https?:/.test(s)).slice(0, 30);
+            const links = [...document.querySelectorAll('a')].map(a => ({ href: a.href, text: (a.innerText || '').trim().slice(0, 60) })).filter(a => /item[.]htm|detail[.]htm/.test(a.href)).slice(0, 15);
+            return { url: location.href, title: document.title, textHead: txt.slice(0, 600), imgCount: imgs.length, imgs, links, bodyLen: txt.length };
+          })()`;
+          const info = await cdp.evaluate(expr).catch(e => ({ err: String(e) }));
+          return info;
+        } finally { cdp.close(); }
+      });
+      json({ ok: true, ...out });
+    } catch (e) {
+      json({ ok: false, error: String(e.message || e) }, 500);
+    }
+  });
+
   router.post('/stop', async ({ json }) => {
     try {
       if (await isCdpAlive()) {
