@@ -688,7 +688,6 @@ const TIER_SHOP_HINTS = Object.freeze([
   {re: /vock/i, styles: ['chic', 'cool'], prefer: 'chic'},
   {re: /pinksavior/i, styles: ['cool', 'spicy', 'sweet'], prefer: 'cool'},
   {re: /mamc/i, styles: ['cool', 'spicy'], prefer: 'cool'},
-  {re: /nss\s*lab|nsslaboratory/i, styles: ['cool', 'sport'], prefer: 'cool'},
   {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['korean', 'chic'], prefer: 'korean'},
 ]);
 

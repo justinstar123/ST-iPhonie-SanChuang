@@ -879,7 +879,6 @@ export async function registerTaobaoStoreModule(router, ctx) {
     vock: { key: 'vock', prefix: 'vock_', seller: '56479937', name: 'VOCK', q: 'VOCK', aliases: ['vock'], partPrefer: ['suit', 'dress', 'skirt', 'coat', 'knit'] },
     pinksavior: { key: 'pinksavior', prefix: 'pkv_', seller: '424691078', name: 'PINKSAVIOR', q: 'PINKSAVIOR', aliases: ['pinksavior'], partPrefer: ['coat', 'suit', 'dress', 'skirt', 'top'] },
     mamc: { key: 'mamc', prefix: 'mamc_', seller: '2206542070226', name: 'MAMC', q: 'MAMC', aliases: ['mamc'], partPrefer: ['coat', 'top', 'suit', 'dress'] },
-    nss: { key: 'nss', prefix: 'nss_', seller: '2779800881', name: 'NSS LAB', q: 'NSS LAB', aliases: ['nss', 'nss lab', 'nss laboratory', 'nsslaboratory'], partPrefer: ['hoodie', 'knit', 'top', 'coat'] },
   };
   const TQ_SHOP_LIST = Object.values(TQ_SHOPS);
   const TQ_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -951,15 +950,16 @@ export async function registerTaobaoStoreModule(router, ctx) {
       const inner = m[2];
       const imgTags = inner.match(/<img\b[^>]*>/g) || [];
       let rawImg = '';
+      let fullAlt = '';
       for (const tag of imgTags) {
         const cand = (tag.match(/\b(?:data-original|data-src|src)="([^"]+)"/) || [])[1] || '';
-        if (cand.includes('alicdn.com')) { rawImg = cand; break; }
+        if (cand.includes('alicdn.com')) { rawImg = cand; fullAlt = (tag.match(/\balt="([^"]+)"/) || [])[1] || ''; break; }
       }
       if (!rawImg) continue;
       const sellerM = rawImg.match(/alicdn\.com\/(?:bao\/uploaded\/)?i\d\/(\d+)\//) || rawImg.match(/!!(\d{6,})\./);
       const sellerId = sellerM ? sellerM[1] : '';
       if (sellerId !== cfg.seller) continue;
-      const title = String((inner.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      const title = String(fullAlt || ((inner.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '')).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
       const bText = String((inner.match(/<b[^>]*>([\s\S]*?)<\/b>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const price = (bText.match(/[\d.]+/) || [])[0] || '';
       const pText = String((inner.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1119,5 +1119,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     tqShopRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.0', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.1', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }
