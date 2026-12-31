@@ -1,4 +1,4 @@
-// 衣柜 v4.9.46 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
+// 衣柜 v4.9.47 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
 // 从衣柜库挑选加入，或让 AI 按角色设定从库里每种风格挑 5–10 件；正文写到谁穿什么，优先从 TA 的衣柜里出。
 // 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
 // 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 6 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.46';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.47';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));

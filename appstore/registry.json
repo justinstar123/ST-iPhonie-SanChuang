@@ -1,11 +1,21 @@
 {
   "schema": 1,
-  "version": "4.9.46",
+  "version": "4.9.47",
   "released": "2026-12-31",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+{
+      "version": "4.9.47",
+      "date": "2026-12-31",
+      "title": "修 AI 配衣提示 wardrobeHost.pick is not a function：手机缓存了旧版后端模块，给整条模块链补上缓存版本号",
+      "notes": [
+        "原因：界面文件有 ?v= 已更新，但 index.js 引用 host-wardrobe.js（及它引用的 core/wardrobe.js、prompt-rules.js、prompt-rule-defaults.js）没带版本号，手机浏览器沿用旧缓存，里面还没有 pick 方法",
+        "修复：给 index.js → host-wardrobe.js → core/wardrobe.js → prompt-rules.js → prompt-rule-defaults.js 整条引用链都加上 ?v=4.9.47，手机加载时必定重新拉取最新后端文件",
+        "已在浏览器里实测这条带版本号的完整引用链：pick 导出存在、配衣提示词模板存在、无报错"
+      ]
+    },
 {
       "version": "4.9.46",
       "date": "2026-12-31",

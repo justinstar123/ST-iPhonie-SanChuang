@@ -11,7 +11,7 @@
 .view[data-app=wardrobe] button{font-family:inherit}
 .view[data-app=wardrobe] [hidden]{display:none !important}
 
-/* 合并外壳（v4.9.46）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
+/* 合并外壳（v4.9.47）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
 .view[data-app=wardrobe].wd-shell{display:block !important;padding:0 !important;overflow:hidden !important}
 .view[data-app=wardrobe].wd-shell>.view{position:absolute;inset:0}
 .view[data-app=wardrobe].wd-shell>.view[hidden]{display:none !important}
@@ -424,7 +424,7 @@ html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search inp
   -webkit-appearance: none !important; appearance: none !important;
 }
 
-/* ---------- v4.9.46 角色衣柜（衣柜库 + 每人衣柜）/ 衣柜库弹层 / AI 配衣 ---------- */
+/* ---------- v4.9.47 角色衣柜（衣柜库 + 每人衣柜）/ 衣柜库弹层 / AI 配衣 ---------- */
 .wd-lib-btn{
   height:30px;min-height:0;padding:0 10px;border:0;border-radius:15px;
   background:var(--card, #fff);color:var(--accent-btn, #007aff) !important;
