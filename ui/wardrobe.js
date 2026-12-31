@@ -1,6 +1,6 @@
-// 衣柜 v4.9.42 — 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
-// 分类与服装店用同一套逻辑（季节 → 风格 → 部位）：风格 8 类存在 collections，部位 9 类存在 category，季节按名字/描述自动认。
-// 老分类名（轻奢、甜系、上衣、外套…）读取时自动换算成新名字，旧衣服不用批量改。
+// 衣柜 v4.9.43 — 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
+// 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 6 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
+// 顶部「衣柜｜购物」与服装店合并成同一个入口（见 wardrobe-shell.js）；老分类名读取时自动换算，旧衣服不用批量改。
 import {createView, esc, field, input, select, textArea, avatar, menu} from './common.js';
 import {icon} from './icons.js';
 import {thumbBlob, previewBlob} from './thumbs.js';
@@ -9,7 +9,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId} from '../core/inspiration.js?v=4.9.42';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId} from '../core/inspiration.js?v=4.9.43';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -17,9 +17,16 @@ export const WD_PART_ORDER = Object.freeze(STORE_PARTS.filter(x => x.id !== 'all
 export const WD_FUNCTIONAL_PARTS = Object.freeze(STORE_FUNCTIONAL_PARTS.map(x => x.name));
 export const WD_FUNCTIONAL_STYLE = '功能性';
 export const WD_SEASONS = Object.freeze(STORE_SEASONS.filter(x => x.id !== 'all').map(x => ({id: x.id, name: x.name})));
-export const WD_ACCESSORY_ORDER = Object.freeze(['发型', '妆容', '饰品', '美甲', '内衣', '鞋', '包包', '毛绒玩具', '帽子']);
+// 单品配饰（不按风格分，按品类进「单品配饰」一组；内衣归到「功能性」风格的部位「内衣」）。
+export const WD_ACCESSORY_ORDER = Object.freeze(['发型', '妆容', '美甲', '饰品', '眼镜', '帽子', '鞋', '包包', '毛绒玩具', '其他单品']);
 export const WD_SUIT_CATEGORIES = new Set(['套装', '泳装', '情趣内衣', '睡衣家居']);
 export const WD_SUB_SUGGESTIONS = Object.freeze([...WD_PART_ORDER]);
+
+/** 顶部「衣柜 / 购物」切换条：衣柜和购物共用一个 App 入口，两边都能点。 */
+export function wdModeSwitchHtml(active = 'wardrobe') {
+  const btn = (id, label) => `<button type="button" role="tab" class="wd-mode-btn" data-wd-tab="${id}" aria-selected="${active === id}">${label}</button>`;
+  return `<div class="wd-mode" role="tablist" aria-label="衣柜与购物">${btn('wardrobe', '衣柜')}${btn('store', '购物')}</div>`;
+}
 /** 某个风格大类下部位选项：功能性单列（泳装/情趣内衣/睡衣家居/内衣/袜子/塑身衣），其余是 上衣/裙子/长裤/短裤/套装。 */
 export const wdPartOptionsFor = style => style === WD_FUNCTIONAL_STYLE ? WD_FUNCTIONAL_PARTS : WD_PART_ORDER;
 /** 老衣柜/老识别/上一版服装店里的分类名 → 现在的新分类（读取时换算，旧数据不用动）。 */
@@ -34,7 +41,17 @@ export const WD_ALIASES = Object.freeze({
   裙子: '裙子', 连衣裙: '裙子', 半身裙: '裙子', 半裙: '裙子', 百褶裙: '裙子', 短裙: '裙子', 礼服: '裙子', '礼服·婚纱': '裙子', 婚纱: '裙子', 裙装: '裙子',
   长裤: '长裤', 短裤: '短裤', 热裤: '短裤', 套装: '套装', 整套: '套装', 两件套: '套装', 运动服: '套装',
   泳装: '泳装', 泳衣: '泳装', 比基尼: '泳装', 情趣内衣: '情趣内衣', '睡衣·家居': '睡衣家居', 睡衣: '睡衣家居', 家居服: '睡衣家居',
-  内衣: '内衣', 文胸: '内衣', 袜子: '袜子', 丝袜: '袜子', 塑身衣: '塑身衣',
+  内衣: '内衣', 文胸: '内衣', 胸罩: '内衣', 袜子: '袜子', 丝袜: '袜子', 塑身衣: '塑身衣',
+  // 单品配饰：各种常见写法都归到同一类（鞋子/高跟鞋→鞋，墨镜→眼镜，玩偶→毛绒玩具…）
+  鞋子: '鞋', 高跟鞋: '鞋', 靴子: '鞋', 长靴: '鞋', 短靴: '鞋', 马丁靴: '鞋', 运动鞋: '鞋', 小皮鞋: '鞋', 乐福鞋: '鞋', 玛丽珍: '鞋',
+  玛丽珍鞋: '鞋', 凉鞋: '鞋', 拖鞋: '鞋', 帆布鞋: '鞋', 板鞋: '鞋', 雪地靴: '鞋', 雨靴: '鞋', 单鞋: '鞋', 靴: '鞋',
+  眼镜: '眼镜', 墨镜: '眼镜', 太阳镜: '眼镜', 平光镜: '眼镜', 眼镜链: '眼镜', 镜框: '眼镜',
+  玩偶: '毛绒玩具', 公仔: '毛绒玩具', 毛绒: '毛绒玩具', 毛绒挂件: '毛绒玩具', 玩具: '毛绒玩具', 挂件: '毛绒玩具', 娃娃: '毛绒玩具',
+  口红: '妆容', 唇釉: '妆容', 眼影: '妆容', 腮红: '妆容', 粉底: '妆容', 美瞳: '妆容', 底妆: '妆容',
+  卷发: '发型', 编发: '发型', 盘发: '发型', 马尾: '发型', 发色: '发型',
+  发箍: '饰品', 耳钉: '饰品', 手镯: '饰品', 头饰: '饰品',
+  香水: '其他单品', 丝巾: '其他单品', 围巾: '其他单品', 手套: '其他单品', 雨伞: '其他单品', 披肩: '其他单品', 其他配饰: '其他单品',
+  头饰: '饰品', 首饰: '饰品', 项链: '饰品', 耳环: '饰品', 耳饰: '饰品', 戒指: '饰品', 手链: '饰品', 手镯: '饰品', 发夹: '饰品', 发饰: '饰品', 胸针: '饰品',
   配饰: '饰品',
 });
 export const wdAliasOf = name => { const s = String(name ?? '').trim(); return WD_ALIASES[s] || s; };
@@ -172,6 +189,7 @@ export function wdSlotOf(item) {
   if (cat === '发型') return 'hair';
   if (cat === '妆容') return 'makeup';
   if (cat === '美甲') return 'nail';
+  if (cat === '眼镜') return 'glasses';
   if (cat === '内衣') return 'underwear';
   return 'multi:' + (cat || 'other');
 }
@@ -222,9 +240,9 @@ const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
 const CAT_ORDER_KEY = 'sttts-wardrobe-cat-order';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
 const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '我';
-const HELP_TEXT = '衣柜按「先选人、再挑衣服」使用：\n1. 最上面点头像选人（你和剧情里的角色都能选）。所有人都能穿通用衣柜的衣服，自己专属的只出现在自己的衣柜里。\n2. 左侧是风格大类（和服装店同一套 11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性，另加单品配饰）。上面两排小按钮是「季节」和「部位」筛选：季节是春/夏/秋/冬；部位平时是 上衣/裙子/长裤/短裤/套装，点「功能性」风格时变成 泳装/情趣内衣/睡衣家居/内衣/袜子/塑身衣。季节和部位没填的衣服会按名字、描述自动认。\n3. 点一下衣服图片就穿上，再点一下脱下：同一部位会自动换新（比如换了连衣裙会换掉原来的上衣裤子，但会保留外套、鞋和饰品）。点右上角的「⋯」可以看大图、改描述、改分类、补英文出图标签或删除。长按图片也能直接打开编辑。\n4. 换好后点「代入正文」（换上/脱下本身也会自动设为下一次正文带入），下一次生成正文时模型就会按这套穿。正文里角色自己换了衣服，「正在穿」也会自动同步更新。\n5. 左侧没合适的类？点左下角「管理分类」新建大类；在某一个大类里点右上角「＋ 添加」，新加的衣服会自动归到当前这一类。';
+const HELP_TEXT = '衣柜按「先选人、再挑衣服」使用：\n1. 最上面点头像选人（你和剧情里的角色都能选）。所有人都能穿通用衣柜的衣服，自己专属的只出现在自己的衣柜里。\n2. 左侧是风格大类（11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性）和「单品配饰」（10 类：发型、妆容、美甲、饰品、眼镜、帽子、鞋、包包、毛绒玩具、其他单品）。上面两排小按钮是「季节」和「部位」筛选：季节是春/夏/秋/冬；部位平时是 上衣/裙子/长裤/短裤/套装，点「功能性」风格时变成 泳装/情趣内衣/睡衣家居/内衣/袜子/塑身衣。季节和部位没填的衣服会按名字、描述自动认。\n3. 顶部「衣柜 / 购物」可以切换：点「购物」就是原来的服装店，逛到喜欢的点「放进衣柜」，切回「衣柜」就能穿。\n4. 点一下衣服图片就穿上，再点一下脱下：同一部位会自动换新（比如换了连衣裙会换掉原来的上衣裤子，但会保留外套、鞋和饰品）。点右上角的「⋯」可以看大图、改描述、改分类、补英文出图标签或删除。长按图片也能直接打开编辑。\n5. 换好后点「代入正文」（换上/脱下本身也会自动设为下一次正文带入），下一次生成正文时模型就会按这套穿。正文里角色自己换了衣服，「正在穿」也会自动同步更新。\n6. 左侧没合适的类？点左下角「管理分类」新建大类；在某一个大类里点右上角「＋ 添加」，新加的衣服会自动归到当前这一类。';
 
-export function wardrobeApp(ctx) {
+export function wardrobeApp(ctx, hooks = {}) {
   const {api, win} = ctx, v = createView(ctx, 'wardrobe');
   v.root.classList.add('wd-root');
   v.root.style.padding = '0';
@@ -584,11 +602,12 @@ export function wardrobeApp(ctx) {
       if (!allKeys.includes(cat)) { cat = ''; sub = ''; }
     }
     if (season !== 'all' && !WD_SEASONS.some(s => s.id === season)) season = 'all';
+    if (cat && season !== 'all' && !isStyleCat(cat)) season = 'all';
     if (sub && !peoplePool(owner).some(x => wdPartOf(x) === sub && (!cat || wdTopKeys(x).includes(cat)))) sub = '';
     const subMarkup = subHtml();
-    v.draw(`<div class="wd-top">
+    v.draw(`      <div class="wd-top">
         <div class="wd-nav">
-          <h1 class="wd-title">衣柜</h1>
+          ${wdModeSwitchHtml('wardrobe')}
           <div class="wd-nav-actions">
             <button type="button" class="wd-circle-btn" data-action="menu" aria-label="衣柜设置与工具">${icon('more')}</button>
             <button type="button" class="wd-add-btn" data-action="add">${icon('add')}<span>添加</span></button>
@@ -994,7 +1013,7 @@ export function wardrobeApp(ctx) {
     const sharingInit = old ? (!!(old.shared || old.owner === SHARED_OWNER)) : wantShared;
     const recognizedDescription = old?.recognized ? old.description : null;
     const cutDefault = old?.cut || (owner !== 'me' ? ({girl: '女装', boy: '男装'}[genderOf(ctx.routeFor?.(who())?.appearance)] || '') : '');
-    const topChoices = [...new Set([...WD_STYLE_ORDER, ...extraCats, ...catsRailKeys(), top].filter(k => k && k !== UNSORTED))];
+    const topChoices = [...new Set([...WD_STYLE_ORDER, ...extraCats, ...WD_ACCESSORY_ORDER, ...catsRailKeys(), top].filter(k => k && k !== UNSORTED))];
 
     const topChipsHtml = () => topChoices.map(k => `<button type="button" class="wd-form-chip" data-top="${esc(k)}" aria-pressed="${k === top}">${esc(k)}</button>`).join('')
       + `<button type="button" class="wd-form-chip wd-chip-new" data-action="new-top-cat">${icon('add')}新大类</button>`;
@@ -1327,8 +1346,9 @@ export function wardrobeApp(ctx) {
     }
   });
 
-  v.on('click', '[data-action], [data-owner], [data-cat-key], [data-sub-key], [data-season-key]', async el => {
+  v.on('click', '[data-action], [data-owner], [data-cat-key], [data-sub-key], [data-season-key], [data-wd-tab]', async el => {
     const action = el.dataset.action;
+    if (el.dataset.wdTab) { if (el.dataset.wdTab === 'store') hooks.switchTo?.('store'); return; }
     if (el.dataset.owner) {
       owner = el.dataset.owner;
       wearSheetDlg?.close();
@@ -1339,6 +1359,8 @@ export function wardrobeApp(ctx) {
     }
     if (el.dataset.catKey !== undefined) {
       cat = el.dataset.catKey; sub = ''; limit = PAGE_SIZE;
+      // 单品配饰不按季节分：点到配饰类时把季节筛选松开，免得筛完看不到衣服
+      if (cat && !isStyleCat(cat)) season = 'all';
       for (const b of v.root.querySelectorAll('.wd-cat-btn')) b.setAttribute('aria-pressed', String(b.dataset.catKey === cat));
       refreshGrid(true);
       return;

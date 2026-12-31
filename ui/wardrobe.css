@@ -11,6 +11,23 @@
 .view[data-app=wardrobe] button{font-family:inherit}
 .view[data-app=wardrobe] [hidden]{display:none !important}
 
+/* 合并外壳（v4.9.43）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
+.view[data-app=wardrobe].wd-shell{display:block !important;padding:0 !important;overflow:hidden !important}
+.view[data-app=wardrobe].wd-shell>.view{position:absolute;inset:0}
+.view[data-app=wardrobe].wd-shell>.view[hidden]{display:none !important}
+
+/* 顶部「衣柜 / 购物」分段切换 */
+.wd-mode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(118,118,128,.13);flex-shrink:0}
+.wd-mode-btn{
+  height:30px;min-height:0;padding:0 16px !important;border:0;border-radius:999px;
+  background:transparent !important;box-shadow:none !important;
+  color:var(--ink2, #8e8e93) !important;font-size:15px !important;font-weight:600;line-height:1;letter-spacing:0;
+}
+.wd-mode-btn[aria-selected=true]{background:var(--card, #fff) !important;color:var(--ink, #1c1c1e) !important;box-shadow:0 1px 4px rgba(0,0,0,.12) !important}
+.wd-mode-btn:active{opacity:.7}
+:root[data-theme=dark] .wd-mode{background:rgba(120,120,128,.28)}
+:root[data-theme=dark] .wd-mode-btn[aria-selected=true]{background:rgba(255,255,255,.16) !important;color:#fff !important;box-shadow:none !important}
+
 /* ---------- 顶部：标题 + 选人 + 正在穿 ---------- */
 .wd-top{flex-shrink:0;padding:10px 14px 9px;background:var(--bg, #f2f2f7)}
 .wd-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}

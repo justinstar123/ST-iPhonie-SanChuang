@@ -3,7 +3,7 @@
 
 import {esc, heading, groupTitle, help} from './common.js';
 import {icon, glyph} from './icons.js';
-import {GUIDE_TABS, QUICK_PATHS, APP_CATALOG, APP_BY_ID, GESTURE_TIPS, FAQ_ITEMS} from './guide-data.js?v=4.9.42';
+import {GUIDE_TABS, QUICK_PATHS, APP_CATALOG, APP_BY_ID, GESTURE_TIPS, FAQ_ITEMS} from './guide-data.js?v=4.9.43';
 
 const STYLE_HREF = 'guide.css';
 

@@ -822,7 +822,7 @@ function createPanel(){panel=document.createElement('dialog');
   const d=panel;Object.defineProperty(d,'open',{get:()=>d.hasAttribute('open')});
   d.show=()=>{d.setAttribute('open','');};d.close=()=>{if(!d.open)return;d.removeAttribute('open');d.dispatchEvent(new window.Event('close'));};
  }
- panel.id='sttts-panel';panel.setAttribute('aria-label','ST-iPhonie');panel.setAttribute('role','dialog');frame=document.createElement('iframe');frame.title='ST-iPhonie';frame.allow='microphone; on-device-speech-recognition; fullscreen; autoplay; picture-in-picture';frame.allowFullscreen=true;frame.src=new URL('ui/index.html?v=4.9.42',base).href;
+ panel.id='sttts-panel';panel.setAttribute('aria-label','ST-iPhonie');panel.setAttribute('role','dialog');frame=document.createElement('iframe');frame.title='ST-iPhonie';frame.allow='microphone; on-device-speech-recognition; fullscreen; autoplay; picture-in-picture';frame.allowFullscreen=true;frame.src=new URL('ui/index.html?v=4.9.43',base).href;
  // Made ahead and still closed: the phone is told it is not on screen yet, so opening it comes in the usual way.
  frame.addEventListener('load',()=>{
   try{

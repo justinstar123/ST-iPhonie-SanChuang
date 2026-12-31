@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS, wdPartOptionsFor} from './wardrobe.js?v=4.9.42';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.42';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml} from './wardrobe.js?v=4.9.43';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.43';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -21,7 +21,7 @@ function readJson(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || ''); return v ?? fallback; } catch { return fallback; }
 }
 
-export function inspirationApp(ctx) {
+export function inspirationApp(ctx, hooks = {}) {
   const {api} = ctx, v = createView(ctx, 'inspiration');
   v.root.classList.add('ins-root');
   const scope = String(api.getState?.().scope || 'default');
@@ -441,7 +441,7 @@ export function inspirationApp(ctx) {
     return `<div class="wd-store-shell">
       <div class="wd-top">
         <div class="wd-nav">
-          <h1 class="wd-title">服装店</h1>
+          ${wdModeSwitchHtml('store')}
           <div class="wd-nav-actions">
             <button type="button" class="wd-circle-btn" data-act="menu" aria-label="服装店菜单">${icon('more')}</button>
             <button type="button" class="wd-add-btn" data-act="restock" ${restockBusy ? 'disabled' : ''}>${icon('add')}<span data-restock-btn-txt>${restockBusy ? '淘货中' : '上新'}</span></button>
@@ -500,7 +500,7 @@ export function inspirationApp(ctx) {
     const idx = curSlide;
     return `<div class="store-detail">
       <div class="store-detail-top">
-        <button type="button" class="store-back-btn" data-act="back">‹ 服装店</button>
+        <button type="button" class="store-back-btn" data-act="back">‹ 购物</button>
         <strong class="store-detail-ttl">衣服详情</strong>
         <a class="store-ext-link" href="${esc(isUr(it) ? (it.itemUrl || it.url) : (isPureTb(it) ? taobaoSearchUrl(it) : it.url))}" target="_blank" rel="noopener noreferrer">${isUr(it) ? '官方商城 ›' : (isPureTb(it) ? '去淘宝搜 ›' : '小红书原帖 ›')}</a>
       </div>
@@ -705,7 +705,10 @@ export function inspirationApp(ctx) {
     const {extraCats, customOrder} = wardrobeMeta();
 
     const poolFor = key => preWardrobe.items.filter(x => x.owner === key || x.shared || x.owner === SHARED_OWNER);
-    const catKeys = () => wdOrderedCatKeys(poolFor(ownerVal).length ? poolFor(ownerVal) : preWardrobe.items, extraCats, customOrder);
+    const catKeys = () => {
+      const keys = wdOrderedCatKeys(poolFor(ownerVal).length ? poolFor(ownerVal) : preWardrobe.items, extraCats, customOrder);
+      return [...keys, ...WD_ACCESSORY_ORDER.filter(k => !keys.includes(k))];
+    };
 
     const contacts = (() => { try { return api.chatContacts?.() || []; } catch { return []; } })();
     const roleOptions = contacts.filter(c => c?.name).map(c => ({key: `role:${c.name}`, name: c.name}));
@@ -854,7 +857,7 @@ export function inspirationApp(ctx) {
           + (downloadedFail ? `（另有 ${downloadedFail} 张图下载失败未保存）` : '');
         const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p class="store-done-text">${esc(doneText)}</p>
           <div class="store-done-acts">
-            <button type="button" class="store-done-btn is-ghost" data-d-close>继续逛服装店</button>
+            <button type="button" class="store-done-btn is-ghost" data-d-close>继续逛购物</button>
             <button type="button" class="store-done-btn is-main" data-d-go>去衣柜穿</button>
           </div>`, {over: true});
         doneDlg.body.querySelector('[data-d-close]')?.addEventListener('click', () => doneDlg.close());
@@ -904,7 +907,7 @@ export function inspirationApp(ctx) {
   }
 
   function openStoreMenu() {
-    const d = ctx.dialog('服装店', `<div class="wd-sheet store-menu-sheet">
+    const d = ctx.dialog('购物', `<div class="wd-sheet store-menu-sheet">
       <button type="button" class="store-menu-row" data-m="wardrobe">${icon('hanger')}<span><strong>去我的衣柜</strong><small>穿上刚放进衣柜的衣服</small></span></button>
       <button type="button" class="store-menu-row" data-m="sync">${icon('check')}<span><strong>同步最新货架</strong><small>拉取服务器上刚补进图库的新衣服</small></span></button>
       <button type="button" class="store-menu-row" data-m="unsaved">${icon('add')}<span><strong>只看还没入柜的</strong><small>自动隐藏已经买过的衣服</small></span></button>
@@ -944,9 +947,10 @@ export function inspirationApp(ctx) {
   });
 
   v.root.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf]');
+    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf], button[data-wd-tab]');
     if (!btn || !v.root.contains(btn)) return;
     const act = btn.dataset.act;
+    if (btn.dataset.wdTab) { if (btn.dataset.wdTab === 'wardrobe') hooks.switchTo?.('wardrobe'); return; }
     if (btn.dataset.tier) {
       const val = btn.dataset.val || 'all';
       if (btn.dataset.tier === 'season') selSeason = val;
