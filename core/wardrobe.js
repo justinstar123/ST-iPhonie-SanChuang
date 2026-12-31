@@ -12,7 +12,9 @@ export const WARDROBE_LIMITS = Object.freeze({items: 2500, sets: 200, name: 40, 
 export const WARDROBE_DRAW_MAX = 8;
 export const WARDROBE_PHOTO_MAX = 4;
 export const sameWardrobeDrawing = (a, b) => a.name === b.name && a.category === b.category && a.description === b.description;
-export const WARDROBE_KINDS = Object.freeze(['wardrobe-item', 'wardrobe-set', 'wardrobe-wear', 'wardrobe-categories', 'wardrobe-candidates', 'wardrobe-story']);
+export const WARDROBE_KINDS = Object.freeze(['wardrobe-item', 'wardrobe-set', 'wardrobe-wear', 'wardrobe-categories', 'wardrobe-candidates', 'wardrobe-members', 'wardrobe-story']);
+/** 每个人衣柜里有哪些衣服（只存编号，衣服本体在衣柜库里存一份）：wardrobe:members:<owner> → refs。 */
+export const MEMBERS_DOC = owner => 'wardrobe:members:' + String(owner || '');
 /** Whose 衣柜: the user's own ('me') or a role's, by its name. */
 export const ownerKey = name => name ? 'role:' + String(name).slice(0, 40) : 'me';
 export const ownerName = (key, user = '我') => key === SHARED_OWNER ? '通用衣柜' : key === 'me' ? user : String(key || '').replace(/^role:/, '');
@@ -210,6 +212,55 @@ export const wearText = (list, user = '我', prompts = {}) => list.length ? prom
 /** The story's rule while the 衣柜 is in use: someone's clothes changed, a hidden line says what they wear now. */
 export const outfitRule = (names, prompts = {}) => names.length ? promptText(prompts, 'wardrobe', 'rule', {'名单': names.join('、')}) : '';
 const TAG = /<outfit\b([^>]*)>([\s\S]*?)<\/outfit\s*>/gi;
+/**
+ * AI 配衣：从衣柜库（catalog = [{style, items: [{index, name, part}]}]）里按风格给某个人挑基础衣，
+ * 每种风格 5–10 件。Words are the 衣柜 block's pick part (core/prompt-rule-defaults.js).
+ */
+export function pickRequest({wearer, profile = '', catalog = [], prompts = {}}) {
+  const list = catalog.map(g => `【${g.style}】` + g.items.map(x => `${x.index}.${x.name}${x.part ? '(' + x.part + ')' : ''}${x.desc ? '：' + x.desc : ''}`).join('；')).join('\n');
+  return [{role: 'system', content: promptText(prompts, 'wardrobe', 'pick', {'穿的人': wearer, '设定': clip(profile, 1600), '衣柜': list})},
+    {role: 'user', content: '只输出 JSON 对象。'}];
+}
+/** {风格名: [编号…]} → Map(风格名 → 编号数组)，只留给定风格与编号，每种最多 10 个。 */
+export function parsePick(text, catalog = []) {
+  const raw = String(text ?? '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+  let obj = null;
+  for (const candidate of [raw.replace(/^```(?:json)?\s*|\s*```$/g, ''), raw.match(/\{[\s\S]*\}/)?.[0]]) { try { obj = JSON.parse(candidate); break; } catch { /* next */ } }
+  if (obj && typeof obj === 'object' && !Array.isArray(obj) && obj.picks && typeof obj.picks === 'object') obj = obj.picks;
+  const out = new Map(), valid = new Map(catalog.map(g => [g.style, new Set(g.items.map(x => x.index))]));
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [style, value] of Object.entries(obj)) {
+    const allowed = valid.get(style);
+    if (!allowed) continue;
+    const nums = [...new Set((Array.isArray(value) ? value : []).map(v => Number(v)).filter(n => Number.isInteger(n) && allowed.has(n)))].slice(0, 10);
+    if (nums.length) out.set(style, nums);
+  }
+  return out;
+}
+/** 正文：各人衣柜里现有的衣服（按风格列名字），让正文只从这些里面挑着写。 */
+export function wardrobeClosetText(wardrobe, owners = [], user = '我', limit = 2200) {
+  const items = wardrobe?.items || [], lines = [];
+  for (const owner of owners) {
+    const doc = (wardrobe?.members || []).find(m => m.owner === owner);
+    const ids = doc ? new Set(doc.refs || []) : null;
+    const mine = items.filter(x => ids ? ids.has(x.id) : (x.owner === owner || x.shared));
+    if (!mine.length) continue;
+    const groups = new Map();
+    for (const it of mine) {
+      const style = (Array.isArray(it.collections) && it.collections.find(Boolean)) || it.category || '其他';
+      if (!groups.has(style)) groups.set(style, []);
+      groups.get(style).push(it.name);
+    }
+    const parts = [];
+    for (const [style, names] of groups) parts.push(`${style}：${names.slice(0, 10).join('、')}${names.length > 10 ? `等${names.length}件` : ''}`);
+    lines.push(`${ownerName(owner, user)}的衣柜（共${mine.length}件）：${parts.slice(0, 8).join('；')}${parts.length > 8 ? '……' : ''}`);
+  }
+  return lines.join('\n').slice(0, limit);
+}
+export const closetRule = (wardrobe, owners, user = '我', prompts = {}) => {
+  const text = wardrobeClosetText(wardrobe, owners, user);
+  return text ? promptText(prompts, 'wardrobe', 'closet', {'衣柜名单': text}) : '';
+};
 /** The <outfit> lines of a reply: [{name, text}], the last one of a name counting. */
 export function parseOutfits(text) {
   const by = new Map();

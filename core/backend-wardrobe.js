@@ -2,7 +2,7 @@
 // wardrobe packs. Methods of TTSBackend kept in a module of their own (installWardrobe puts them on its prototype,
 // matching backend-draw.js and backend-song.js).
 import { inSpace } from './chat.js';
-import { cleanItem, cleanSet, cleanWear, sameWardrobeDrawing, WARDROBE_LIMITS, CATEGORY_DOC, categoryName, wardrobeCategories, candidateRefs, nextWardrobePhotos } from './wardrobe.js';
+import { cleanItem, cleanSet, cleanWear, sameWardrobeDrawing, WARDROBE_LIMITS, CATEGORY_DOC, categoryName, wardrobeCategories, wardrobeRefs, candidateRefs, nextWardrobePhotos, MEMBERS_DOC } from './wardrobe.js';
 
 let _wardrobePack = null;
 const loadWardrobePack = () => (_wardrobePack ||= import('./wardrobe-pack.js'));
@@ -11,12 +11,48 @@ class WardrobeMethods {
     /** The 衣柜 here (this card's, with 分区): its clothes and outfits, newest first, and what each one wears; one owner's only. */
     async wardrobe(owner = '') {
         this.assertOpen();
-        const here = this.here(), rows = await this.apps.listFrom('wardrobe:');
+        const here = this.here();
+        if (!owner) await this.ensureWardrobeMembers();
+        const rows = await this.apps.listFrom('wardrobe:');
         const visible = rows.filter(d => (!owner || d.owner === owner) && (d.kind !== 'wardrobe-wear' || inSpace(d, here)));
         const newest = (a, b) => b.at - a.at;
         return { items: visible.filter(d => d.kind === 'wardrobe-item').sort(newest), sets: visible.filter(d => d.kind === 'wardrobe-set').sort(newest),
             wears: visible.filter(d => d.kind === 'wardrobe-wear'), candidates: visible.filter(d => d.kind === 'wardrobe-candidates'),
+            members: visible.filter(d => d.kind === 'wardrobe-members'),
             categories: wardrobeCategories(rows.filter(d => d.kind === 'wardrobe-item'), rows.find(d => d.id === CATEGORY_DOC)?.names) };
+    }
+    /** 老数据（还没有「每人衣柜」成员表）一次性换算：全部衣服进衣柜库；「我」的衣柜=全库；角色=原来归在 TA 名下的 + TA 正在穿的。 */
+    async ensureWardrobeMembers() {
+        const rows = await this.apps.listFrom('wardrobe:');
+        if (rows.some(d => d.kind === 'wardrobe-members')) return false;
+        const items = rows.filter(d => d.kind === 'wardrobe-item');
+        if (!items.length) return false;
+        const live = new Set(items.map(i => i.id)), now = Date.now(), docs = [];
+        const byRole = new Map(), put = (key, id) => { if (!live.has(id)) return; if (!byRole.has(key)) byRole.set(key, []); byRole.get(key).push(id); };
+        for (const item of items) if (String(item.owner || '').startsWith('role:')) put(item.owner, item.id);
+        for (const wear of rows.filter(d => d.kind === 'wardrobe-wear')) {
+            if (!String(wear.owner || '').startsWith('role:')) continue;
+            for (const id of wear.items || []) put(wear.owner, id);
+            for (const piece of wear.pieces || []) if (piece?.itemId) put(wear.owner, piece.itemId);
+        }
+        docs.push({id: MEMBERS_DOC('me'), kind: 'wardrobe-members', owner: 'me', refs: items.map(i => i.id), at: now, updatedAt: now});
+        for (const [key, refs] of byRole) docs.push({id: MEMBERS_DOC(key), kind: 'wardrobe-members', owner: key, refs: [...new Set(refs)], at: now, updatedAt: now});
+        await this.appsMutate('wardrobe', () => this.apps.put(docs));
+        return true;
+    }
+    /** 某个人的衣柜里放哪些衣服（整份替换 refs；只保留确实还在衣柜库里的编号）。 */
+    async setWardrobeMembers(owner, refs) {
+        this.assertOpen();
+        const key = String(owner || '');
+        if (!/^(?:me|role:.{1,40})$/.test(key)) throw Error('先选一个角色');
+        const rows = await this.apps.listFrom('wardrobe:');
+        const live = new Set(rows.filter(d => d.kind === 'wardrobe-item').map(d => d.id));
+        const ids = wardrobeRefs(refs).filter(id => live.has(id));
+        if (ids.length > WARDROBE_LIMITS.items) throw Error(`一个人的衣柜最多放 ${WARDROBE_LIMITS.items} 件`);
+        const docId = MEMBERS_DOC(key), prior = rows.find(d => d.id === docId), now = Date.now();
+        const doc = {id: docId, kind: 'wardrobe-members', owner: key, refs: ids, at: prior?.at || now, updatedAt: now};
+        await this.appsMutate('wardrobe', () => this.apps.put([doc]));
+        return doc;
     }
     async exportWardrobePack(ids) {
         const picks = Array.isArray(ids) ? new Set(ids) : null;
@@ -65,6 +101,13 @@ class WardrobeMethods {
         } catch (error) {
             await Promise.allSettled(photos.map(id => this.library.deletePhoto(id)));
             throw error;
+        }
+        if (docs.length) {
+            const imported = docs.map(d => d.id);
+            await this.appsMutate('wardrobe', () => this.apps.transformKinds(['wardrobe-members'], rows => {
+                const doc = rows.find(r => r.id === MEMBERS_DOC('me'));
+                return doc ? rows.map(r => r.id === doc.id ? {...r, refs: [...new Set([...(r.refs || []), ...imported])], updatedAt: Date.now()} : r) : rows;
+            }));
         }
         if (photos.length) {
             if (typeof createImageBitmap === 'function') for (const id of photos) setTimeout(() => this.photoThumb(id), 400);
@@ -175,7 +218,7 @@ class WardrobeMethods {
             Object.assign(row, doc);
         }));
         const doc = cleanItem({...this.spaceTag(), ...item, updatedAt:Date.now()});
-        if ((await this.wardrobe(doc.owner)).items.length >= WARDROBE_LIMITS.items) throw Error(`一个人的衣柜最多放 ${WARDROBE_LIMITS.items} 件`);
+        if ((await this.wardrobe()).items.length >= WARDROBE_LIMITS.items) throw Error(`衣柜库最多放 ${WARDROBE_LIMITS.items} 件`);
         return (await this.appsMutate('wardrobe', () => this.apps.put([doc])))[0];
     }
     /** Save only the drawing fields, against the clothing description that was sent to the model. */

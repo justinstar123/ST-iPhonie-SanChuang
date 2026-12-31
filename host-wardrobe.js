@@ -1,7 +1,7 @@
 // 衣柜, tavern side (core/wardrobe.js): a photo of clothes recognized by a model that sees, an outfit put together, a
 // 试穿图 drawn (paid only when the phone asked), what was put on told to the next story reply once, and the story's
 // hidden <outfit> lines followed (who wears what now), with no request of their own.
-import {recognizeRequest, parseRecognition, recognizeBatchRequest, parseRecognitionBatch, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, wardrobePhotos, wornClothingTags, suggestRequest, cleanOutfit, splitRequest, parseSplit, wearText, outfitRule, parseOutfits, ownerKey, ownerName, sameWardrobeDrawing, WARDROBE_DRAW_MAX, WARDROBE_LIMITS, detailedOutfitRule, detailedOutfits, applyDetailedOutfit, clothing} from './core/wardrobe.js';
+import {recognizeRequest, parseRecognition, recognizeBatchRequest, parseRecognitionBatch, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, wardrobePhotos, wornClothingTags, suggestRequest, cleanOutfit, splitRequest, parseSplit, wearText, outfitRule, parseOutfits, ownerKey, ownerName, sameWardrobeDrawing, WARDROBE_DRAW_MAX, WARDROBE_LIMITS, detailedOutfitRule, detailedOutfits, applyDetailedOutfit, clothing, pickRequest, parsePick, closetRule} from './core/wardrobe.js';
 import {genderOf, pictureInputs, photoPicture, descriptionTagsRequest, englishTagsAnswer, hasEnglishTags, tagTextAnswer} from './core/draw.js';
 import {findRoute} from './core/routes.js';
 import {plainStory} from './core/chat.js';
@@ -79,12 +79,64 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
     }
     return done;
   }
+  /** 某个人衣柜里的衣服编号（members 成员表；老数据没表时退回旧规则：自己名下 + 通用）。 */
+  const memberSet = (wardrobe, owner) => {
+    const doc = (wardrobe?.members || []).find(m => m.owner === owner);
+    return doc ? new Set(doc.refs || []) : null;
+  };
+  const ownedBy = (wardrobe, item, owner) => {
+    const ids = memberSet(wardrobe, owner);
+    return ids ? ids.has(item.id) : (item.owner === owner || item.shared);
+  };
+  /** 角色设定（身份、外貌、性格、背景）：给 AI 配衣读，尽量拼成一段。 */
+  function roleProfile(name, ctx, s) {
+    const bits = [], route = findRoute(s.routes || [], name);
+    if (route?.appearance) bits.push('外貌/绘图标签：' + String(route.appearance).replace(/\s+/g, ' ').slice(0, 600));
+    const cards = Array.isArray(ctx?.characters) ? ctx.characters : [];
+    const card = cards.find(c => c?.name === name) || (cards[ctx?.characterId]?.name === name ? cards[ctx.characterId] : null);
+    if (card) {
+      const clean = (v, max) => String(v || '').replace(/\{\{char\}\}/gi, name).replace(/\{\{user\}\}/gi, userName()).replace(/\s+/g, ' ').trim().slice(0, max);
+      if (card.description) bits.push('简介：' + clean(card.description, 700));
+      if (card.personality) bits.push('性格：' + clean(card.personality, 300));
+      if (card.scenario) bits.push('背景：' + clean(card.scenario, 300));
+    }
+    if (!bits.length && name === userName()) {
+      const persona = ctx?.power_user?.persona_description || ctx?.persona || '';
+      if (persona) bits.push('人设：' + String(persona).replace(/\s+/g, ' ').slice(0, 800));
+    }
+    return bits.join('\n');
+  }
+  /** AI 配衣：读角色设定，从衣柜库里按风格各挑 5–10 件（catalog 由手机端按风格分好组传进来）。 */
+  async function pick({ owner, wearer, catalog = [] } = {}) {
+    const ctx = context(), s = settings(), groups = [], byIndex = new Map();
+    let index = 0;
+    for (const g of Array.isArray(catalog) ? catalog : []) {
+      const style = String(g?.style || '').trim().slice(0, 20), rows = [];
+      for (const it of Array.isArray(g?.items) ? g.items : []) {
+        const id = String(it?.id || '');
+        if (!/^wardrobe:item:[\w-]{4,80}$/.test(id)) continue;
+        const n = ++index;
+        byIndex.set(n, id);
+        rows.push({index: n, name: String(it?.name || '衣物').slice(0, 30), part: String(it?.part || '').slice(0, 12), desc: String(it?.desc || '').replace(/\s+/g, ' ').slice(0, 30)});
+        if (rows.length >= 36) break;
+      }
+      if (style && rows.length) groups.push({style, items: rows});
+    }
+    if (!groups.length) throw Error('衣柜库还是空的，先放几件衣服进来');
+    const name = String(wearer || ownerName(owner, userName()));
+    const prompt = pickRequest({prompts: s.promptRules, wearer: name, profile: roleProfile(name, ctx, s), catalog: groups});
+    const raw = await backend.generateText(ctx, {use:'wardrobe', prompt, plainText:true, trimNames:false, responseLength:2400});
+    const got = parsePick(raw, groups);
+    const picks = [...got].map(([style, nums]) => ({style, ids: nums.map(n => byIndex.get(n)).filter(Boolean)})).filter(x => x.ids.length);
+    if (!picks.length) throw Error('模型没有挑出衣服，再试一次');
+    return {picks, total: picks.reduce((n, x) => n + x.ids.length, 0)};
+  }
   /** What the story is at now, briefly (the last two replies), so an outfit fits the scene. */
   const scene = ctx => (ctx?.chat || []).filter(m => !m.is_user && !m.is_system && typeof m.mes === 'string').slice(-2).map(m => plainStory(m.mes, [], settings().narration)).join(' ').slice(-600);
   /** An outfit put together for someone: from the 衣柜 (the pieces picked, else all with words) or designed from a wish. */
   async function suggest({owner, mode = 'closet', wish = '', itemIds = [], includeItems = false} = {}) {
-    const ctx = context(), {items, wears} = await backend.wardrobe();
-    const pool = items.filter(x => (x.owner===owner || x.shared && itemIds.includes(x.id)) && x.description && (!itemIds.length || itemIds.includes(x.id)));
+    const ctx = context(), wardrobe = await backend.wardrobe(), {items, wears} = wardrobe;
+    const pool = items.filter(x => ownedBy(wardrobe, x, owner) && x.description && (!itemIds.length || itemIds.includes(x.id)));
     if (mode === 'closet' && !pool.length) throw Error('衣柜里还没有写了描述的衣服：先放几件进来，或者换成「自由设计」');
     if (mode !== 'closet' && !String(wish).trim()) throw Error('先写下想要什么样的');
     const identify = includeItems && mode === 'closet';
@@ -114,12 +166,12 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
   async function saveOutfit({owner, text, mode = 'closet', itemIds = [], photoId = '', pieces: recorded, tags, recordedAt} = {}) {
     const words = cleanOutfit(text);
     if (!words) throw Error('先搭一套');
-    const {items, sets} = await backend.wardrobe(), same = sets.find(s => s.owner === owner && (recordedAt ? s.recordedAt === recordedAt : s.description === words.slice(0, WARDROBE_LIMITS.wear)));
+    const {items, sets, members} = await backend.wardrobe(), wardrobe = {items, sets, members}, same = sets.find(s => s.owner === owner && (recordedAt ? s.recordedAt === recordedAt : s.description === words.slice(0, WARDROBE_LIMITS.wear)));
     if (same) {
       const changes = {...(photoId && same.photoId !== photoId ? {photoId} : {}), ...(tags && !same.tags ? {tags} : {})};
       return {set: Object.keys(changes).length ? await backend.saveWardrobeSet({id:same.id, ...changes}) : same, added:0, again:true};
     }
-    let ids = itemIds.filter(id => items.some(x => x.id === id && (x.owner===owner || x.shared))), added = 0;
+    let ids = itemIds.filter(id => items.some(x => x.id === id && ownedBy(wardrobe, x, owner))), added = 0;
     if (mode === 'free' || Array.isArray(recorded)) {
       let pieces;
       if (Array.isArray(recorded)) pieces = clothing(recorded);
@@ -131,8 +183,8 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
       if (!pieces.length && mode === 'free') throw Error('模型没把这套拆成单件衣服，再试一次');
       ids = [];
       for (const piece of pieces) {
-        const kept = piece.itemId ? items.find(x => x.id === piece.itemId && (x.owner === owner || x.shared))
-          : items.find(x => (x.owner === owner || !Array.isArray(recorded) && x.shared) && x.name === piece.name && x.description === piece.description);
+        const kept = piece.itemId ? items.find(x => x.id === piece.itemId && ownedBy(wardrobe, x, owner))
+          : items.find(x => (ownedBy(wardrobe, x, owner) || !Array.isArray(recorded) && x.shared) && x.name === piece.name && x.description === piece.description);
         if (kept) { ids.push(kept.id); continue; }
         const {name, category, description, tags} = piece;
         ids.push((await backend.saveWardrobeItem({owner, name, category, description, naiTags:tags})).id);
@@ -256,6 +308,10 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
     const names = [...new Set([user, ...knownRoleNames()])];
     const rule = (detail ? detailedOutfitRule : outfitRule)(names, settings().promptRules);
     if (rule) out.push({key: 'sttts.entry.outfit', text: rule, position: 1, depth: 1, role: 0});
+    // 在场的人各自衣柜里现有的衣服：正文写到谁穿什么，优先从 TA 的衣柜里挑
+    const closetOwners = [...new Set([...(cache.pending || []).map(p => p.owner), ...present()])].filter(o => /^(?:me|role:.{1,40})$/.test(o));
+    const closet = closetRule(cache.wardrobe, closetOwners, user, settings().promptRules);
+    if (closet) out.push({key: 'sttts.entry.closet', text: closet, position: 1, depth: 1, role: 0});
     return out;
   }
   /** A story reply's <outfit> lines: who wears what now (the user by their name, roles by theirs; anyone else is left out). */
@@ -389,5 +445,5 @@ export function createWardrobeHost({context, settings, backend, notice = () => {
     }
     return tags;
   }
-  return {inspect, recognize, recognizeBatch, suggest, saveOutfit, tryOn, drawItem, drawItems, storySettings, storyPlan, storyReplied, clothingTags, ready, refresh, sees, present};
+  return {inspect, recognize, recognizeBatch, suggest, saveOutfit, tryOn, drawItem, drawItems, pick, storySettings, storyPlan, storyReplied, clothingTags, ready, refresh, sees, present};
 }

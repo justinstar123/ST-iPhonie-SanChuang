@@ -120,7 +120,7 @@ export async function wardrobeSettings(ctx) {
 }
 
 export async function sharedWardrobeMenu(ctx, all, visible, add) {
-  const key = await menu(ctx, '通用衣柜操作', [
+  const key = await menu(ctx, '衣柜库操作', [
     {key:'add', icon:'add', label:'添加衣物'},
     {key:'import', icon:'import', label:'导入衣柜包'},
     all.length && {key:'all', icon:'share', label:'导出全部衣物', note:all.length + ' 件'},
@@ -129,7 +129,7 @@ export async function sharedWardrobeMenu(ctx, all, visible, add) {
   if (key === 'add') return add();
   if (key === 'all' || key === 'filtered') {
     const file = await ctx.api.exportWardrobePack(key === 'filtered' ? visible.map(item => item.id) : undefined);
-    await saveFile(ctx.doc, file, '通用衣柜.json');
+    await saveFile(ctx.doc, file, '衣柜库.json');
     return;
   }
   if (key !== 'import') return;

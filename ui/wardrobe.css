@@ -11,7 +11,7 @@
 .view[data-app=wardrobe] button{font-family:inherit}
 .view[data-app=wardrobe] [hidden]{display:none !important}
 
-/* 合并外壳（v4.9.44）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
+/* 合并外壳（v4.9.45）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
 .view[data-app=wardrobe].wd-shell{display:block !important;padding:0 !important;overflow:hidden !important}
 .view[data-app=wardrobe].wd-shell>.view{position:absolute;inset:0}
 .view[data-app=wardrobe].wd-shell>.view[hidden]{display:none !important}
@@ -422,4 +422,88 @@ html:root[data-skin][data-theme] .screen .view[data-app=wardrobe] .wd-search inp
   box-shadow: none !important; outline: none !important;
   color: var(--ink, #1c1c1e) !important;
   -webkit-appearance: none !important; appearance: none !important;
+}
+
+/* ---------- v4.9.45 角色衣柜（衣柜库 + 每人衣柜）/ 衣柜库弹层 / AI 配衣 ---------- */
+.wd-lib-btn{
+  height:30px;min-height:0;padding:0 11px;border:0;border-radius:15px;
+  background:var(--card, #fff);color:var(--ink, #1c1c1e) !important;
+  font-size:12.5px !important;font-weight:600;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.06) !important;
+}
+.wd-lib-btn:active{opacity:.65}
+.wd-rolebar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1px 1px 0}
+.wd-role-title{font-size:13px;font-weight:600;color:var(--ink, #1c1c1e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wd-role-title i{font-style:normal;color:var(--ink2, #8e8e93);font-weight:400;margin:0 2px}
+.wd-role-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.wd-role-btn{
+  height:26px;min-height:0;padding:0 9px;border:0;border-radius:13px;
+  background:var(--card, #fff);color:var(--accent-btn, #007aff) !important;
+  display:inline-flex;align-items:center;gap:3px;font-size:11.5px !important;font-weight:600;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.05) !important;
+}
+.wd-role-btn .icon{width:12px;height:12px;stroke-width:2.4}
+.wd-role-btn:active{opacity:.7}
+.wd-role-ai{background:var(--accent-btn, #007aff) !important;color:#fff !important;box-shadow:none !important}
+.wd-body-empty .wd-main{background:var(--bg, #f2f2f7)}
+.wd-empty{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 22px 86px;gap:8px}
+.wd-empty-ic{width:56px;height:56px;border-radius:50%;background:var(--card, #fff);display:grid;place-items:center;color:var(--ink2, #8e8e93);margin-bottom:4px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.wd-empty-ic .icon{width:26px;height:26px}
+.wd-empty strong{font-size:15px;color:var(--ink, #1c1c1e)}
+.wd-empty p{margin:0;font-size:12.5px;line-height:1.6;color:var(--ink2, #8e8e93);max-width:260px}
+.wd-empty-acts{display:flex;gap:8px;margin-top:8px}
+.wd-empty-acts .wd-btn{height:34px;padding:0 14px}
+.wd-empty-ai{background:var(--card, #fff) !important;color:var(--accent-btn, #007aff) !important}
+.wd-unhoused{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 10px 2px;padding:8px 10px;border-radius:10px;background:var(--bg, #f2f2f7);font-size:11.5px;line-height:1.45;color:var(--ink2, #8e8e93);flex-shrink:0}
+.wd-unhoused span{min-width:0}
+.wd-unhoused strong{color:var(--ink, #1c1c1e);font-weight:600}
+.wd-unhoused .wd-role-btn{flex-shrink:0}
+
+/* 衣柜库弹层 */
+.wd-lib{display:flex;flex-direction:column;gap:8px;min-height:0}
+.wd-lib-head{display:flex;align-items:center;gap:8px}
+.wd-lib-head .wd-search{flex:1 1 auto;min-width:0}
+.wd-lib-new{height:32px;min-height:0;padding:0 11px;border:0;border-radius:10px;background:var(--accent-btn, #007aff) !important;color:#fff !important;display:inline-flex;align-items:center;gap:3px;font-size:12.5px !important;font-weight:600;flex-shrink:0;box-shadow:none !important}
+.wd-lib-new .icon{width:13px;height:13px;stroke-width:2.4}
+.wd-lib-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+.wd-lib-cats::-webkit-scrollbar{display:none}
+.wd-lib-chip{height:26px;min-height:0;padding:0 10px;border:0;border-radius:13px;background:var(--bg, #f2f2f7) !important;color:var(--ink, #1c1c1e) !important;font-size:11.5px !important;font-weight:500;white-space:nowrap;flex-shrink:0;box-shadow:none !important}
+.wd-lib-chip[aria-pressed=true]{background:var(--ink, #1c1c1e) !important;color:var(--card, #fff) !important}
+.wd-lib-scroll{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;padding:2px 0 4px}
+.wd-lib-grid{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:10px 8px}
+.wd-lib-card{position:relative;min-width:0}
+.wd-lib-pick{display:block;width:100%;min-height:0;padding:0;border:0;background:transparent !important;text-align:left;box-shadow:none !important}
+.wd-lib-photo{position:relative;display:block;width:100%;aspect-ratio:3 / 4;border-radius:10px;overflow:hidden;background:var(--bg, #f2f2f7);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.05)}
+.wd-lib-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.wd-lib-name{display:block;margin-top:3px;font-size:11px;line-height:14px;color:var(--ink, #1c1c1e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wd-lib-in{display:none;position:absolute;left:4px;top:4px;padding:2px 5px;border-radius:5px;background:rgba(0,0,0,.55);color:#fff;font-size:9.5px;line-height:1.2}
+.wd-lib-card[data-in=true] .wd-lib-in{display:inline-block}
+.wd-lib-card[data-in=true] .wd-lib-photo img{opacity:.45}
+.wd-lib-card[data-in=true] .wd-lib-name{color:var(--ink2, #8e8e93)}
+.wd-lib-check{display:none;position:absolute;top:4px;right:4px;width:19px;height:19px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent-btn, #007aff);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.wd-lib-check .icon{width:11px;height:11px;stroke-width:2.6}
+.wd-lib-card[data-picked=true] .wd-lib-check{display:flex}
+.wd-lib-card[data-picked=true] .wd-lib-photo{box-shadow:0 0 0 2px var(--accent-btn, #007aff)}
+.wd-lib-edit{position:absolute;top:4px;right:4px;z-index:2;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#3a3a3c;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.wd-lib-edit .icon{width:13px;height:13px}
+.wd-lib-card[data-picked=true] .wd-lib-edit{display:none}
+.wd-lib-empty{padding:26px 6px;text-align:center;font-size:12px;color:var(--ink2, #8e8e93);margin:0}
+.wd-lib-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:.5px solid var(--line, rgba(60,60,67,.12))}
+.wd-lib-count{font-size:12px;color:var(--ink2, #8e8e93)}
+.wd-lib-bar .wd-btn{height:34px;padding:0 16px}
+
+/* AI 配衣预览 */
+.wd-ai-wait{padding:10px 2px}
+.wd-ai-groups{display:flex;flex-direction:column;gap:10px}
+.wd-ai-group-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.wd-ai-group-head strong{font-size:13px;color:var(--ink, #1c1c1e)}
+.wd-ai-group-head small{font-size:11px;color:var(--ink2, #8e8e93)}
+.wd-ai-chips{display:flex;flex-wrap:wrap;gap:6px}
+.wd-ai-chip{min-height:0;height:28px;padding:0 10px;border:0;border-radius:14px;background:var(--bg, #f2f2f7) !important;color:var(--ink2, #8e8e93) !important;font-size:11.5px !important;font-weight:500;box-shadow:none !important}
+.wd-ai-chip[aria-pressed=false]{text-decoration:line-through;opacity:.6}
+.wd-ai-chip[aria-pressed=true]{background:var(--accent-btn, #007aff) !important;color:#fff !important}
+
+/* 衣柜库弹层里的搜索框（弹层不在 view 内，单独压掉全局输入框边框） */
+.wd-lib .wd-search input{
+  height:26px !important;min-height:0 !important;padding:0 !important;margin:0 !important;
+  border:0 !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;
+  font-size:12.5px !important;outline:none !important;color:var(--ink, #1c1c1e) !important;-webkit-appearance:none !important;appearance:none !important;
 }

@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.44';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.44';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.45';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.45';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -698,15 +698,14 @@ export function inspirationApp(ctx, hooks = {}) {
     const guessText = `${target.pinHint || ''} ${target.title || ''} ${target.desc || ''}`;
     const defaultPin = guessWardrobePin(guessText, [...WD_STYLE_ORDER, ...wardrobeMeta().extraCats], WD_STYLE_ORDER);
     const pin = {cat: defaultPin.cat, isStyle: defaultPin.isStyle, sub: defaultPin.isStyle ? '' : (defaultPin.sub || '')};
-    let ownerVal = SHARED_OWNER, autoRec = true, busyAdd = false, lastErrMsg = '';
+    let ownerVal = '', autoRec = true, busyAdd = false, lastErrMsg = '';
 
     let preWardrobe = {items: []};
     try { preWardrobe = await api.wardrobe(); } catch { preWardrobe = {items: []}; }
     const {extraCats, customOrder} = wardrobeMeta();
 
-    const poolFor = key => preWardrobe.items.filter(x => x.owner === key || x.shared || x.owner === SHARED_OWNER);
     const catKeys = () => {
-      const keys = wdOrderedCatKeys(poolFor(ownerVal).length ? poolFor(ownerVal) : preWardrobe.items, extraCats, customOrder);
+      const keys = wdOrderedCatKeys(preWardrobe.items, extraCats, customOrder);
       return [...keys, ...WD_ACCESSORY_ORDER.filter(k => !keys.includes(k))];
     };
 
@@ -750,11 +749,11 @@ export function inspirationApp(ctx, hooks = {}) {
         <div class="ins-cat-grid">${keys.map(k => `<button type="button" class="ins-cat-chip" data-on="${k === pin.cat ? 1 : 0}" data-pcat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
         <div data-sub-wrap>${subRow}</div>
 
-        <div class="ins-sec-label">给谁穿</div>
-        <select class="ins-owner-sel" data-p-owner aria-label="给谁穿">
-          <option value="shared" ${ownerVal === 'shared' ? 'selected' : ''}>通用衣柜（大家都能穿，推荐）</option>
-          <option value="me" ${ownerVal === 'me' ? 'selected' : ''}>${esc(userLabel)}（专属衣柜）</option>
-          ${roleOptions.map(r => `<option value="${esc(r.key)}" ${ownerVal === r.key ? 'selected' : ''}>${esc(r.name)}（专属衣柜）</option>`).join('')}
+        <div class="ins-sec-label">放进谁的衣柜<span>衣服都会先存进衣柜库</span></div>
+        <select class="ins-owner-sel" data-p-owner aria-label="放进谁的衣柜">
+          <option value="" ${ownerVal === '' ? 'selected' : ''}>只放进衣柜库（之后在衣柜里挑给谁）</option>
+          <option value="me" ${ownerVal === 'me' ? 'selected' : ''}>同时放进 ${esc(userLabel)} 的衣柜</option>
+          ${roleOptions.map(r => `<option value="${esc(r.key)}" ${ownerVal === r.key ? 'selected' : ''}>同时放进 ${esc(r.name)} 的衣柜</option>`).join('')}
         </select>
 
         <div class="ins-sec-label">名字（可选）</div>
@@ -792,7 +791,6 @@ export function inspirationApp(ctx, hooks = {}) {
       const setStep = text => { if (mainTxt) mainTxt.textContent = text; };
 
       const forOwner = ownerVal;
-      const wantSharedNow = forOwner === SHARED_OWNER;
       const fields = pinFields();
       const ids = [], newSaved = [];
       let downloadedFail = 0;
@@ -806,17 +804,23 @@ export function inspirationApp(ctx, hooks = {}) {
           setStep(`正在放进衣柜 ${i + 1}/${idxs.length}…`);
           const ext = extOf(blob);
           const photo = await api.addPhoto({name: `服装店-${fileSafe(nameInput || target.title)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
-          const item = await api.saveWardrobeItem({owner: forOwner, photoId: photo.id, ...fields, shared: wantSharedNow, ...(nameInput ? {name: nameInput} : {})});
+          const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, ...fields, ...(nameInput ? {name: nameInput} : {})});
           ids.push(item.id);
           newSaved.push({
             itemId: item.id, noteId: target.noteId || '', cover: target.cover || im.thumb || im.full,
             title: nameInput || String(target.title || '衣服').slice(0, 24),
             thumb: im.thumb, full: im.full, cat: pin.cat || '衣柜',
-            owner: forOwner, ownerLabel: forOwner === SHARED_OWNER ? '通用衣柜' : forOwner === 'me' ? userLabel : String(forOwner).replace(/^role:/, ''),
+            owner: forOwner || SHARED_OWNER, ownerLabel: forOwner === '' ? '衣柜库' : forOwner === 'me' ? userLabel : String(forOwner).replace(/^role:/, ''),
             at: Date.now(),
           });
         }
         if (!ids.length) throw Error(lastErrMsg || '图片下载失败，请换一张或检查伴侣后端连接');
+        if (forOwner) {
+          try {
+            const doc = (preWardrobe.members || []).find(m => m.owner === forOwner);
+            await api.setWardrobeMembers(forOwner, [...new Set([...(doc?.refs || []), ...ids])]);
+          } catch (error) { ctx.notify('衣服已存进衣柜库，但没能放进 TA 的衣柜：' + error.message, {error: true}); }
+        }
 
         let recCount = 0;
         if (autoRec) {
@@ -864,7 +868,8 @@ export function inspirationApp(ctx, hooks = {}) {
         try { onSaved?.(); } catch { /* ignore */ }
         multi = false; picked.clear();
         render();
-        const doneText = `已放进衣柜 ${ids.length} 件衣服（${pin.cat || '衣柜'}${wantSharedNow ? ' · 通用' : ''}）。`
+        const whoLabel = forOwner === '' ? '衣柜库' : forOwner === 'me' ? userLabel : String(forOwner).replace(/^role:/, '');
+        const doneText = `已放进衣柜库 ${ids.length} 件衣服（${pin.cat || '衣柜'}${forOwner ? ` · 也放进了${whoLabel}的衣柜` : ''}）。`
           + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。')
           + (downloadedFail ? `（另有 ${downloadedFail} 张图下载失败未保存）` : '');
         const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p class="store-done-text">${esc(doneText)}</p>

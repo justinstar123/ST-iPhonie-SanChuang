@@ -57,7 +57,7 @@ export const HOME = {
 export const appName = id => APPS[id]?.name || id;
 // 不玩 TTS：从桌面 / Dock / 搜索里彻底隐去的纯配音 App（引擎与预设因含出图、文字功能而保留，仅去内部配音区块）
 export const TTS_APP_IDS = new Set(['library', 'listen']);
-// 已合并进别的 App 的入口（v4.9.44 服装店并入衣柜，统一从「衣柜 → 顶部购物」进）：桌面不再单独画图标
+// 已合并进别的 App 的入口（v4.9.45 服装店并入衣柜，统一从「衣柜 → 顶部购物」进）：桌面不再单独画图标
 export const MERGED_APP_IDS = new Set(['inspiration']);
 
 // ---------- 酒馆插件入口（故事神谕 / 柏宝绘三创 / 焦香鸡翅 / 嘎嘎人设生成器） ----------
