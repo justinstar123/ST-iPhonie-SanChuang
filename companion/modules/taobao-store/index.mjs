@@ -1,6 +1,6 @@
-// 淘宝热门店铺图库模块（独立于小红书模块）：使用服务器现有浏览器里的独立淘宝标签页抓商品图。
-// 只连接 127.0.0.1:9333 的现有浏览器，不自行启动或关闭浏览器，不碰小红书标签页。
-import fs from 'node:fs';
+// 淘宝热门店铺图库模块：用服务器现有已登录 Edge 里独立的淘宝标签页抓「按销量排序」的热门款商品与高清模特图。
+// 铁律：只复用我们自己标记过的淘宝标签页（globalThis.__iphonieTbTabId），绝不导航/关闭小红书标签页；
+// 抓完自动跳回 about:blank 释放内存（服务器只有 4G 内存），登录 Cookie 保留在浏览器里不丢。
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
@@ -70,24 +70,224 @@ function freeMemGB() {
   } catch { return Math.round(os.freemem() / 1024 ** 3 * 100) / 100; }
 }
 
+// alicdn 图片去尺寸后缀拿高清原图：xxx.jpg_60x60q90.jpg_.webp -> xxx.jpg
+function cleanAlImg(u) {
+  let s = String(u || '').trim();
+  if (!s) return '';
+  if (s.startsWith('//')) s = 'https:' + s;
+  s = s.replace(/^http:\/\//i, 'https://').split('?')[0];
+  const m = s.match(/^https?:\/\/[^\s/]+\/[^\s]+?\.(?:jpg|jpeg|png)/i);
+  return m ? m[0] : s;
+}
+
+// 清理淘宝关键词：淘宝搜「连衣裙」比搜「连衣裙 穿搭」准得多
+function cleanTbKeyword(kw) {
+  return String(kw || '').replace(/穿搭/g, ' ').replace(/[\[\]【】]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+function extractItemIdFromUrl(u) {
+  const m = String(u || '').match(/[?&](?:id|itemId|item_id)=(\d{8,14})/i) || String(u || '').match(/-(\d{10,14})\.htm/);
+  return m ? m[1] : '';
+}
+
+// 递归扫描 mtop JSON，找出商品卡片对象（兼容淘宝多次改字段名）
+function walkProducts(root, maxDepth = 15) {
+  const found = new Map();
+  const seen = new Set();
+  function numOrStr(v) {
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+    if (v && typeof v === 'object') {
+      const sub = v.text || v.priceText || v.value || v.showText || v.price || v.content;
+      if (typeof sub === 'string' || typeof sub === 'number') return String(sub);
+    }
+    return '';
+  }
+  function walk(node, depth) {
+    if (!node || typeof node !== 'object' || depth > maxDepth) return;
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const x of node) walk(x, depth + 1);
+      return;
+    }
+    const rawId = node.item_id ?? node.itemId ?? node.nid ?? node.auctionId ?? node.item_id_str ?? '';
+    const iid = String(rawId || '').trim();
+    const rawTitle = node.title ?? node.itemTitle ?? node.shortTitle ?? '';
+    const title = typeof rawTitle === 'string' ? rawTitle.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    if (/^\d{8,14}$/.test(iid) && title.length >= 4) {
+      const picRaw = node.picUrl || node.pic || node.pictUrl || node.itemPic || node.coverUrl || node.img || (node.pictInfo && node.pictInfo.url) || '';
+      let cover = typeof picRaw === 'string' ? picRaw : '';
+      if (cover.startsWith('//')) cover = 'https:' + cover;
+      if (cover && !/^https?:\/\//i.test(cover)) cover = cover.includes('/') ? 'https://img.alicdn.com/imgextra/' + cover.replace(/^\/+/, '') : '';
+      cover = cleanAlImg(cover);
+      const shop = String(node.shopTitle || node.shopName || node.shop_name || (node.shopInfo && (node.shopInfo.shopTitle || node.shopInfo.title || node.shopInfo.name)) || node.sellerNick || node.nick || '').trim().slice(0, 40);
+      const price = (numOrStr(node.price) || numOrStr(node.reservePrice) || numOrStr(node.view_price) || numOrStr(node.actualPrice) || numOrStr(node.promotionPrice) || numOrStr(node.zk_final_price) || numOrStr(node.priceShow)).match(/\d+(?:\.\d+)?/)?.[0] || '';
+      const salesRaw = numOrStr(node.realSales || node.sellCount || node.volume || node.soldCount || node.sales || node.salesCount || node.payNum || node.dealCount || node.monthSold || '');
+      const sales = salesRaw ? (/[人单件]+/.test(salesRaw) ? salesRaw.slice(0, 20) : `${salesRaw}人付款`) : '';
+      if (!found.has(iid)) {
+        found.set(iid, { itemId: iid, title: title.slice(0, 80), shop, price, sales, cover, url: `https://item.taobao.com/item.htm?id=${iid}` });
+      }
+    }
+    for (const k of Object.keys(node)) {
+      if (k === '__proto__' || k === 'constructor') continue;
+      try { walk(node[k], depth + 1); } catch {}
+    }
+  }
+  walk(root, 0);
+  return [...found.values()];
+}
+
+// 从页面 DOM 抓搜索卡片（顺序与淘宝展示一致，方便按销量顺序入库）
+const DOM_SEARCH_JS = `(() => {
+  const links = [...document.querySelectorAll('a')].filter(a => /item\\.htm|[?&]id=\\d{8,14}/.test(a.href || '') || /detail\\.tmall\\.com\\/item/.test(a.href || ''));
+  const out = new Map();
+  for (const a of links) {
+    const m = (a.href || '').match(/[?&](?:id|itemId|item_id)=(\\d{8,14})/i);
+    if (!m) continue;
+    const iid = m[1];
+    let box = a;
+    for (let k = 0; k < 6 && box.parentElement; k++) {
+      const t = (box.innerText || '').replace(/\\s+/g, ' ').trim();
+      if (t.length >= 28 && t.length <= 600) break;
+      box = box.parentElement;
+    }
+    const lines = String(box.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+    const imgEl = box.querySelector('img') || a.querySelector('img');
+    let cover = String((imgEl && (imgEl.currentSrc || imgEl.src || imgEl.getAttribute('data-src'))) || '');
+    if (cover.startsWith('//')) cover = 'https:' + cover;
+    if (/alicdn\\.com/.test(cover)) {
+      cover = cover.split('?')[0];
+      const cm = cover.match(/^https?:\\/\\/[^\\s\\/]+\\/[^\\s]+?\\.(?:jpg|jpeg|png)/i);
+      if (cm) cover = cm[0];
+    } else cover = '';
+    const priceLine = lines.find(s => /[¥￥]\\s*\\d/.test(s)) || '';
+    const pm = priceLine.match(/(\\d+(?:\\.\\d+)?)/);
+    const salesLine = lines.find(s => /(\\d.*?(人付款|人收货|已售|人购买|销量))/.test(s)) || '';
+    const sm = salesLine.match(/(\\d+(?:\\.\\d+)?\\s*[万+]*\\s*(?:人付款|人收货|人购买|已售\\S*|销量\\S*))/);
+    const shopLine = lines.find(s => /旗舰店|专营店|专卖店|工厂店|原创|自制/.test(s) && s.length <= 24) || '';
+    let title = lines.filter(s => s.length >= 6 && s.length <= 120 && !/[¥￥]/.test(s) && !/人付款|人收货|旗舰店|专营店|回头客|官方正品|满\\d/.test(s))[0] || '';
+    if (!title && imgEl && imgEl.alt) title = imgEl.alt.trim();
+    const ex = out.get(iid) || {};
+    out.set(iid, {
+      itemId: iid,
+      title: title || ex.title || '',
+      shop: shopLine || ex.shop || '',
+      price: (ex.price || (pm && pm[1]) || ''),
+      sales: ex.sales || (sm && sm[1].replace(/\\s+/g, '')) || salesLine.slice(0, 16) || '',
+      cover: cover || ex.cover || '',
+      url: 'https://item.taobao.com/item.htm?id=' + iid
+    });
+  }
+  return [...out.values()];
+})()`;
+
+// 商品详情页抓主图（5张高清模特图）+ SKU颜色图（干净单品图）
+const DOM_DETAIL_JS = `(() => {
+  const cleanAl = (u) => {
+    let s = String(u || '').trim();
+    if (s.startsWith('//')) s = 'https:' + s;
+    s = s.replace(/^http:\\/\\//i, 'https://').split('?')[0];
+    const m = s.match(/^https?:\\/\\/[^\\s\\/]+\\/[^\\s]+?\\.(?:jpg|jpeg|png)/i);
+    return m ? m[0] : '';
+  };
+  const bad = /logo|icon|avatar|\\.gif|banner|sprite|loading|placeholder/i;
+  const large = [], thumbs = [];
+  for (const im of document.querySelectorAll('img')) {
+    const raw = im.currentSrc || im.src || im.getAttribute('data-src') || '';
+    if (!raw || !/alicdn\\.com/.test(raw) || bad.test(raw)) continue;
+    const r = im.getBoundingClientRect();
+    const u = cleanAl(raw);
+    if (!u) continue;
+    if (r.width >= 170 && r.height >= 170 && r.height <= r.width * 1.75 && r.top > -200 && r.top < 1600) large.push(u);
+    else if (r.width >= 35 && r.width <= 110 && r.top > -100 && r.top < 1600) thumbs.push(u);
+  }
+  const title = (document.querySelector('h1')?.innerText || document.title || '').replace(/[-—_](淘宝网|天猫).*$/i, '').replace(/-\\s*(taobao|tmall).*$/i, '').trim().slice(0, 80);
+  const bodyText = (document.body?.innerText || '').slice(0, 3000);
+  const priceM = bodyText.match(/[¥￥]\\s*(\\d+(?:\\.\\d+)?)/);
+  const salesM = bodyText.match(/(已售\\s*[\\d.]+\\s*[万+]*|[\\d.]+\\s*万?\\s*人付款)/);
+  const shopLink = [...document.querySelectorAll('a')].find(a => /shop\\d+|\\.taobao\\.com\\/shop|tmall\\.com\\/$/.test(a.href || '') && (a.innerText || '').trim().length >= 2 && (a.innerText || '').trim().length <= 24);
+  return { title, large: [...new Set(large)], thumbs: [...new Set(thumbs)], price: priceM ? priceM[1] : '', sales: salesM ? salesM[1].replace(/\\s+/g, '') : '', shopDom: shopLink ? shopLink.innerText.trim() : '', textHead: bodyText.replace(/\\s+/g, ' ').slice(0, 200) };
+})()`;
+
+function pickDetailFromBodies(bodies) {
+  const mainImgs = [], skuImgs = [], other = { title: '', shop: '', price: '', sales: '' };
+  const seenO = new Set();
+  const cleanArr = arr => arr.map(cleanAlImg).filter(u => u && !/\.gif$/i.test(u) && /alicdn\.com/.test(u));
+  function walk(node, depth, keyHint = '') {
+    if (!node || typeof node !== 'object' || depth > 14 || seenO.has(node)) return;
+    seenO.add(node);
+    if (Array.isArray(node)) {
+      // images 数组：元素全是 alicdn 图片字符串
+      if (node.length >= 3 && node.length <= 20 && node.every(x => typeof x === 'string' && /alicdn\.com|O1CN|^\/\/|^i\d\//.test(x))) {
+        const arr = cleanArr(node.map(x => String(x).startsWith('//') || String(x).startsWith('http') ? x : 'https://img.alicdn.com/imgextra/' + String(x).replace(/^\/+/, '')));
+        if (arr.length >= 3 && /images|imageList|pics|mainImages/i.test(keyHint) && mainImgs.length < arr.length) mainImgs.push(...arr);
+        else if (arr.length >= 3 && !mainImgs.length) mainImgs.push(...arr);
+      }
+      for (const x of node) walk(x, depth + 1, keyHint);
+      return;
+    }
+    // SKU 颜色图字段
+    for (const k of ['image', 'imgUrl', 'skuImage', 'skuImg']) {
+      const v = node[k];
+      if (typeof v === 'string' && /alicdn\.com|imgextra|^\/\/|^i\d\//.test(v)) {
+        const u = cleanAlImg(v.startsWith('//') || v.startsWith('http') ? v : 'https://img.alicdn.com/imgextra/' + v.replace(/^\/+/, ''));
+        if (u) skuImgs.push(u);
+      }
+    }
+    if (!other.title) {
+      const t = node.title || node.itemTitle || node.shortTitle;
+      if (typeof t === 'string' && t.length >= 4 && t.length < 100 && !/[<>]/.test(t)) other.title = t.trim();
+    }
+    if (!other.shop) {
+      const s = node.shopName || node.shopTitle || node.sellerNick || node.shop_name;
+      if (typeof s === 'string' && s.trim().length >= 2) other.shop = s.trim().slice(0, 40);
+    }
+    if (!other.price) {
+      const p = node.price || node.promotionPrice || node.zk_final_price || (node.priceText && typeof node.priceText === 'string' ? node.priceText : '');
+      const m = String(p || '').match(/\d+(?:\.\d+)?/);
+      if (m && Number(m[0]) >= 1 && Number(m[0]) < 100000) other.price = m[0];
+    }
+    for (const k of Object.keys(node)) {
+      if (k === '__proto__' || k === 'constructor') continue;
+      try { walk(node[k], depth + 1, k); } catch {}
+    }
+  }
+  for (const b of bodies) {
+    try { walk(JSON.parse(b.body), 0); } catch {}
+  }
+  return { mainImgs: [...new Set(mainImgs)], skuImgs: [...new Set(skuImgs)], ...other };
+}
+
 export async function registerTaobaoStoreModule(router, ctx) {
-  let tbTabId = '';
   let chain = Promise.resolve();
   const enqueue = fn => { const p = chain.then(fn, fn); chain = p.then(() => {}, () => {}); return p; };
+  let lastSearchAt = 0;
+  const SEARCH_GAP_MS = 7000; // 淘宝搜索防频繁保底间隔
+
+  async function isLoggedIn() {
+    const t = await findTbTab();
+    const c = new CdpSession(t.webSocketDebuggerUrl);
+    await c.ready;
+    try {
+      const ck = await c.send('Network.getAllCookies');
+      const names = new Set((ck.cookies || []).filter(x => /taobao\.com|tmall\.com$/.test(x.domain || '')).map(x => x.name));
+      return names.has('sgcookie') || names.has('lgc') || names.has('tracknick');
+    } finally { c.close(); }
+  }
 
   async function findTbTab() {
     const list = await cdpHttp('/json/list');
     const pages = list.filter(t => t.type === 'page');
-    let t = tbTabId ? pages.find(x => x.id === tbTabId) : null;
+    const savedId = globalThis.__iphonieTbTabId || '';
+    let t = savedId ? pages.find(x => x.id === savedId) : null;
     if (!t) {
-      // 只接管我们自己打开过的淘宝登录/搜索标签页（url 带明确标记），避免碰用户其他标签
-      t = pages.find(x => /login\.taobao\.com/.test(x.url || '') || /s\.taobao\.com\/search/.test(x.url || ''));
-      if (t) tbTabId = t.id;
+      t = pages.find(x => /login\.taobao\.com|s\.taobao\.com\/search|item\.taobao\.com|detail\.tmall\.com\/item/.test(x.url || ''));
     }
     if (!t) {
       t = await cdpHttp('/json/new?about:blank', 'PUT');
-      tbTabId = t.id;
     }
+    globalThis.__iphonieTbTabId = t.id;
     return t;
   }
 
@@ -103,32 +303,202 @@ export async function registerTaobaoStoreModule(router, ctx) {
     return { cdp, tab: t };
   }
 
-  async function getTbCookieFlags() {
-    const t = await findTbTab();
-    const c = new CdpSession(t.webSocketDebuggerUrl);
-    await c.ready;
+  // 导航并收集 mtop 接口响应体
+  async function navCollect(cdp, url, { apiFilter, readyJs, timeoutMs = 13000, scrolls = 1 } = {}) {
+    const bodies = [];
+    const reqMap = new Map();
+    const onReq = p => { if (p?.request?.url && /mtop|h5api\.m\.taobao\.com/.test(p.request.url)) reqMap.set(p.requestId, p.request.url); };
+    const onFin = p => {
+      const u = reqMap.get(p.requestId);
+      if (!u) return;
+      reqMap.delete(p.requestId);
+      if (!apiFilter.test(u)) return;
+      if (bodies.length >= 10) return;
+      cdp.send('Network.getResponseBody', { requestId: p.requestId }).then(rb => {
+        if (rb && rb.body && rb.body.length > 100 && rb.body.length < 6000000) bodies.push({ url: u, body: rb.body });
+      }).catch(() => {});
+    };
+    cdp.on('Network.requestWillBeSent', onReq);
+    cdp.on('Network.loadingFinished', onFin);
+    await cdpHttp('/json/activate/' + globalThis.__iphonieTbTabId).catch(() => {});
+    await cdp.send('Page.navigate', { url });
+    const t0 = Date.now();
+    let lastReady = '';
+    while (Date.now() - t0 < timeoutMs) {
+      await sleep(800);
+      const r = await cdp.evaluate(readyJs).catch(() => null);
+      if (r && r.ok) { lastReady = 'ready'; break; }
+      lastReady = r ? (r.state || 'wait') : 'err';
+    }
+    await sleep(1600);
+    for (let s = 0; s < scrolls; s++) {
+      await cdp.evaluate('window.scrollTo(0, (document.documentElement.scrollHeight || 2000) * 0.7)').catch(() => '');
+      await sleep(1800);
+    }
+    await sleep(600);
+    return { bodies, lastReady, elapsedMs: Date.now() - t0 };
+  }
+
+  async function releaseTab() {
     try {
-      const ck = await c.send('Network.getAllCookies');
-      const names = new Set((ck.cookies || []).filter(x => /taobao\.com|tmall\.com$/.test(x.domain || '')).map(x => x.name));
+      const list = await cdpHttp('/json/list');
+      const t = list.find(x => x.id === globalThis.__iphonieTbTabId);
+      if (t) {
+        const c = new CdpSession(t.webSocketDebuggerUrl);
+        await c.ready;
+        await c.send('Page.navigate', { url: 'about:blank' }, 10000).catch(() => {});
+        c.close();
+      }
+    } catch {}
+  }
+
+  async function doSearch({ keyword, cat = '', channel = 'taobao', sort = 'sale-desc', maxItems = 44, scrolls = 1, extraChannels = [] }) {
+    const kwClean = cleanTbKeyword(keyword || '连衣裙 女') || '连衣裙 女';
+    const finalKw = (channel === 'taobao' && !/女|裙|毛衣|大衣|针织|衬衫|卫衣|风衣|裤/.test(kwClean)) ? kwClean + ' 女' : kwClean;
+    const sortKey = ['sale-desc', '_coeff', 'price-asc', 'price-desc'].includes(sort) ? sort : 'sale-desc';
+    const searchUrl = `https://s.taobao.com/search?q=${encodeURIComponent(finalKw)}&sort=${encodeURIComponent(sortKey)}`;
+
+    const gap = Date.now() - lastSearchAt;
+    if (gap < SEARCH_GAP_MS) await sleep(SEARCH_GAP_MS - gap);
+    lastSearchAt = Date.now();
+
+    let rawList = [], pageState = {}, mtopCount = 0;
+    try {
+      const { cdp } = await openTbCdp();
+      try {
+        const readyJs = `(() => {
+          const t = (document.body && document.body.innerText || '').slice(0, 600);
+          const links = [...document.querySelectorAll('a')].filter(a => /item\\.htm|[?&]id=\\d{8,14}/.test(a.href || '')).length;
+          if (location.hostname.indexOf('login.taobao.com') >= 0) return {ok:false, state:'needLogin'};
+          if (/安全验证|拖动滑块|按住滑块/.test(t) && links < 4) return {ok:false, state:'captcha'};
+          return {ok: links >= 8, state: 'links=' + links};
+        })()`;
+        const r = await navCollect(cdp, searchUrl, { apiFilter: /mtop\.(relationrecommend|taobao\.search|recommend|shop)/i, readyJs, timeoutMs: 14000, scrolls });
+        mtopCount = r.bodies.length;
+        pageState = await cdp.evaluate(`(() => {
+          const u = location.href, t = (document.body?.innerText || '').slice(0, 500);
+          return { url: u, title: document.title, needLogin: u.indexOf('login.taobao.com') >= 0, captcha: /安全验证|拖动滑块|按住滑块/.test(t), textHead: t.replace(/\\s+/g, ' ').slice(0, 120) };
+        })()`).catch(() => ({ url: '', textHead: '' }));
+        if (pageState.needLogin) {
+          return { ok: false, needLogin: true, error: '淘宝还没登录或登录已过期，请重新扫码登录' };
+        }
+        if (pageState.captcha) {
+          return { ok: false, captcha: true, rateLimited: true, error: '淘宝弹出了滑块验证，需要到服务器浏览器窗口滑一下' };
+        }
+        const mtopItems = [];
+        for (const b of r.bodies) {
+          try { mtopItems.push(...walkProducts(JSON.parse(b.body))); } catch {}
+        }
+        const domItems = await cdp.evaluate(DOM_SEARCH_JS).catch(() => []) || [];
+        const mtopMap = new Map(mtopItems.map(x => [x.itemId, x]));
+        const seen = new Set();
+        // DOM 顺序为主（对应销量排序顺序），用 mtop 补齐字段；DOM 没抓到的 mtop 商品排后面
+        const orderedIds = [...domItems.map(x => x.itemId), ...mtopItems.map(x => x.itemId)];
+        for (const iid of orderedIds) {
+          if (seen.has(iid)) continue;
+          seen.add(iid);
+          const m = mtopMap.get(iid) || {}, d = domItems.find(x => x.itemId === iid) || {};
+          const cover = m.cover || d.cover || '';
+          if (!cover) continue;
+          rawList.push({
+            id: 'tb_' + iid,
+            platform: 'taobao',
+            itemId: iid,
+            url: m.url || d.url || `https://item.taobao.com/item.htm?id=${iid}`,
+            itemUrl: m.url || d.url || `https://item.taobao.com/item.htm?id=${iid}`,
+            title: m.title || d.title || '淘宝商品',
+            shop: m.shop || d.shop || '',
+            author: m.shop || d.shop || '',
+            likes: m.sales || d.sales || '',
+            price: m.price || d.price || '',
+            sales: m.sales || d.sales || '',
+            cover,
+            images: [cover],
+            noteLoaded: false,
+            desc: '',
+            shopUrl: '',
+          });
+          if (rawList.length >= Math.min(60, Math.max(8, maxItems))) break;
+        }
+      } finally { cdp.close(); }
+    } finally {
+      await releaseTab();
+    }
+
+    const bridge = globalThis.__iphonieStoreBridge;
+    let merged = { added: 0, touched: [], total: 0 }, matched = [];
+    if (bridge && rawList.length) {
+      const extra = new Set(extraChannels);
+      // 按渠道决定打标：taobao 热店频道；trend 当季流行；普通分类只挂 cats + tb 标记（也进淘宝热店）
+      const optChannel = channel === 'trend' ? 'trend' : 'taobao';
+      const list = rawList.map(x => {
+        const chs = new Set(['tb', ...extra]);
+        if (channel === 'trend') chs.add('trend');
+        else chs.add('taobao');
+        x.channels = [...chs];
+        x.cats = cat ? [cat] : [];
+        return x;
+      });
+      const mr = await bridge.addItems(list, cat, { channel: optChannel });
+      merged = { added: mr.added, total: mr.total };
+      const allList = await bridge.list();
+      const wantIds = new Set(rawList.map(x => x.id));
+      matched = allList.filter(x => wantIds.has(x.id)).slice(0, maxItems);
+    }
+
+    return {
+      ok: true, keyword: kwClean, searchUrl, found: rawList.length, added: merged.added, total: merged.total,
+      matched, touched: matched, captcha: false, rateLimited: false, source: 'taobao', mtopBodies: mtopCount,
+    };
+  }
+
+  async function doFetchItem({ id, url = '' }) {
+    const iid = String(id || '').replace(/^tb_/, '') || extractItemIdFromUrl(url);
+    if (!/^\d{8,14}$/.test(iid)) return { ok: false, error: '商品编号无效' };
+    const target = url && /taobao\.com|tmall\.com/i.test(url) ? url : `https://item.taobao.com/item.htm?id=${iid}`;
+    const { cdp } = await openTbCdp();
+    let detail = null, bodiesInfo = { mainImgs: [], skuImgs: [] }, pageInfo = {};
+    try {
+      const readyJs = `(() => {
+        const u = location.href, t = (document.body?.innerText || '').slice(0, 600);
+        if (u.indexOf('login.taobao.com') >= 0) return {ok:false, state:'needLogin'};
+        const n = [...document.querySelectorAll('img')].filter(im => /alicdn\\.com/.test(im.src || '') && im.getBoundingClientRect().width >= 170).length;
+        if (/安全验证|拖动滑块/.test(t) && n === 0) return {ok:false, state:'captcha'};
+        return {ok: n >= 2 || t.length > 1500, state: 'n=' + n};
+      })()`;
+      const r = await navCollect(cdp, target, { apiFilter: /mtop\.taobao\.(pcdetail|detail)/i, readyJs, timeoutMs: 12000, scrolls: 0 });
+      pageInfo = await cdp.evaluate('({url: location.href, needLogin: location.href.indexOf("login.taobao.com") >= 0})').catch(() => ({}));
+      if (pageInfo.needLogin) return { ok: false, needLogin: true, error: '淘宝登录已失效，需要重新扫码' };
+      detail = await cdp.evaluate(DOM_DETAIL_JS).catch(() => null);
+      bodiesInfo = pickDetailFromBodies(r.bodies);
+      const images = [...new Set([...(bodiesInfo.mainImgs || []), ...(detail?.large || []), ...(detail?.thumbs || []), ...(bodiesInfo.skuImgs || [])])].slice(0, 14);
       return {
-        hasCookie2: names.has('cookie2'),
-        hasSgcookie: names.has('sgcookie'),
-        hasTracknick: names.has('tracknick'),
-        hasLgc: names.has('lgc'),
-        names: [...names]
+        ok: images.length > 0,
+        images,
+        mainCount: (bodiesInfo.mainImgs?.length || detail?.large?.length || 0),
+        skuCount: bodiesInfo.skuImgs?.length || 0,
+        title: bodiesInfo.title || detail?.title || '',
+        shop: bodiesInfo.shop || detail?.shopDom || '',
+        price: bodiesInfo.price || detail?.price || '',
+        sales: detail?.sales || bodiesInfo.sales || '',
+        itemUrl: target,
+        url: pageInfo.url || target,
       };
-    } finally { c.close(); }
+    } finally {
+      cdp.close();
+      await releaseTab();
+    }
   }
 
   router.get('/status', async ({ json }) => {
     try {
-      const ck = await getTbCookieFlags();
       const { cdp, tab } = await openTbCdp();
       let page = {};
       try {
         page = await cdp.evaluate('({url: location.href, title: document.title, hasLoginBtn: (document.body?.innerText||"").indexOf("亲，请登录")>=0})').catch(e => ({ err: String(e.message || e) }));
       } finally { cdp.close(); }
-      json({ ok: true, tabId: tab.id, ...page, cookies: ck, freeMemGB: freeMemGB() });
+      const loggedIn = await isLoggedIn().catch(() => false);
+      json({ ok: true, tabId: tab.id, loggedIn, ...page, freeMemGB: freeMemGB() });
     } catch (e) {
       json({ ok: false, error: String(e.message || e), hint: '确保服务器浏览器（9333 端口）正在运行' }, 500);
     }
@@ -139,12 +509,10 @@ export async function registerTaobaoStoreModule(router, ctx) {
       const r = await enqueue(async () => {
         const { cdp, tab } = await openTbCdp();
         try {
-          await cdp.send('Page.bringToFront').catch(() => {});
-          try { await cdpHttp('/json/activate/' + tab.id); } catch {}
-          const target = 'https://login.taobao.com/havanaone/login/login.htm?bizName=taobao&redirectURL=' + encodeURIComponent('https://s.taobao.com/search?q=%E8%BF%9E%E8%A1%A3%E8%A3%99%20%E5%A5%B3');
+          await cdpHttp('/json/activate/' + tab.id).catch(() => {});
+          const target = 'https://login.taobao.com/havanaone/login/login.htm?bizName=taobao&redirectURL=' + encodeURIComponent('https://s.taobao.com/search?q=%E8%BF%9E%E8%A1%A3%E8%A3%99%20%E5%A5%B3&sort=sale-desc');
           await cdp.send('Page.navigate', { url: target });
           await sleep(5000);
-          // 点一下「扫码登录」标签以防默认停在密码登录
           await cdp.evaluate(`(() => {
             const els = [...document.querySelectorAll('a, span, div')].filter(e => (e.innerText||'').trim() === '扫码登录' && e.offsetParent);
             if (els.length) { els[0].click(); return 'clicked qr tab'; }
@@ -152,7 +520,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
           })()`).catch(() => '');
           await sleep(1500);
           const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-          const info = await cdp.evaluate('({url: location.href, title: document.title, hasQrImg: !!document.querySelector("img[src*=qr], img[class*=qr], canvas")})').catch(() => ({}));
+          const info = await cdp.evaluate('({url: location.href, title: document.title})').catch(() => ({}));
           return { ...info, jpegBase64: shot.data };
         } finally { cdp.close(); }
       });
@@ -177,7 +545,6 @@ export async function registerTaobaoStoreModule(router, ctx) {
     }
   });
 
-
   router.get('/qr-image', async ({ json }) => {
     try {
       const { cdp } = await openTbCdp();
@@ -199,6 +566,43 @@ export async function registerTaobaoStoreModule(router, ctx) {
     }
   });
 
+  router.post('/search', async ({ readJson, json }) => {
+    const b = await readJson(65536).catch(() => ({}));
+    try {
+      const r = await enqueue(() => doSearch({
+        keyword: b.keyword || '连衣裙 女', cat: String(b.cat || ''), channel: String(b.channel || 'taobao'),
+        sort: String(b.sort || 'sale-desc'), maxItems: Math.min(60, Math.max(8, Number(b.maxItems) || 44)),
+        scrolls: Math.min(2, Math.max(0, Number(b.scrolls ?? 1))), extraChannels: Array.isArray(b.extraChannels) ? b.extraChannels : [],
+      }));
+      json(r, r.ok ? 200 : 502);
+    } catch (e) {
+      json({ ok: false, error: String(e?.message || e) }, 500);
+    }
+  });
+
+  router.post('/item', async ({ readJson, json }) => {
+    const b = await readJson(65536).catch(() => ({}));
+    try {
+      const out = await enqueue(() => doFetchItem({ id: String(b.id || b.itemId || ''), url: String(b.url || '') }));
+      if (out.ok && globalThis.__iphonieStoreBridge) {
+        const poolId = String(b.id || '').startsWith('tb_') ? String(b.id) : 'tb_' + (out.itemUrl ? extractItemIdFromUrl(out.itemUrl) : String(b.id || b.itemId || ''));
+        const known = (await globalThis.__iphonieStoreBridge.list()).find(x => x.id === poolId);
+        if (known) {
+          await globalThis.__iphonieStoreBridge.patch(poolId, {
+            images: out.images, noteLoaded: true,
+            ...(out.title ? { title: out.title.slice(0, 80) } : {}),
+            ...(out.shop ? { shop: out.shop, author: out.shop } : {}),
+            ...(out.price ? { price: out.price } : {}),
+            ...(out.sales ? { sales: out.sales, likes: out.sales } : {}),
+          });
+        }
+      }
+      json(out, out.ok || out.needLogin ? 200 : 502);
+    } catch (e) {
+      json({ ok: false, error: String(e?.message || e) }, 500);
+    }
+  });
+
   router.post('/eval', async ({ readJson, json }) => {
     const b = await readJson(65536).catch(() => ({}));
     const expr = String(b.expr || '');
@@ -207,7 +611,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
       const { cdp } = await openTbCdp();
       try {
         const u = await cdp.evaluate('location.hostname').catch(() => '');
-        if (!/(^|[.])taobao[.]com$|(^|[.])tmall[.]com$/i.test(String(u))) {
+        if (u && !/(^|[.])taobao[.]com$|(^|[.])tmall[.]com$/i.test(String(u)) && u !== 'about:blank') {
           return json({ ok: false, error: '当前淘宝标签页不在淘宝域名下：' + u }, 400);
         }
         const v = await cdp.evaluate(expr, Number(b.timeoutMs) || 30000);
@@ -218,5 +622,11 @@ export async function registerTaobaoStoreModule(router, ctx) {
     }
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.1.0', mountPath: 'taobao-store', capabilities: ['taobao-store'] };
+  globalThis.__iphonieTbBridge = Object.assign(globalThis.__iphonieTbBridge || {}, {
+    isLoggedIn,
+    search: doSearch,
+    fetchItem: doFetchItem,
+  });
+
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.2.0', mountPath: 'taobao-store', capabilities: ['taobao-store'] };
 }

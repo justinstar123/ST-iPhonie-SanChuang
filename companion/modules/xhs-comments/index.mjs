@@ -1306,37 +1306,46 @@ export async function registerXhsCommentsModule(router, ctx) {
     for (const raw of harvested || []) {
       if (!raw || !raw.id) continue;
       const guessedCats = guessCatsFromTitle(raw.title);
-      const catsToAdd = [...new Set([validCat, ...guessedCats].filter(Boolean))];
-      const shop = extractShop(raw.title || '');
+      const rawCats = Array.isArray(raw.cats) ? raw.cats.filter(Boolean) : [];
+      const catsToAdd = [...new Set([validCat, ...rawCats, ...guessedCats].filter(Boolean))].slice(0, 3);
+      const shop = String(raw.shop || '').trim() || extractShop(raw.title || '');
+      const extraChs = Array.isArray(raw.channels) ? raw.channels.filter(Boolean) : [];
+      const isTb = raw.platform === 'taobao' || String(raw.id).startsWith('tb_');
+      const wantedChs = [...new Set([channel, ...extraChs, ...((shop || isTb) ? ['taobao'] : []), ...(isTb ? ['tb'] : [])])];
       if (map.has(raw.id)) {
         const ex = map.get(raw.id);
         let changed = false;
         const chs = Array.isArray(ex.channels) ? ex.channels : ['xhs'];
-        if (!chs.includes(channel)) { chs.push(channel); changed = true; }
+        for (const c of wantedChs) if (!chs.includes(c)) { chs.push(c); changed = true; }
         ex.channels = chs;
         ex.cats = Array.isArray(ex.cats) ? ex.cats : [];
         for (const cid of catsToAdd) if (!ex.cats.includes(cid)) { ex.cats.push(cid); changed = true; }
         if (!ex.shop && shop) { ex.shop = shop; changed = true; }
-        if (shop && !chs.includes('taobao')) { chs.push('taobao'); changed = true; }
         if (ex.noteLoaded && !ex.shop && ex.desc) {
           const s2 = extractShop(`${ex.title} ${ex.desc}`);
           if (s2) { ex.shop = s2; changed = true; }
           if (s2 && !chs.includes('taobao')) { chs.push('taobao'); changed = true; }
         }
         if (!ex.title || ex.title === '穿搭分享') { if (raw.title) { ex.title = raw.title; changed = true; } }
+        for (const k of ['price', 'sales', 'itemUrl']) if (!ex[k] && raw[k]) { ex[k] = raw[k]; changed = true; }
         if (changed) touched.push(ex);
         continue;
       }
       const ck = coverKey(raw.cover);
       if (ck && coverSet.has(ck)) continue;
       if (ck) coverSet.add(ck);
-      const channels = [channel];
-      if (shop && !channels.includes('taobao')) channels.push('taobao');
+      const images = Array.isArray(raw.images) && raw.images.length ? raw.images : (raw.cover ? [raw.cover] : []);
       const item = {
-        id: raw.id, url: raw.url, title: raw.title || '穿搭分享', author: raw.author || '', likes: raw.likes || '',
-        cover: raw.cover, images: raw.cover ? [raw.cover] : [], noteLoaded: false,
-        desc: '', cats: catsToAdd, channels, shop, addedAt: Date.now(),
+        id: raw.id, url: raw.url, title: raw.title || '穿搭分享', author: raw.author || shop || '', likes: raw.likes || '',
+        cover: raw.cover, images, noteLoaded: Boolean(raw.noteLoaded),
+        desc: raw.desc || '', cats: catsToAdd, channels: wantedChs, shop, addedAt: Date.now(),
       };
+      if (isTb) {
+        item.platform = 'taobao';
+        item.price = raw.price || '';
+        item.sales = raw.sales || '';
+        item.itemUrl = raw.itemUrl || raw.url || '';
+      }
       poolCache.items.unshift(item);
       map.set(item.id, item);
       added++;
@@ -1345,6 +1354,27 @@ export async function registerXhsCommentsModule(router, ctx) {
     if (poolCache.items.length > STORE_MAX) poolCache.items.length = STORE_MAX;
     return { added, touched };
   }
+
+  // 暴露给淘宝模块的共享图池入口（全部经过同一个内存池与落盘定时器，杜绝两边各写各的互相覆盖）
+  globalThis.__iphonieStoreBridge = Object.assign(globalThis.__iphonieStoreBridge || {}, {
+    async list() { await loadStorePool(); return poolCache.items; },
+    async addItems(list, cat = '', opts = {}) { await loadStorePool(); const r = mergeStoreItems(list, cat, opts); scheduleSavePool(); return { ...r, total: poolCache.items.length }; },
+    async patch(id, patchObj) {
+      await loadStorePool();
+      const it = poolCache.items.find(x => x.id === id);
+      if (it && patchObj && typeof patchObj === 'object') { Object.assign(it, patchObj); scheduleSavePool(); return it; }
+      return null;
+    },
+    async cleanIds(ids = []) {
+      await loadStorePool();
+      const set = new Set(ids);
+      const before = poolCache.items.length;
+      poolCache.items = poolCache.items.filter(x => !set.has(x.id));
+      const removed = before - poolCache.items.length;
+      if (removed) scheduleSavePool();
+      return { removed, total: poolCache.items.length };
+    },
+  });
 
   router.get('/store-items', async ({ json }) => {
     await loadStorePool();
@@ -1359,6 +1389,16 @@ export async function registerXhsCommentsModule(router, ctx) {
     const sort = ['general', 'popularity_descending', 'time_descending'].includes(body.sort) ? body.sort : 'general';
     const scrolls = Math.min(4, Math.max(0, Number(body.scrolls) || 1));
     await loadStorePool();
+    const source = String(body.source || '');
+    if (channel === 'taobao' || source === 'taobao') {
+      if (!globalThis.__iphonieTbBridge) return json({ ok: false, error: '淘宝抓款模块还没加载，请稍后再试' }, 503);
+      try {
+        const tbOut = await globalThis.__iphonieTbBridge.search({ keyword, cat, channel: channel === 'trend' ? 'trend' : (channel === 'taobao' ? 'taobao' : 'cat'), sort: 'sale-desc', maxItems: 44, scrolls: Math.min(2, scrolls) });
+        return json(tbOut, tbOut.ok ? 200 : 502);
+      } catch (e) {
+        return json({ ok: false, error: String(e?.message || e) }, 500);
+      }
+    }
     const nowMs = Date.now();
     if (nowMs < storeRateLimitUntil) {
       return json({ ok: true, keyword, found: 0, added: 0, total: poolCache.items.length, matched: [], touched: [], captcha: false, rateLimited: true, cooldownSec: Math.ceil((storeRateLimitUntil - nowMs) / 1000) });
@@ -1434,6 +1474,24 @@ export async function registerXhsCommentsModule(router, ctx) {
     if (known && known.noteLoaded && Array.isArray(known.images) && known.images.length) {
       return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images, shop: known.shop || '', channels: Array.isArray(known.channels) ? known.channels : ['xhs'] });
     }
+    if (known?.platform === 'taobao' || id.startsWith('tb_') || /taobao\.com|tmall\.com/i.test(inputUrl)) {
+      if (!globalThis.__iphonieTbBridge) return json({ ok: false, error: '淘宝抓图模块还没加载' }, 503);
+      try {
+        const out = await globalThis.__iphonieTbBridge.fetchItem({ id, url: inputUrl || known?.itemUrl || known?.url || '' });
+        if (!out || !out.ok || !Array.isArray(out.images) || !out.images.length) {
+          return json({ ok: false, error: out?.error || '淘宝高清图暂未取到，稍后再点试试' }, out?.needLogin ? 401 : 502);
+        }
+        const patch = { images: out.images, noteLoaded: true, itemUrl: out.itemUrl || known?.itemUrl || '' };
+        if (out.title) patch.title = out.title.slice(0, 80);
+        if (out.shop) { patch.shop = out.shop; patch.author = out.shop; }
+        if (out.price) patch.price = out.price;
+        if (out.sales) { patch.sales = out.sales; patch.likes = out.sales; }
+        const updated = globalThis.__iphonieStoreBridge ? (await globalThis.__iphonieStoreBridge.patch(id, patch) || patch) : patch;
+        return json({ ok: true, cached: false, id, title: updated.title || '', desc: '', author: updated.shop || '', shop: updated.shop || '', price: updated.price || '', sales: updated.sales || '', itemUrl: updated.itemUrl || '', images: updated.images, channels: updated.channels || ['taobao', 'tb'], found: true });
+      } catch (e) {
+        return json({ ok: false, error: String(e?.message || e) }, 500);
+      }
+    }
     const targetUrl = inputUrl || known?.url || '';
     let parsedUrl = null;
     try { parsedUrl = new URL(targetUrl); } catch {}
@@ -1487,138 +1545,17 @@ export async function registerXhsCommentsModule(router, ctx) {
 
 
 
-  // 临时探测路由：测试淘宝/天猫直抓可行性（Node mtop 接口 + 独立新标签页，不碰小红书标签页）
-  router.post('/tb-probe', async ({ readJson, json }) => {
-    const body = await readJson(32768).catch(() => ({}));
-    const mode = String(body.mode || 'all');
-    const out = {};
-    // 1) CDP 查看淘宝相关 cookie 是否存在登录字段（只返回布尔）
-    try {
-      const { target } = await getPageWsUrl(false);
-      const c0 = new CdpSession(target.webSocketDebuggerUrl);
-      await c0.ready;
-      const ck = await c0.send('Network.getAllCookies');
-      c0.close();
-      const tck = (ck.cookies || []).filter(c => /taobao|tmall|alibaba|alicdn/.test(c.domain || ''));
-      const names = new Set(tck.map(c => c.name));
-      out.cookies = { count: tck.length, hasCookie2: names.has('cookie2'), hasSgcookie: names.has('sgcookie'), hasTbToken: names.has('_tb_token_'), sampleNames: [...names].slice(0, 30) };
-    } catch (e) { out.cookiesErr = String(e.message || e); }
-
-    // 2) Node 直连 mtop H5 接口（带 _m_h5_tk 签名）
-    if (mode === 'all' || mode === 'mtop') {
-      const crypto = (await import('node:crypto')).default;
-      const appKey = '12574478';
-      async function mtop(api, v, dataObj, extra = {}) {
-        const dataStr = JSON.stringify(dataObj);
-        const mkUrl = (sign) => {
-          const t = String(Date.now());
-          const u = new URL(`https://h5api.m.taobao.com/h5/${api.toLowerCase()}/${v}/`);
-          u.searchParams.set('jsv', '2.7.4'); u.searchParams.set('appKey', appKey);
-          u.searchParams.set('t', t); u.searchParams.set('sign', sign);
-          u.searchParams.set('api', api); u.searchParams.set('v', v);
-          u.searchParams.set('dataType', 'json'); u.searchParams.set('type', 'originaljson');
-          if (extra.ecode !== undefined) u.searchParams.set('ecode', String(extra.ecode));
-          if (extra.mtopid) u.searchParams.set('type', 'originaljson');
-          u.searchParams.set('data', dataStr);
-          return { u: u.toString(), t };
-        };
-        const headers = {
-          'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-          'Referer': 'https://h5.m.taobao.com/',
-          'Origin': 'https://h5.m.taobao.com'
-        };
-        // 第一次请求拿 _m_h5_tk
-        const r0 = await fetch(mkUrl('0').u, { headers });
-        const sc = r0.headers.getSetCookie ? r0.headers.getSetCookie() : [];
-        let mhk = '';
-        for (const c of sc) { const m = c.match(/_m_h5_tk=([^;]+)/); if (m) mhk = m[1]; }
-        const token = mhk.split('_')[0] || '';
-        const hash = (t) => crypto.createHash('md5').update(`${token}&${t}&${appKey}&${dataStr}`).digest('hex');
-        // 用拿到的 token 重新签名（t 必须一致）
-        const t2 = String(Date.now());
-        const u2 = mkUrl(hash(t2)).u.replace(/t=\d+/, `t=${t2}`);
-        const r2 = await fetch(u2, { headers: { ...headers, ...(mhk ? { Cookie: `_m_h5_tk=${mhk}` } : {}) } });
-        const txt = await r2.text();
-        return { http: r2.status, retHead: txt.slice(0, 1400), len: txt.length };
-      }
-      out.mtop = {};
-      try {
-        out.mtop.detailH5 = await mtop('mtop.taobao.pcdetail.data.get', '1.0', { id: '1002175343927' });
-      } catch (e) { out.mtop.detailH5Err = String(e.message || e); }
-      try {
-        out.mtop.detailOld = await mtop('mtop.taobao.detail.getdetail', '6.0', { itemNumId: '1002175343927' });
-      } catch (e) { out.mtop.detailOldErr = String(e.message || e); }
-    }
-
-    // 3) 独立新标签页测试页面（不碰小红书标签页，测完关闭）
-    if (mode === 'all' || mode === 'pages') {
-      const urls = Array.isArray(body.urls) && body.urls.length ? body.urls.slice(0, 3) : [
-        'https://detail.tmall.com/item.htm?id=1002175343927',
-        'https://clothing.taobao.com/topic/yurongfu_20/71d40ba2c7a3f56529805807d818805c.html',
-        'https://s.taobao.com/search?q=%E8%BF%9E%E8%A1%A3%E8%A3%99%20%E5%A5%B3&sort=sale-desc'
-      ];
-      out.pages = [];
-      for (const url of urls) {
-        let tid = '';
-        const mtopCalls = [];
-        try {
-          const t = await cdpHttp('/json/new?about:blank', 'PUT');
-          tid = t.id;
-          const cdp = new CdpSession(t.webSocketDebuggerUrl);
-          await cdp.ready;
-          await cdp.send('Page.enable');
-          await cdp.send('Network.enable');
-          await cdp.send('Runtime.enable');
-          await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
-          const pending = new Map();
-          // CdpSession 是否支持事件监听？用属性兜底
-          cdp.on('Network.requestWillBeSent', (p2) => {
-            const u = p2?.request?.url || '';
-            if (/mtop|h5api/.test(u)) pending.set(p2.requestId, u);
-          });
-          cdp.on('Network.loadingFinished', (p2) => {
-            const rid = p2.requestId;
-            if (pending.has(rid)) {
-              const u = pending.get(rid); pending.delete(rid);
-              cdp.send('Network.getResponseBody', { requestId: rid }).then(rb => {
-                if (mtopCalls.length < 12) mtopCalls.push({ url: u.slice(0, 200), body: String(rb?.body || '').slice(0, 700) });
-              }).catch(() => {});
-            }
-          });
-          try { await cdp.send('Page.bringToFront'); } catch {}
-          await cdp.send('Page.navigate', { url });
-          await sleep(Number(body.waitMs) || 11000);
-          const info = await cdp.evaluate(`(() => {
-            const txt = (document.body?.innerText || '').replace(/\\s+/g, ' ');
-            const links = [...document.querySelectorAll('a')].map(a => a.href).filter(h => /item\\.htm|detail\\.tmall|id=\\d{10,}/.test(h));
-            const imgs = [...document.querySelectorAll('img')].map(i => i.src || i.getAttribute('data-src') || i.getAttribute('data-ks-lazyload') || '').filter(s => /alicdn/.test(s) && !/\\.gif|icon|logo/i.test(s));
-            const st = window.__INITIAL_STATE__ ? Object.keys(window.__INITIAL_STATE__) : null;
-            return {
-              url: location.href, title: document.title, textHead: txt.slice(0, 450),
-              itemLinkCount: links.length, itemLinks: [...new Set(links)].slice(0, 10),
-              imgCount: imgs.length, imgs: [...new Set(imgs)].slice(0, 12),
-              hasLoginIframe: !!document.querySelector('iframe[src*="login"]'),
-              gpageKeys: window.g_page_config ? Object.keys(window.g_page_config) : null,
-              initKeys: window.__INIT_DATA__ ? Object.keys(window.__INIT_DATA__).slice(0,10) : null,
-              bodyLen: txt.length
-            };
-          })()`).catch(e => ({ err: String(e.message || e) }));
-          out.pages.push({ ...info, mtopCalls });
-          cdp.close();
-        } catch (e) {
-          out.pages.push({ url, fatal: String(e.message || e), mtopCalls });
-        } finally {
-          if (tid) { try { await cdpHttp('/json/close/' + tid); } catch {} }
-        }
-      }
-      // 恢复激活小红书标签页（只激活不导航，不触发小红书搜索）
-      try { const { target } = await getPageWsUrl(false); await cdpHttp('/json/activate/' + target.id); } catch {}
-      try {
-        const list = await cdpHttp('/json/list');
-        out.afterTabs = list.filter(x => x.type === 'page').map(x => ({ id: x.id.slice(0, 6), url: (x.url || '').slice(0, 60) }));
-      } catch {}
-    }
-    json({ ok: true, ...out });
+  // 清理图池里确认不要的条目（body.ids = [id,...]）
+  router.post('/store-clean', async ({ readJson, json }) => {
+    const body = await readJson(1048576).catch(() => ({}));
+    const ids = Array.isArray(body.ids) ? body.ids.map(x => String(x)).filter(Boolean).slice(0, 5000) : [];
+    if (!ids.length) return json({ ok: false, error: '缺少 ids' }, 400);
+    await loadStorePool();
+    const set = new Set(ids);
+    const before = poolCache.items.length;
+    poolCache.items = poolCache.items.filter(x => !set.has(x.id));
+    scheduleSavePool();
+    json({ ok: true, removed: before - poolCache.items.length, total: poolCache.items.length });
   });
 
   router.post('/stop', async ({ json }) => {
@@ -1639,7 +1576,7 @@ export async function registerXhsCommentsModule(router, ctx) {
   return {
     id: 'xhs-comments',
     name: '小红书服装店图库',
-    version: '0.2.0',
+    version: '0.2.1',
     capabilities: ['xhs-comments', 'xhs-store'],
     dispose() { /* keep browser alive across module hot-reloads */ },
   };
