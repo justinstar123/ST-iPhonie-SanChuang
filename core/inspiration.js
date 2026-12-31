@@ -543,15 +543,15 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
   const s = String(text || '');
   const has = (...words) => words.some(w => s.includes(w));
   const styleMatch =
-    has('洛丽塔', 'lolita', 'Lolita') ? '洛丽塔' :
-    has('国风', '新中式', '汉服', '马面裙', '旗袍') ? '国风' :
-    has('辣妹', '纯欲', '紧身', '吊带') ? '纯欲' :
-    has('学院', 'JK', 'jk制服', '百褶裙', '校园') ? '学院风' :
-    has('亚文化', '朋克', '哥特', 'Y2K', 'y2k', '暗黑') ? '亚系' :
-    has('通勤', '上班', '职场', '西装', '职业') ? '通勤' :
-    has('小香风', '轻奢', '高级', '贵妇', '千金') ? '轻奢' :
-    has('甜', '少女', '软妹', '粉粉嫩嫩', '可爱') ? '甜系' :
-    has('简约', '极简', '基础款') ? '简约' : '';
+    has('洛丽塔', 'lolita', 'Lolita') ? '甜系少女' :
+    has('国风', '新中式', '汉服', '马面裙', '旗袍') ? '国风新中式' :
+    has('辣妹', '纯欲', '紧身', '吊带') ? '辣妹纯欲' :
+    has('学院', 'JK', 'jk制服', '百褶裙', '校园', '甜酷', '复古', '亚文化', '朋克', '哥特', 'Y2K', 'y2k', '暗黑') ? '甜酷复古' :
+    has('通勤', '上班', '职场', '西装', '职业') ? '通勤轻熟' :
+    has('小香风', '轻奢', '高级', '贵妇', '千金') ? '千金小香' :
+    has('运动', '休闲', '卫衣', '冲锋衣', '瑜伽') ? '运动休闲' :
+    has('甜', '少女', '软妹', '粉粉嫩嫩', '可爱') ? '甜系少女' :
+    has('简约', '极简', '基础款', '韩系') ? '韩系简约' : '';
   const accessory =
     has('包包', '斜挎包', '手提包', '托特包', '腋下包', '双肩包') ? '包包' :
     has('鞋子', '高跟鞋', '靴子', '长靴', '短靴', '运动鞋', '小皮鞋', '玛丽珍', '乐福鞋') ? '鞋' :
@@ -561,7 +561,7 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
     has('妆容', '口红', '眼影') ? '妆容' : '';
   if (accessory && catKeys.includes(accessory)) return {cat: accessory, isStyle: false};
   if (styleMatch && catKeys.includes(styleMatch)) return {cat: styleMatch, isStyle: true};
-  const firstStyle = catKeys.find(k => styleOrder.includes(k)) || catKeys[0] || '轻奢';
+  const firstStyle = catKeys.find(k => styleOrder.includes(k)) || catKeys[0] || '千金小香';
   return {cat: firstStyle, isStyle: true};
 }
 

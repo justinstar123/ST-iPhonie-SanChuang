@@ -104,13 +104,13 @@
   background:var(--card, #fff);
 }
 .wd-cats{
-  width:84px;flex:0 0 84px;overflow-y:auto;padding:5px 5px 18px;
+  width:94px;flex:0 0 94px;overflow-y:auto;padding:5px 5px 18px;
   background:var(--bg, #f2f2f7);border-right:.5px solid var(--line, rgba(60,60,67,.12));
   scrollbar-width:none;overscroll-behavior:contain;
 }
 .wd-cats::-webkit-scrollbar{display:none}
 .wd-cat-btn{
-  width:100%;min-height:0;padding:6px 9px;margin:1px 0;border:0;border-radius:10px;
+  width:100%;min-height:0;padding:6px 8px;margin:1px 0;border:0;border-radius:10px;
   background:transparent;color:var(--ink, #1c1c1e);text-align:left;
   display:flex;flex-direction:column;align-items:flex-start;gap:1px;box-shadow:none !important;
 }
@@ -156,8 +156,11 @@
 }
 .wd-multi-btn[aria-pressed=true]{font-weight:600}
 
-.wd-subs{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:3px 10px 6px;scrollbar-width:none;flex-shrink:0}
-.wd-subs::-webkit-scrollbar{display:none}
+.wd-subs{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:2px 10px 6px;flex-shrink:0}
+.wd-tier-row{display:flex;align-items:center;gap:6px;min-width:0}
+.wd-tier-label{flex:0 0 auto;width:24px;font-size:10.5px;line-height:1;color:var(--ink2, #8e8e93)}
+.wd-tier-scroll{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+.wd-tier-scroll::-webkit-scrollbar{display:none}
 .wd-subs[hidden]{display:none !important}
 .wd-sub-chip{
   height:26px;min-height:0;padding:0 10px;border:0;border-radius:13px;flex-shrink:0;
