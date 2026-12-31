@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.32';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, itemMatchesCat, storeTrendKeywords} from '../core/inspiration.js?v=4.9.32';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.33';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, itemMatchesCat, storeTrendKeywords} from '../core/inspiration.js?v=4.9.33';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -272,7 +272,7 @@ export function inspirationApp(ctx) {
       if (!auto) {
         ctx.notify(isCustom ? `搜到 ${list.length} 件衣服（新增 ${d.added || 0} 件）` : `补货完成：新增 ${d.added || 0} 件，服装店共 ${d.total || poolMap.size} 件`);
       }
-      if (d.captcha) ctx.notify('小红书弹出了安全验证，请到服务器浏览器窗口手动滑一下验证', {error: true});
+      if (d.rateLimited) ctx.notify('小红书提示「请求太频繁」，货架上的现货照常能逛，歇 1～2 分钟再点「上新」就好'); else if (d.captcha) ctx.notify('小红书弹出了安全验证，请到服务器浏览器窗口手动滑一下验证', {error: true});
     } catch (e) {
       if (!auto) ctx.notify(e.message || '连接服装店图库失败，请检查伴侣后端和服务器浏览器登录状态', {error: true});
       else loadError = loadError || String(e.message || '');

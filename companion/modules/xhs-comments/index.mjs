@@ -1154,7 +1154,7 @@ export async function registerXhsCommentsModule(router, ctx) {
       });
     }
     const bodyText = (document.body && document.body.innerText || '').slice(0, 300);
-    return { items: out, captcha: !!document.querySelector('#captcha') || bodyText.indexOf('安全验证') >= 0, bodyHead: bodyText.slice(0, 80) };
+    return { items: out, captcha: !!document.querySelector('#captcha') || document.title === '安全验证' || location.pathname.indexOf('/website-login/captcha') >= 0 || bodyText.indexOf('安全验证') >= 0 || bodyText.indexOf('请求太频繁') >= 0, bodyHead: bodyText.slice(0, 80) };
   })()`;
 
   const STORE_SCROLL_JS = `(() => {
@@ -1399,8 +1399,10 @@ export async function registerXhsCommentsModule(router, ctx) {
           scheduleSavePool();
           const byId = new Map(poolCache.items.map(x => [x.id, x]));
           const matched = harvested.map(h => byId.get(h.id)).filter(Boolean);
-          const state = await cdp.evaluate('({url: location.href, hasCaptcha: !!document.querySelector("#captcha")})').catch(() => ({}));
-          return { ok: true, keyword, found: harvested.length, added: merged.added, total: poolCache.items.length, matched, touched: merged.touched, captcha: Boolean(lastFlags.captcha || state?.hasCaptcha) };
+          const state = await cdp.evaluate('({url: location.href, title: document.title, hasCaptcha: !!document.querySelector("#captcha") || document.title === "安全验证" || location.pathname.indexOf("/website-login/captcha") >= 0, rateText: (document.body && document.body.innerText || "").indexOf("请求太频繁") >= 0})').catch(() => ({}));
+          const isCap = Boolean(lastFlags.captcha || state?.hasCaptcha);
+          const isRate = Boolean(state?.rateText);
+          return { ok: true, keyword, found: harvested.length, added: merged.added, total: poolCache.items.length, matched: isCap ? [] : matched, touched: isCap ? [] : merged.touched, captcha: isCap, rateLimited: isCap && (isRate || harvested.length === 0) };
         } finally { cdp.close(); }
       });
       json(result);
