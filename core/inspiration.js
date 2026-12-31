@@ -568,26 +568,55 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
 // ---------- 服装店（小红书衣服图池 + 衣柜式货架） ----------
 // 左边竖排分类：keywords 是该分类向小红书补货/上新轮换使用的搜索词。
 export const STORE_CATEGORIES = Object.freeze([
-  {id: 'all', name: '全部', keywords: Object.freeze(['连衣裙 穿搭', '韩系穿搭', '小香风外套', '通勤穿搭', '甜妹穿搭', '新中式穿搭'])},
-  {id: 'dress', name: '连衣裙', keywords: Object.freeze(['连衣裙 穿搭', '气质连衣裙', '法式连衣裙', '显瘦连衣裙'])},
-  {id: 'coat', name: '外套', keywords: Object.freeze(['外套 穿搭', '小香风外套', '风衣穿搭', '大衣穿搭'])},
-  {id: 'top', name: '上衣', keywords: Object.freeze(['上衣 穿搭', 'T恤穿搭', '显瘦上衣'])},
-  {id: 'knit', name: '毛衣针织', keywords: Object.freeze(['毛衣 穿搭', '针织开衫', '软糯毛衣'])},
-  {id: 'skirt', name: '半身裙', keywords: Object.freeze(['半身裙 穿搭', '百褶裙穿搭', '半裙穿搭'])},
-  {id: 'pants', name: '裤装', keywords: Object.freeze(['裤子 穿搭', '牛仔裤穿搭', '阔腿裤穿搭'])},
-  {id: 'suit', name: '套装', keywords: Object.freeze(['套装 穿搭', '两件套穿搭', '懒人套装'])},
-  {id: 'shirt', name: '衬衫', keywords: Object.freeze(['衬衫 穿搭', '白衬衫穿搭'])},
-  {id: 'hoodie', name: '卫衣', keywords: Object.freeze(['卫衣 穿搭', '连帽卫衣'])},
-  {id: 'chinese', name: '新中式', keywords: Object.freeze(['新中式穿搭', '马面裙穿搭', '国风穿搭'])},
-  {id: 'hanfu', name: '汉服', keywords: Object.freeze(['汉服 穿搭', '汉服日常穿搭'])},
-  {id: 'lolita', name: '洛丽塔', keywords: Object.freeze(['lolita 穿搭', '洛丽塔裙子'])},
-  {id: 'jk', name: 'JK制服', keywords: Object.freeze(['jk制服 穿搭', 'jk日常穿搭'])},
-  {id: 'style_korean', name: '韩系', keywords: Object.freeze(['韩系穿搭', '韩系简约穿搭'])},
-  {id: 'style_work', name: '通勤', keywords: Object.freeze(['通勤穿搭', '职场穿搭'])},
-  {id: 'style_sweet', name: '甜系少女', keywords: Object.freeze(['甜妹穿搭', '少女感穿搭'])},
-  {id: 'style_cool', name: '辣妹酷飒', keywords: Object.freeze(['辣妹穿搭', '酷飒穿搭'])},
-  {id: 'style_simple', name: '简约高级', keywords: Object.freeze(['简约高级感穿搭', '极简穿搭'])},
+  {id: 'all', name: '全部', channel: 'xhs', keywords: Object.freeze(['连衣裙 穿搭', '韩系穿搭', '小香风外套', '通勤穿搭', '甜妹穿搭', '新中式穿搭'])},
+  {id: 'trend', name: '当季流行', special: true, channel: 'trend', keywords: Object.freeze(['巴恩风穿搭', '费尔岛毛衣', '红色毛衣穿搭', '羽绒服穿搭', '老钱风穿搭', '新年战袍穿搭'])},
+  {id: 'taobao', name: '淘宝热店', special: true, channel: 'taobao', keywords: Object.freeze(['UR女装穿搭', 'ZARA穿搭', '优衣库穿搭', 'COS穿搭', 'MO&Co穿搭', '十三余汉服', '戎美女装', '南瓜谷穿搭', '大喜自制连衣裙', 'ASM ANNA穿搭', '伊芙丽穿搭', '太平鸟女装'])},
+  {id: 'dress', name: '连衣裙', channel: 'xhs', keywords: Object.freeze(['连衣裙 穿搭', '气质连衣裙', '法式连衣裙', '显瘦连衣裙'])},
+  {id: 'coat', name: '外套', channel: 'xhs', keywords: Object.freeze(['外套 穿搭', '小香风外套', '风衣穿搭', '大衣穿搭'])},
+  {id: 'top', name: '上衣', channel: 'xhs', keywords: Object.freeze(['上衣 穿搭', 'T恤穿搭', '显瘦上衣'])},
+  {id: 'knit', name: '毛衣针织', channel: 'xhs', keywords: Object.freeze(['毛衣 穿搭', '针织开衫', '软糯毛衣'])},
+  {id: 'skirt', name: '半身裙', channel: 'xhs', keywords: Object.freeze(['半身裙 穿搭', '百褶裙穿搭', '半裙穿搭'])},
+  {id: 'pants', name: '裤装', channel: 'xhs', keywords: Object.freeze(['裤子 穿搭', '牛仔裤穿搭', '阔腿裤穿搭'])},
+  {id: 'suit', name: '套装', channel: 'xhs', keywords: Object.freeze(['套装 穿搭', '两件套穿搭', '懒人套装'])},
+  {id: 'shirt', name: '衬衫', channel: 'xhs', keywords: Object.freeze(['衬衫 穿搭', '白衬衫穿搭'])},
+  {id: 'hoodie', name: '卫衣', channel: 'xhs', keywords: Object.freeze(['卫衣 穿搭', '连帽卫衣'])},
+  {id: 'chinese', name: '新中式', channel: 'xhs', keywords: Object.freeze(['新中式穿搭', '马面裙穿搭', '国风穿搭'])},
+  {id: 'hanfu', name: '汉服', channel: 'xhs', keywords: Object.freeze(['汉服 穿搭', '汉服日常穿搭'])},
+  {id: 'lolita', name: '洛丽塔', channel: 'xhs', keywords: Object.freeze(['lolita 穿搭', '洛丽塔裙子'])},
+  {id: 'jk', name: 'JK制服', channel: 'xhs', keywords: Object.freeze(['jk制服 穿搭', 'jk日常穿搭'])},
+  {id: 'style_korean', name: '韩系', channel: 'xhs', keywords: Object.freeze(['韩系穿搭', '韩系简约穿搭'])},
+  {id: 'style_work', name: '通勤', channel: 'xhs', keywords: Object.freeze(['通勤穿搭', '职场穿搭'])},
+  {id: 'style_sweet', name: '甜系少女', channel: 'xhs', keywords: Object.freeze(['甜妹穿搭', '少女感穿搭'])},
+  {id: 'style_cool', name: '辣妹酷飒', channel: 'xhs', keywords: Object.freeze(['辣妹穿搭', '酷飒穿搭'])},
+  {id: 'style_simple', name: '简约高级', channel: 'xhs', keywords: Object.freeze(['简约高级感穿搭', '极简穿搭'])},
 ]);
+
+/** 按月份返回当季流行趋势关键词（跟着换季自动换，不再靠手动改词）。 */
+export function storeTrendKeywords(month = new Date().getMonth() + 1) {
+  const m = Number(month) || 1;
+  if (m === 12 || m <= 2) {
+    return ['新年战袍穿搭', '巴恩风穿搭', '费尔岛毛衣', '红色毛衣穿搭', '羽绒服穿搭', '羊绒大衣穿搭', '皮草穿搭', '老钱风穿搭', '过年穿搭', '冬季叠穿', '跨年穿搭', '格雷系穿搭'];
+  }
+  if (m >= 3 && m <= 5) {
+    return ['春季穿搭', '风衣穿搭', '针织开衫穿搭', '碎花连衣裙', '西装外套穿搭', '小香风穿搭', '牛仔外套穿搭', 'CleanFit穿搭', '芭蕾风穿搭', '新中式春装', '浅春系穿搭', '衬衫穿搭'];
+  }
+  if (m >= 6 && m <= 8) {
+    return ['夏季连衣裙', '多巴胺穿搭', '防晒衣穿搭', '辣妹吊带穿搭', '度假风穿搭', '法式茶歇裙', '显瘦短袖穿搭', '老钱风穿搭', 'CleanFit穿搭', '半身裙夏穿搭', '小个子夏季穿搭', '通勤夏季穿搭'];
+  }
+  return ['美拉德穿搭', '巴恩风穿搭', '风衣穿搭', '皮衣穿搭', '卫衣穿搭', '毛衣开衫穿搭', '西装穿搭', '老钱风穿搭', '费尔岛毛衣', '通勤秋季穿搭', '针织裙穿搭', '国庆出游穿搭'];
+}
+
+export function itemChannels(it) {
+  return Array.isArray(it?.channels) && it.channels.length ? it.channels : ['xhs'];
+}
+
+export function itemMatchesCat(it, cid) {
+  if (!it) return false;
+  if (!cid || cid === 'all') return true;
+  if (cid === 'trend') return itemChannels(it).includes('trend');
+  if (cid === 'taobao') return itemChannels(it).includes('taobao') || Boolean(it.shop);
+  return Array.isArray(it.cats) && it.cats.includes(cid);
+}
 
 export function storeCategory(catId) {
   return STORE_CATEGORIES.find(c => c.id === catId) || STORE_CATEGORIES[0];

@@ -673,3 +673,13 @@ html:root[data-theme="dark"] .store-detail-top,
 html:root[data-theme="dark"] .store-thumbs,
 html:root[data-theme="dark"] .store-info,
 html:root[data-theme="dark"] .store-cta { background: var(--card, #1c1c1e); }
+
+/* 服装店来源频道（当季流行 / 淘宝热店）v4.9.32 */
+.wd-cat-special .wd-cat-name { color: #4f7bff !important; font-weight: 600; }
+.wd-cat-special[aria-pressed="true"] .wd-cat-name { color: #fff !important; }
+.wd-cat-special[aria-pressed="true"] .store-cat-dot { background: #fff !important; }
+.store-cat-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #4f7bff; margin-right: 4px; vertical-align: 2px; }
+.store-card-sub.is-shop { color: #4f7bff; font-weight: 500; }
+.store-tb-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; margin: 0 0 8px; border-radius: 10px; background: rgba(79,123,255,.08); }
+.store-tb-name { font-size: 12px; color: var(--ink, #1c1c1e); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-tb-go { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #4f7bff; text-decoration: none; }
