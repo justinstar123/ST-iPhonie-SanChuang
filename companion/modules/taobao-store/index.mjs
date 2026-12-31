@@ -179,6 +179,46 @@ const DOM_SEARCH_JS = `(() => {
       url: 'https://item.taobao.com/item.htm?id=' + iid
     });
   }
+  // 兜底：按「人付款/人收货/已售」文字定位卡片容器，兼容新版卡片链接写法
+  const payDivs = [...document.querySelectorAll('div')].filter(e => /人付款|人收货|已售/.test(e.innerText || ''));
+  const leaves = payDivs.filter(e => !payDivs.some(o => o !== e && e.contains(o)));
+  for (const leaf of leaves) {
+    let box = leaf;
+    for (let i = 0; i < 6 && box.parentElement; i++) {
+      box = box.parentElement;
+      const t = (box.innerText || '').trim();
+      if (box.querySelector('img') && t.length >= 30 && t.length <= 600) break;
+    }
+    const html = box.innerHTML || '';
+    let m = (box.querySelector('a')?.href || '').match(/[?&]id=(\d{8,14})/i) || html.match(/[?&]id=(\d{8,14})/i);
+    let iid = m ? m[1] : '';
+    const imgEl = box.querySelector('img');
+    let cover = String((imgEl && (imgEl.currentSrc || imgEl.src)) || '');
+    if (cover.startsWith('//')) cover = 'https:' + cover;
+    const cm = cover.match(/^https?:\/\/[^\s\/]+\/[^\s]+?\.(?:jpg|jpeg|png)/i);
+    cover = (cm && /alicdn\.com/.test(cover)) ? cm[0] : '';
+    if (!iid) {
+      const dm = box.outerHTML.slice(0, 2000).match(/(?:data-nid|data-id|itemid|item_id)["'=:\s]+(\d{8,14})/i);
+      if (dm) iid = dm[1];
+    }
+    if (!iid || !cover || out.has(iid)) continue;
+    const lines = String(box.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
+    const title = lines.find(s => s.length >= 6 && s.length <= 120 && !/[¥￥]/.test(s) && !/人付款|人收货|已售|旗舰店|专营|回头客|官方正品|满\d|包邮|退货|补贴/.test(s)) || (imgEl && imgEl.alt || '').trim();
+    const shopLine2 = lines.filter(s => s.length >= 2 && s.length <= 28 && !/[¥￥]|人付款|人收货|已售|^\d/.test(s) && /店|专营|旗舰|原创|定制|工厂|STUDIO|Studio|衣橱|女装|工作室/.test(s)).pop() || '';
+    const priceLine = lines.find(s => /[¥￥]/.test(s)) || '';
+    const pm = priceLine.match(/(\d+(?:\.\d+)?)/);
+    const salesLine = lines.find(s => /人付款|人收货|已售/.test(s)) || '';
+    const sm = salesLine.match(/[\d.]+\s*万?\+?\s*(?:人付款|人收货|人购买)/);
+    out.set(iid, {
+      itemId: iid,
+      title: title || '淘宝商品',
+      shop: shopLine2,
+      price: pm ? pm[1] : '',
+      sales: sm ? sm[0].replace(/\s+/g, '') : salesLine.slice(0, 16),
+      cover,
+      url: 'https://item.taobao.com/item.htm?id=' + iid
+    });
+  }
   return [...out.values()];
 })()`;
 
@@ -265,6 +305,19 @@ export async function registerTaobaoStoreModule(router, ctx) {
   let lastSearchAt = 0;
   const SEARCH_GAP_MS = 7000; // 淘宝搜索防频繁保底间隔
 
+  async function getCookieFlags() {
+    try {
+      const t = await findTbTab();
+      const c = new CdpSession(t.webSocketDebuggerUrl);
+      await c.ready;
+      try {
+        const ck = await c.send('Network.getAllCookies');
+        const names = new Set((ck.cookies || []).filter(x => /taobao\.com|tmall\.com$/.test(x.domain || '')).map(x => x.name));
+        return { cookie2: names.has('cookie2'), sgcookie: names.has('sgcookie'), lgc: names.has('lgc'), tracknick: names.has('tracknick') };
+      } finally { c.close(); }
+    } catch { return {}; }
+  }
+
   async function isLoggedIn() {
     const t = await findTbTab();
     const c = new CdpSession(t.webSocketDebuggerUrl);
@@ -272,7 +325,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     try {
       const ck = await c.send('Network.getAllCookies');
       const names = new Set((ck.cookies || []).filter(x => /taobao\.com|tmall\.com$/.test(x.domain || '')).map(x => x.name));
-      return names.has('sgcookie') || names.has('lgc') || names.has('tracknick');
+      return names.has('cookie2') && (names.has('sgcookie') || names.has('lgc') || names.has('tracknick'));
     } finally { c.close(); }
   }
 
@@ -282,7 +335,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     const savedId = globalThis.__iphonieTbTabId || '';
     let t = savedId ? pages.find(x => x.id === savedId) : null;
     if (!t) {
-      t = pages.find(x => /login\.taobao\.com|s\.taobao\.com\/search|item\.taobao\.com|detail\.tmall\.com\/item/.test(x.url || ''));
+      t = pages.find(x => /login\.taobao\.com|passport\.taobao\.com|s\.taobao\.com\/search|item\.taobao\.com|detail\.tmall\.com\/item/.test(x.url || ''));
     }
     if (!t) {
       t = await cdpHttp('/json/new?about:blank', 'PUT');
@@ -304,7 +357,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
   }
 
   // 导航并收集 mtop 接口响应体
-  async function navCollect(cdp, url, { apiFilter, readyJs, timeoutMs = 13000, scrolls = 1 } = {}) {
+  async function navCollect(cdp, url, { apiFilter, readyJs, timeoutMs = 13000, scrolls = 1, skipNavigate = false } = {}) {
     const bodies = [];
     const reqMap = new Map();
     const onReq = p => { if (p?.request?.url && /mtop|h5api\.m\.taobao\.com/.test(p.request.url)) reqMap.set(p.requestId, p.request.url); };
@@ -321,7 +374,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     cdp.on('Network.requestWillBeSent', onReq);
     cdp.on('Network.loadingFinished', onFin);
     await cdpHttp('/json/activate/' + globalThis.__iphonieTbTabId).catch(() => {});
-    await cdp.send('Page.navigate', { url });
+    if (!skipNavigate) await cdp.send('Page.navigate', { url });
     const t0 = Date.now();
     let lastReady = '';
     while (Date.now() - t0 < timeoutMs) {
@@ -366,18 +419,33 @@ export async function registerTaobaoStoreModule(router, ctx) {
     try {
       const { cdp } = await openTbCdp();
       try {
+        const curInfo = await cdp.evaluate('location.href').then(u => { try { return new URL(String(u || 'about:blank')); } catch { return null; } }).catch(() => null);
+        let reuseCurrent = false;
+        if (curInfo && curInfo.hostname === 's.taobao.com' && curInfo.pathname.indexOf('/search') === 0) {
+          const curQ = (curInfo.searchParams.get('q') || '').trim();
+          if (curQ === finalKw || curQ.replace(/\s+/g, '') === finalKw.replace(/\s+/g, '')) {
+            const hasCards = await cdp.evaluate("(document.body && document.body.innerText ? (document.body.innerText.match(/人付款|人收货/g) || []).length : 0)").catch(() => 0);
+            if (Number(hasCards || 0) >= 4) reuseCurrent = true;
+          }
+        }
         const readyJs = `(() => {
-          const t = (document.body && document.body.innerText || '').slice(0, 600);
+          const t = (document.body && document.body.innerText || '').slice(0, 1500);
           const links = [...document.querySelectorAll('a')].filter(a => /item\\.htm|[?&]id=\\d{8,14}/.test(a.href || '')).length;
-          if (location.hostname.indexOf('login.taobao.com') >= 0) return {ok:false, state:'needLogin'};
-          if (/安全验证|拖动滑块|按住滑块/.test(t) && links < 4) return {ok:false, state:'captcha'};
-          return {ok: links >= 8, state: 'links=' + links};
+          const payHits = (document.body.innerText.match(/人付款|人收货/g) || []).length;
+          const hasCards = links >= 6 || payHits >= 4;
+          const loginIframe = [...document.querySelectorAll('iframe')].some(f => /login\\.taobao\\.com\\/member\\/login/.test(f.src || ''));
+          if (location.hostname.indexOf('login.taobao.com') >= 0 || location.hostname.indexOf('passport.taobao.com') >= 0) return {ok:false, state:'needLogin'};
+          if (!hasCards && loginIframe) return {ok:false, state:'needLogin'};
+          if (/安全验证|拖动滑块|按住滑块/.test(t) && !hasCards) return {ok:false, state:'captcha'};
+          return {ok: hasCards, state: 'links=' + links + ',pay=' + payHits};
         })()`;
-        const r = await navCollect(cdp, searchUrl, { apiFilter: /mtop\.(relationrecommend|taobao\.search|recommend|shop)/i, readyJs, timeoutMs: 14000, scrolls });
+        const r = await navCollect(cdp, searchUrl, { apiFilter: /mtop\.(relationrecommend|taobao\.search|recommend|shop)/i, readyJs, timeoutMs: reuseCurrent ? 6000 : 16000, scrolls, skipNavigate: reuseCurrent });
         mtopCount = r.bodies.length;
         pageState = await cdp.evaluate(`(() => {
           const u = location.href, t = (document.body?.innerText || '').slice(0, 500);
-          return { url: u, title: document.title, needLogin: u.indexOf('login.taobao.com') >= 0, captcha: /安全验证|拖动滑块|按住滑块/.test(t), textHead: t.replace(/\\s+/g, ' ').slice(0, 120) };
+          const payHits = (document.body.innerText.match(/人付款|人收货/g) || []).length;
+          const loginIframe = [...document.querySelectorAll('iframe')].some(f => /login\\.taobao\\.com\\/member\\/login/.test(f.src || ''));
+          return { url: u, title: document.title, needLogin: u.indexOf('login.taobao.com') >= 0 || u.indexOf('passport.taobao.com') >= 0 || (payHits === 0 && loginIframe), captcha: /安全验证|拖动滑块|按住滑块/.test(t) && payHits === 0, textHead: t.replace(/\\s+/g, ' ').slice(0, 120) };
         })()`).catch(() => ({ url: '', textHead: '' }));
         if (pageState.needLogin) {
           return { ok: false, needLogin: true, error: '淘宝还没登录或登录已过期，请重新扫码登录' };
@@ -497,8 +565,22 @@ export async function registerTaobaoStoreModule(router, ctx) {
       try {
         page = await cdp.evaluate('({url: location.href, title: document.title, hasLoginBtn: (document.body?.innerText||"").indexOf("亲，请登录")>=0})').catch(e => ({ err: String(e.message || e) }));
       } finally { cdp.close(); }
-      const loggedIn = await isLoggedIn().catch(() => false);
-      json({ ok: true, tabId: tab.id, loggedIn, ...page, freeMemGB: freeMemGB() });
+      const cookieFlags = await getCookieFlags();
+      let sessionOk = false;
+      if (cookieFlags.cookie2 && /taobao\.com|tmall\.com/.test(String(page.url || ''))) {
+        const { cdp: c2 } = await openTbCdp();
+        try {
+          const r = await c2.evaluate(`new Promise(resolve => {
+            const m = window.mtop || (window.lib && window.lib.mtop);
+            if (!m || !m.request) return resolve(false);
+            try { m.request({api:'mtop.user.getUserSimple', v:'1.0', type:'GET', dataType:'json', data:{}}, ok => resolve(!(ok && ok.ret && String(ok.ret[0]).includes('SESSION'))), err => resolve(!(err && err.ret && String(err.ret[0]).includes('SESSION')))); } catch (e) { resolve(false); }
+            setTimeout(() => resolve(false), 6000);
+          })`, 9000).catch(() => false);
+          sessionOk = Boolean(r);
+        } finally { c2.close(); }
+      }
+      const loggedIn = Boolean(cookieFlags.cookie2 && sessionOk);
+      json({ ok: true, tabId: tab.id, loggedIn, cookieFlags, sessionOk, ...page, freeMemGB: freeMemGB() });
     } catch (e) {
       json({ ok: false, error: String(e.message || e), hint: '确保服务器浏览器（9333 端口）正在运行' }, 500);
     }
