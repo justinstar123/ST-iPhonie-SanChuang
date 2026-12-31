@@ -177,6 +177,28 @@ export async function registerTaobaoStoreModule(router, ctx) {
     }
   });
 
+
+  router.get('/qr-image', async ({ json }) => {
+    try {
+      const { cdp } = await openTbCdp();
+      try {
+        const rect = await cdp.evaluate(`(() => {
+          const c = [...document.querySelectorAll('canvas')].find(x => x.width >= 150 && x.width <= 300 && x.getBoundingClientRect().width > 100);
+          if (!c) return null;
+          const r = c.getBoundingClientRect();
+          return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
+        })()`);
+        if (!rect) return json({ ok: false, error: '页面上没找到二维码，可能已登录或二维码区域已变化' });
+        const pad = 16;
+        const clip = { x: Math.max(0, rect.x - pad), y: Math.max(0, rect.y - pad), width: rect.width + pad * 2, height: rect.height + pad * 2, scale: 2 };
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true });
+        json({ ok: true, pngBase64: shot.data, rect });
+      } finally { cdp.close(); }
+    } catch (e) {
+      json({ ok: false, error: String(e.message || e) }, 500);
+    }
+  });
+
   router.post('/eval', async ({ readJson, json }) => {
     const b = await readJson(65536).catch(() => ({}));
     const expr = String(b.expr || '');
