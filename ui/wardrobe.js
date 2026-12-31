@@ -1,4 +1,4 @@
-// 衣柜 v4.9.48 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
+// 衣柜 v4.9.49 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
 // 从衣柜库挑选加入，或让 AI 按角色设定从库里每种风格挑 5–10 件；正文写到谁穿什么，优先从 TA 的衣柜里出。
 // 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
 // 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 6 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.48';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.49';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -437,7 +437,47 @@ export function wardrobeApp(ctx, hooks = {}) {
     </button>`;
   }
 
-  function wearSheetBodyHtml() {
+  // 「正在穿」弹窗图片卡片（v4.9.49）：缩略图自己缓存 object URL，弹窗关了统一释放；
+  // 不从主界面 photoUrls 借 URL，免得主界面滚动清理缓存时把弹窗里的图弄失效。
+  let wsUrls = new Map(), wsAsking = new Set(), wsUrlSet = new Set();
+  function wsReset() {
+    for (const u of wsUrlSet) { try { win.URL.revokeObjectURL(u); } catch { /* ignore */ } }
+    wsUrls = new Map(); wsAsking = new Set(); wsUrlSet = new Set();
+  }
+
+  /** 把当前穿着整理成一行一张卡的数据：优先 pieces，老数据只有 items 时用 items 兜底；没挂 itemId 的也按描述/名字找同款图。 */
+  function wearDisplayEntries(w = currentWear()) {
+    if (!w) return [];
+    const hasPieces = Array.isArray(w.pieces) && w.pieces.length > 0;
+    const raw = hasPieces ? w.pieces : (Array.isArray(w.items) ? w.items.map(id => ({itemId: id})) : []);
+    return raw.map((p, idx) => {
+      const pid = p.itemId || (w.items?.length === raw.length ? w.items[idx] : '') || '';
+      const byId = pid ? all.items.find(x => x.id === pid) : null;
+      const byDesc = !byId && p.description ? all.items.find(x => x.description === p.description) : null;
+      const byName = !byId && !byDesc && p.name
+        ? (wardrobePool(owner).find(x => x.name === p.name) || all.items.find(x => x.name === p.name && p.category && x.category === wdAliasOf(p.category)))
+        : null;
+      const found = byId || byDesc || byName || null;
+      const top0 = found ? wdTopKeys(found)[0] : wdAliasOf(p.category || '');
+      const partOrSub = found ? (wdPartOf(found) || (wdIsAccessoryCat(top0) ? wdAccessorySubOf(found) : '')) : '';
+      const top = found ? wdTopKeys(found)[0] : '', c = wdAliasOf(p.category || '');
+      const badge = found && wdPartOf(found) ? wdPartOf(found)
+        : top && !STYLE_SET.has(top) ? top
+          : c && !STYLE_SET.has(c) ? c
+            : top || '衣物';
+      return {
+        idx, rawIdx: hasPieces ? idx : -1, rid: byId ? pid : '', found,
+        photoId: found ? (found.photoId || wardrobePhotos(found)[0] || '') : '',
+        name: String(p.name || found?.name || '衣物').trim() || '衣物',
+        badge: String(badge || '衣物'),
+        rawCategory: String(p.category || ''),
+        subLabel: found ? [top0, partOrSub].filter(Boolean).join(' · ') : (p.category || '衣物'),
+        description: String(p.description || found?.description || ''),
+      };
+    });
+  }
+
+  function wearSheetBodyHtml({descOpen = false} = {}) {
     const w = currentWear(), name = who();
     if (!w || (!w.text && !(w.items || []).length)) {
       return `<div class="wd-sheet wd-wear-sheet" data-wear-sheet-owner="${esc(owner)}">
@@ -448,33 +488,149 @@ export function wardrobeApp(ctx, hooks = {}) {
     const status = w.pending ? '<span class="wd-pill" data-kind="pending">待代入正文</span>'
       : w.from === 'story' ? '<span class="wd-pill" data-kind="story">正文换装同步</span>'
         : '<span class="wd-pill" data-kind="done">已带入正文</span>';
-    const pieces = (w.pieces || []).length ? w.pieces : (w.items || []).map(id => ({itemId: id, ...(all.items.find(x => x.id === id) || {}), name: all.items.find(x => x.id === id)?.name || '衣物'}));
-    const list = pieces.map((p, idx) => {
-      const rid = p.itemId || (w.items?.length === pieces.length ? w.items[idx] : '');
-      const found = rid ? all.items.find(x => x.id === rid) : null;
-      const top0 = wdTopKeys(found)[0], accSubLabel = wdIsAccessoryCat(top0) ? wdAccessorySubOf(found) : '';
-      const tagLabel = found ? [top0, wdPartOf(found) || accSubLabel].filter(Boolean).join(' · ') : (p.category || '衣物');
-      return `<div class="wd-wear-item-row">
-        <button type="button" class="wd-wear-item-info" ${found ? `data-open-piece="${esc(rid)}"` : 'disabled'}><strong>${esc(p.name || '衣物')}</strong><small>${esc(tagLabel)}${found ? ' ›' : ''}</small></button>
-        ${rid ? `<button type="button" class="wd-wear-item-rm" data-ws-remove="${esc(rid)}" aria-label="脱下 ${esc(p.name || '这件')}">${icon('close')}</button>` : ''}
+    const entries = wearDisplayEntries(w);
+    const cards = entries.map(e => {
+      const cached = e.photoId ? wsUrls.get(e.photoId) : '';
+      const pic = e.photoId
+        ? `<img data-ws-photo="${esc(e.photoId)}" alt="${esc(e.name)}" loading="lazy" decoding="async"${cached ? ` src="${esc(cached)}"` : ''}>`
+        : `<span class="wd-no-photo">${icon('hanger')}<small>${esc((e.description || e.name).slice(0, 28))}</small></span>`;
+      return `<div class="wd-ws-card" data-ws-card="${e.idx}">
+        <button type="button" class="wd-ws-main" data-ws-open="${e.idx}" aria-label="${esc('查看 ' + e.name)}">
+          <span class="wd-ws-photo${e.photoId ? '' : ' is-nopic'}">${pic}<span class="wd-ws-badge">${esc(e.badge)}</span></span>
+          <span class="wd-ws-name">${esc(e.name)}</span>
+        </button>
+        <button type="button" class="wd-ws-rm" data-ws-rm="${e.idx}" aria-label="${esc('脱下 ' + e.name)}">${icon('close')}</button>
       </div>`;
     }).join('');
+    const textBlock = !w.text ? '' : entries.length
+      ? `<details class="wd-wear-desc" data-ws-desc${descOpen ? ' open' : ''}><summary><span>完整穿着描述</span><small>给正文看的那段文字</small></summary><p class="wd-wear-fulltext">${esc(w.text)}</p></details>`
+      : `<p class="wd-wear-fulltext">${esc(w.text)}</p>`;
+    const stateLine = w.pending ? '下次正文自动代入' : w.from === 'story' ? '正文换装已同步' : '已告诉正文这身穿着';
     return `<div class="wd-sheet wd-wear-sheet" data-wear-sheet-owner="${esc(owner)}">
       <div class="wd-wear-sheet-head">${status}
         <span class="wd-wear-tools"><button type="button" class="wd-link-btn" data-action="edit-wear">手改描述</button><button type="button" class="wd-link-btn wd-muted" data-action="clear-wear">全脱</button></span>
       </div>
-      ${list ? `<div class="wd-wear-item-list">${list}</div>` : ''}
-      <p class="wd-wear-fulltext">${esc(w.text)}</p>
-      <p class="wd-wear-hint-line">${w.pending ? '下次生成正文时，会自动按这身衣服来写' : w.from === 'story' ? '这身是正文里换上的，已自动同步到这里' : '再点一次「代入正文」可让下次正文重新按这身写'}</p>
-      <div class="wd-sheet-main-acts"><button type="button" class="primary" data-action="apply-story">${icon('check')}代入正文（下次正文穿这身）</button></div>
+      ${entries.length ? `<p class="wd-ws-tip">点图片看详情/大图，点右上角 × 脱下</p><div class="wd-ws-grid">${cards}</div>` : ''}
+      ${textBlock}
+      <div class="wd-ws-foot">
+        <div class="wd-ws-foot-meta"><strong>${entries.length ? `身上 ${entries.length} 件` : '当前穿着'}</strong><small>${stateLine}</small></div>
+        <button type="button" class="wd-ws-apply" data-action="apply-story">${icon('check')}${w.pending ? '代入正文' : '重新代入正文'}</button>
+      </div>
     </div>`;
+  }
+
+  function loadWsThumbs(d) {
+    if (!d?.live) return;
+    for (const img of d.body.querySelectorAll('img[data-ws-photo]')) {
+      if (img.getAttribute('src')) continue;
+      const id = img.dataset.wsPhoto;
+      if (!id) continue;
+      if (wsUrls.has(id)) { img.src = wsUrls.get(id); continue; }
+      if (wsAsking.has(id)) continue;
+      wsAsking.add(id);
+      const ask = typeof api.photoThumb === 'function' ? api.photoThumb(id) : thumbBlob(api, {id});
+      Promise.resolve(ask).then(blob => {
+        wsAsking.delete(id);
+        if (!blob || !d.live) return;
+        const url = win.URL.createObjectURL(blob);
+        wsUrls.set(id, url); wsUrlSet.add(url);
+        if (d.live) for (const el of d.body.querySelectorAll('img[data-ws-photo]')) if (el.dataset.wsPhoto === id && !el.getAttribute('src')) el.src = url;
+      }).catch(() => { wsAsking.delete(id); });
+    }
+  }
+
+  function renderWearSheetBody(d) {
+    if (!d?.live) return;
+    const descOpen = !!d.body.querySelector('[data-ws-desc][open]');
+    d.body.innerHTML = wearSheetBodyHtml({descOpen});
+    loadWsThumbs(d);
+  }
+
+  /** 脱下「正在穿」里的第 idx 张卡：按位置脱，正文写的纯文字单品（没有 itemId）也能单独脱。 */
+  function removeWearEntry(idx) {
+    return runWearOp(async () => {
+      const w = currentWear();
+      if (!w) return;
+      const entries = wearDisplayEntries(w);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= entries.length) return;
+      const target = entries[idx];
+      const hasPieces = Array.isArray(w.pieces) && w.pieces.length > 0;
+      const raw = hasPieces ? w.pieces : [];
+      const restRaw = raw.filter((_, i) => i !== target.rawIdx);
+      const restIds = restRaw.map(p => p?.itemId).filter(Boolean);
+      const fallbackIds = hasPieces ? [] : entries.filter((_, i) => i !== idx).map(e => e.rid).filter(Boolean);
+      if (!restRaw.length && !fallbackIds.length) {
+        await api.clearWardrobeWear(owner);
+        await loadWears();
+        ctx.notify('这件已脱下');
+        return;
+      }
+      let text = restRaw.map(p => p?.description).filter(Boolean).join('；');
+      if (!text) {
+        const cleaned = String(w.text || '').split('；').map(s => s.trim()).filter(s => s && (!target.description || s !== target.description)).join('；');
+        text = cleaned || String(w.text || target.name).slice(0, WARDROBE_LIMITS.wear);
+      }
+      const pieces = restRaw.filter(p => p?.description);
+      await api.setWardrobeWear({owner, text: text.slice(0, WARDROBE_LIMITS.wear), items: [...new Set([...restIds, ...fallbackIds])], pieces, from: 'phone'});
+      await loadWears();
+      ctx.notify(`脱下了「${target.name}」`);
+    });
+  }
+
+  /** 没挂 itemId 的正文单品详情：看完整描述、收进衣柜库，或单独脱下。 */
+  function wearPieceTextSheet(e, wearDlg) {
+    const d = ctx.dialog(e.name, `<div class="wd-sheet">
+      <p class="wd-sheet-hint">${esc(e.subLabel)} · 正文里写的单品${e.found ? '（衣柜库里有同款图）' : '（还没收进衣柜库，暂无图片）'}</p>
+      <p class="wd-wear-fulltext">${esc(e.description || e.name)}</p>
+      <div class="wd-sheet-main-acts">
+        <button type="button" class="primary" data-ws-adopt="1">${icon('add')}收进衣柜库并放进「${esc(who())}」的衣柜</button>
+      </div>
+      <div class="wd-sheet-sub-acts">
+        ${e.found ? `<button type="button" class="wd-link-btn" data-ws-open-found="1">打开衣柜里的同款详情</button>` : ''}
+        <button type="button" class="wd-link-btn wd-danger" data-ws-drop="1">脱下这件</button>
+      </div>
+    </div>`, {over: true});
+    d.body.addEventListener('click', async ev => {
+      if (ev.target.closest('[data-ws-drop]')) { d.close(); await removeWearEntry(e.idx); return; }
+      if (ev.target.closest('[data-ws-open-found]') && e.found) {
+        d.close();
+        itemSheet(e.found.id, {over: true, onChanged: () => renderWearSheetBody(wearDlg)});
+        return;
+      }
+      const ab = ev.target.closest('[data-ws-adopt]');
+      if (!ab || ab.disabled) return;
+      ab.disabled = true;
+      try {
+        const text = `${e.name} ${e.rawCategory} ${e.description}`;
+        const pin = guessWardrobePin(text, [...WD_STYLE_ORDER, ...WD_ACCESSORY_ORDER], WD_STYLE_ORDER);
+        const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, name: e.name, description: e.description || e.name, ...pinFields(pin)});
+        await writeMembers(owner, [...memberRefs(owner), item.id]);
+        await load();
+        d.close();
+        renderWearSheetBody(wearDlg);
+        ctx.notify(`已把「${item.name}」放进${who()}的衣柜`);
+      } catch (err) {
+        ctx.notify(err.message || '保存失败，请再试一次', {error: true});
+        if (d.live) ab.disabled = false;
+      }
+    });
+  }
+
+  function openWearEntry(idx, wearDlg) {
+    const e = wearDisplayEntries().find(x => x.idx === idx);
+    if (!e) return;
+    if (e.rid) itemSheet(e.rid, {over: true, onChanged: () => renderWearSheetBody(wearDlg)});
+    else wearPieceTextSheet(e, wearDlg);
   }
 
   function openWearSheet() {
     wearSheetDlg?.close();
+    wsReset();
     const d = ctx.dialog(`正在穿 · ${who()}`, wearSheetBodyHtml(), {over: true});
     wearSheetDlg = d;
-    d.onClose(() => { if (wearSheetDlg === d) wearSheetDlg = null; });
+    d.onClose(() => { if (wearSheetDlg === d) { wearSheetDlg = null; wsReset(); } });
+    loadWsThumbs(d);
+    d.body.addEventListener('scroll', () => loadWsThumbs(d), {passive: true});
     d.body.addEventListener('click', async e => {
       const btn = t => e.target.closest(t);
       if (btn('[data-action="close-wear-sheet"]')) { d.close(); return; }
@@ -485,10 +641,10 @@ export function wardrobeApp(ctx, hooks = {}) {
         return;
       }
       if (btn('[data-action="apply-story"]')) { await v.busy(btn('[data-action="apply-story"]'), applyToStory); return; }
-      const rm = btn('[data-ws-remove]');
-      if (rm) { await removeItemsById([rm.dataset.wsRemove]); return; }
-      const openPiece = btn('[data-open-piece]');
-      if (openPiece) { itemSheet(openPiece.dataset.openPiece, {over: true}); }
+      const rm = btn('[data-ws-rm]');
+      if (rm) { await removeWearEntry(Number(rm.dataset.wsRm)); return; }
+      const openPiece = btn('[data-ws-open]');
+      if (openPiece) { openWearEntry(Number(openPiece.dataset.wsOpen), d); }
     });
   }
 
@@ -638,7 +794,7 @@ export function wardrobeApp(ctx, hooks = {}) {
   }
   function refreshWearUI() {
     refreshWearFab();
-    if (wearSheetDlg?.live) wearSheetDlg.body.innerHTML = wearSheetBodyHtml();
+    if (wearSheetDlg?.live) renderWearSheetBody(wearSheetDlg);
     syncCardMarks();
   }
   function refreshCatsRail() {
@@ -1916,6 +2072,7 @@ export function wardrobeApp(ctx, hooks = {}) {
   v.leave = () => { cancelHold(); };
   const baseDispose = v.dispose;
   v.dispose = () => {
+    wearSheetDlg?.close(); wsReset();
     cancelHold(); win.clearTimeout(thumbTimer); win.clearTimeout(soon);
     thumbQueue.length = 0;
     for (const url of photoUrls.values()) { try { win.URL.revokeObjectURL(url); } catch { /* ignore */ } }
