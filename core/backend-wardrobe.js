@@ -138,7 +138,7 @@ class WardrobeMethods {
                 return { ...row, collections: nextCols, ...(remove && !nextCols.length ? { category: '' } : {}), updatedAt: now };
             }
             if (!cols.length && row.category === before) {
-                return { ...row, category: remove ? '' : after, updatedAt: now };
+                return { ...row, category: remove ? '' : after, ...(remove ? { subCategory: '' } : {}), updatedAt: now };
             }
             return row;
         })));

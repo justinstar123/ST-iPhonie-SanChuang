@@ -11,7 +11,7 @@
 .view[data-app=wardrobe] button{font-family:inherit}
 .view[data-app=wardrobe] [hidden]{display:none !important}
 
-/* 合并外壳（v4.9.43）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
+/* 合并外壳（v4.9.44）：衣柜 / 购物 两个页面叠在同一格里，切哪个显示哪个 */
 .view[data-app=wardrobe].wd-shell{display:block !important;padding:0 !important;overflow:hidden !important}
 .view[data-app=wardrobe].wd-shell>.view{position:absolute;inset:0}
 .view[data-app=wardrobe].wd-shell>.view[hidden]{display:none !important}
@@ -140,6 +140,14 @@
 .wd-cat-btn[aria-pressed=true] .wd-cat-name{font-weight:600}
 .wd-cat-count{font-size:10px;line-height:13px;color:var(--ink2, #8e8e93)}
 .wd-cat-btn[aria-pressed=true] .wd-cat-count{color:var(--accent-btn, #007aff);opacity:.75}
+/* 单品收纳按钮：点开才显示 10 个单品大类（子项缩进） */
+.wd-cat-acc .wd-cat-name{display:inline-flex;align-items:center;gap:3px}
+.wd-acc-arrow{display:inline-block;width:10px;font-size:10px;line-height:1;color:var(--ink2, #8e8e93);transition:transform .16s ease}
+.wd-cat-acc[aria-expanded=true] .wd-acc-arrow{transform:rotate(90deg)}
+.wd-cat-child{padding-left:18px}
+.wd-cat-child .wd-cat-name{font-size:12px}
+.wd-cat-idx-acc{color:var(--ink2, #8e8e93);font-size:10px}
+.wd-acc-sub-cap{display:block;font-size:12px;color:var(--ink2, #8e8e93);margin-bottom:4px}
 .wd-cat-group-label{padding:10px 9px 3px;font-size:10px;line-height:13px;font-weight:500;color:var(--ink2, #8e8e93);letter-spacing:.4px}
 .wd-cat-manage{
   width:calc(100% - 6px);margin:12px 3px 0;height:29px;min-height:0;padding:0 4px;border:0;border-radius:8px;

@@ -7,8 +7,8 @@ const FORMAT = 'st-iphonie-wardrobe', VERSION = 1;
 const LIMIT = Math.ceil(LIBRARY_LIMITS.total * 4 / 3) + 4 * 1024 * 1024;
 const TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/gif']);
 const ITEM_ID = /^wardrobe:item:[\w-]{4,80}$/;
-const metadata = ({name, category, description, collections, cut, age, naiTags}) =>
-  ({name, category, description, collections:collections || [], cut:cut || '', age:age || '', ...(naiTags ? {naiTags} : {})});
+const metadata = ({name, category, subCategory, description, collections, cut, age, naiTags}) =>
+  ({name, category, subCategory:subCategory || '', description, collections:collections || [], cut:cut || '', age:age || '', ...(naiTags ? {naiTags} : {})});
 
 export async function writeWardrobePack(items, getPhoto) {
   const chunks = ['{"format":"' + FORMAT + '","version":' + VERSION + ',"items":['];

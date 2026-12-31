@@ -71,6 +71,7 @@ export function cleanItem(doc, now = Date.now()) {
     ...(validClothingTags(doc?.naiTags) ? {naiTags: clip(doc.naiTags, WARDROBE_LIMITS.tags)} : {}),
     ...(doc.shared || who === SHARED_OWNER ? {shared:true} : {}),
     collections: [...new Set((Array.isArray(doc.collections)?doc.collections:[]).map(x=>clip(x,32)).filter(Boolean))].slice(0,12),
+    subCategory: clip(doc?.subCategory, 30),
     cut:['男装','女装','中性'].includes(doc.cut)?doc.cut:'', age:clip(doc.age,24),
     recognized: doc?.recognized === true, at: time(doc?.at, now), updatedAt: time(doc?.updatedAt, now), ...space(doc)};
 }

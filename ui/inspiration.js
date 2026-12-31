@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml} from './wardrobe.js?v=4.9.43';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.43';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.44';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.44';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -697,7 +697,7 @@ export function inspirationApp(ctx, hooks = {}) {
     const pickedImgs = selectAll ? new Set(images.map((_, i) => i)) : new Set([safeFocus]);
     const guessText = `${target.pinHint || ''} ${target.title || ''} ${target.desc || ''}`;
     const defaultPin = guessWardrobePin(guessText, [...WD_STYLE_ORDER, ...wardrobeMeta().extraCats], WD_STYLE_ORDER);
-    const pin = {cat: defaultPin.cat, isStyle: defaultPin.isStyle, sub: ''};
+    const pin = {cat: defaultPin.cat, isStyle: defaultPin.isStyle, sub: defaultPin.isStyle ? '' : (defaultPin.sub || '')};
     let ownerVal = SHARED_OWNER, autoRec = true, busyAdd = false, lastErrMsg = '';
 
     let preWardrobe = {items: []};
@@ -715,20 +715,30 @@ export function inspirationApp(ctx, hooks = {}) {
     const userLabel = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
 
     const initialGuess = guessWardrobePin(guessText, catKeys(), WD_STYLE_ORDER);
-    if (catKeys().includes(initialGuess.cat)) { pin.cat = initialGuess.cat; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats); }
+    if (catKeys().includes(initialGuess.cat)) {
+      pin.cat = initialGuess.cat; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats);
+      pin.sub = pin.isStyle ? '' : (initialGuess.sub || '');
+    }
 
     const pinFields = () => {
-      if (!pin.cat) return {category: '', collections: []};
-      if (pin.isStyle) return {collections: [pin.cat], category: pin.sub || ''};
-      return {category: pin.cat, collections: []};
+      if (!pin.cat) return {category: '', collections: [], subCategory: ''};
+      if (pin.isStyle) return {collections: [pin.cat], category: pin.sub || '', subCategory: ''};
+      return {category: pin.cat, collections: [], subCategory: wdIsAccessoryCat(pin.cat) ? (pin.sub || '') : ''};
     };
 
     const d = ctx.dialog('放进衣柜', `<div class="ins-add-sheet" data-sheet-root>${sheetHtml()}</div>`, {over: true});
 
     function sheetHtml() {
       const keys = catKeys();
-      if (!keys.includes(pin.cat) && keys.length) { pin.cat = keys[0]; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats); }
+      if (!keys.includes(pin.cat) && keys.length) {
+        pin.cat = keys[0]; pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats);
+        pin.sub = pin.isStyle ? '' : (guessAccessorySub(guessText, pin.cat) || '');
+      }
       const selCount = pickedImgs.size;
+      const accList = pin.isStyle ? null : WD_ACCESSORY_SUBS[pin.cat];
+      const subRow = pin.isStyle
+        ? `<div class="ins-sub-row"><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">细分自动识别</button>${wdPartOptionsFor(pin.cat).map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>`
+        : (accList ? `<div class="ins-sub-row"><span class="ins-sub-cap">细分（不选算「${esc(wdAccFallback(pin.cat))}」）</span><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">不分</button>${accList.map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : '');
       return `
         <div class="ins-pick-head"><span>选图放进衣柜（点缩略图可增减）</span><button type="button" class="ins-pick-all" data-pa="all">${selCount === images.length ? '只选第一张' : `全选 ${images.length} 张`}</button></div>
         <div class="ins-pick-strip">${images.map((im, i) => `<button type="button" class="ins-pick-item" data-sel="${pickedImgs.has(i) ? 1 : 0}" data-pi="${i}" aria-label="选择第 ${i + 1} 张图">
@@ -738,7 +748,7 @@ export function inspirationApp(ctx, hooks = {}) {
 
         <div class="ins-sec-label">放进分类<span>已选 ${selCount} 张图，将存为 ${selCount} 件衣服</span></div>
         <div class="ins-cat-grid">${keys.map(k => `<button type="button" class="ins-cat-chip" data-on="${k === pin.cat ? 1 : 0}" data-pcat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-        <div data-sub-wrap>${pin.isStyle ? `<div class="ins-sub-row"><button type="button" class="ins-sub-chip" data-on="${!pin.sub ? 1 : 0}" data-psub="">细分自动识别</button>${wdPartOptionsFor(pin.cat).map(s => `<button type="button" class="ins-sub-chip" data-on="${pin.sub === s ? 1 : 0}" data-psub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}</div>
+        <div data-sub-wrap>${subRow}</div>
 
         <div class="ins-sec-label">给谁穿</div>
         <select class="ins-owner-sel" data-p-owner aria-label="给谁穿">
@@ -829,9 +839,11 @@ export function inspirationApp(ctx, hooks = {}) {
               if (!item) continue;
               const next = {...fields};
               if (pin.isStyle && !pin.sub && item.category) next.category = item.category;
-              const changed = item.category !== (next.category || item.category) || JSON.stringify(item.collections || []) !== JSON.stringify(next.collections) || (nameInput && item.name !== nameInput);
+              const nextSub = pin.isStyle ? '' : (next.subCategory || '');
+              const changed = item.category !== (next.category || item.category) || JSON.stringify(item.collections || []) !== JSON.stringify(next.collections)
+                || (pin.isStyle ? '' : String(item.subCategory || '')) !== nextSub || (nameInput && item.name !== nameInput);
               if (changed) {
-                await api.saveWardrobeItem({...item, category: next.category || item.category, collections: next.collections, ...(nameInput ? {name: nameInput} : {}), keepNaiTags: true});
+                await api.saveWardrobeItem({...item, category: next.category || item.category, collections: next.collections, ...(pin.isStyle ? {} : {subCategory: nextSub}), ...(nameInput ? {name: nameInput} : {}), keepNaiTags: true});
               }
             }
           } catch { /* ignore */ }
@@ -890,7 +902,7 @@ export function inspirationApp(ctx, hooks = {}) {
       if (pc) {
         pin.cat = pc.dataset.pcat;
         pin.isStyle = isWardrobeStyleCat(pin.cat, preWardrobe.items, extraCats);
-        pin.sub = '';
+        pin.sub = pin.isStyle ? '' : (guessAccessorySub(guessText, pin.cat) || '');
         refreshSheetDom();
         return;
       }

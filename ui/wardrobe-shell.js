@@ -1,9 +1,9 @@
-// 衣柜 + 购物（原服装店）合并后的统一入口（v4.9.43）：
+// 衣柜 + 购物（原服装店）合并后的统一入口（v4.9.44）：
 // 桌面只有「衣柜」一个图标，进去后在顶部用「衣柜 / 购物」切换两个页面。
 // 两个页面还是各自独立渲染的老模块（wardrobe.js / inspiration.js），这里只负责摆放和切换，互不干扰。
 import {createView} from './common.js';
-import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.43';
-import {inspirationApp as storePane} from './inspiration.js?v=4.9.43';
+import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.44';
+import {inspirationApp as storePane} from './inspiration.js?v=4.9.44';
 
 function mergedApp(ctx, startTab = 'wardrobe') {
   const view = createView(ctx, 'wardrobe');
