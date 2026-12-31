@@ -1311,7 +1311,7 @@ export async function registerXhsCommentsModule(router, ctx) {
       const shop = String(raw.shop || '').trim() || extractShop(raw.title || '');
       const extraChs = Array.isArray(raw.channels) ? raw.channels.filter(Boolean) : [];
       const isTb = raw.platform === 'taobao' || String(raw.id).startsWith('tb_');
-      const wantedChs = [...new Set([channel, ...extraChs, ...((shop || isTb) ? ['taobao'] : []), ...(isTb ? ['tb'] : [])])];
+      const wantedChs = [...new Set([channel, ...extraChs, ...((shop || isTb) ? ['taobao'] : []), ...(isTb ? ['tb'] : [])])].filter(c => !(String(raw.id).startsWith('ur_') && c === 'tb'));
       if (map.has(raw.id)) {
         const ex = map.get(raw.id);
         let changed = false;
@@ -1327,7 +1327,11 @@ export async function registerXhsCommentsModule(router, ctx) {
           if (s2 && !chs.includes('taobao')) { chs.push('taobao'); changed = true; }
         }
         if (!ex.title || ex.title === '穿搭分享') { if (raw.title) { ex.title = raw.title; changed = true; } }
-        for (const k of ['price', 'sales', 'itemUrl']) if (!ex[k] && raw[k]) { ex[k] = raw[k]; changed = true; }
+        for (const k of ['price', 'sales', 'itemUrl', 'code', 'tbSearchUrl', 'saleVolume']) if (!ex[k] && raw[k]) { ex[k] = raw[k]; changed = true; }
+        if (raw.noteLoaded && Array.isArray(raw.images) && raw.images.length > (ex.images || []).length) {
+          ex.images = raw.images; ex.noteLoaded = true; changed = true;
+          if (raw.cover) { ex.cover = raw.cover; changed = true; }
+        }
         if (changed) touched.push(ex);
         continue;
       }
@@ -1340,11 +1344,15 @@ export async function registerXhsCommentsModule(router, ctx) {
         cover: raw.cover, images, noteLoaded: Boolean(raw.noteLoaded),
         desc: raw.desc || '', cats: catsToAdd, channels: wantedChs, shop, addedAt: Date.now(),
       };
-      if (isTb) {
-        item.platform = 'taobao';
+      const isUr = raw.platform === 'ur' || String(raw.id).startsWith('ur_');
+      if (isTb || isUr) {
+        item.platform = isUr ? 'ur' : 'taobao';
         item.price = raw.price || '';
         item.sales = raw.sales || '';
         item.itemUrl = raw.itemUrl || raw.url || '';
+        if (raw.code) item.code = raw.code;
+        if (raw.tbSearchUrl) item.tbSearchUrl = raw.tbSearchUrl;
+        if (raw.saleVolume != null) item.saleVolume = raw.saleVolume;
       }
       poolCache.items.unshift(item);
       map.set(item.id, item);
@@ -1390,9 +1398,13 @@ export async function registerXhsCommentsModule(router, ctx) {
     const scrolls = Math.min(4, Math.max(0, Number(body.scrolls) || 1));
     await loadStorePool();
     const source = String(body.source || '');
-    if (channel === 'taobao' || source === 'taobao') {
-      if (!globalThis.__iphonieTbBridge) return json({ ok: false, error: '淘宝抓款模块还没加载，请稍后再试' }, 503);
+    if (channel === 'taobao' || source === 'taobao' || source === 'brand') {
+      if (!globalThis.__iphonieTbBridge) return json({ ok: false, error: '热门店铺图库模块还没加载，请稍后再试' }, 503);
       try {
+        if (source !== 'taobao-live' && typeof globalThis.__iphonieTbBridge.brandRefresh === 'function') {
+          const out = await globalThis.__iphonieTbBridge.brandRefresh({ keyword, cat, channel: channel === 'trend' ? 'trend' : (channel === 'taobao' ? 'taobao' : (cat || 'all')), maxItems: 40 });
+          return json(out, out.ok ? 200 : 502);
+        }
         const tbOut = await globalThis.__iphonieTbBridge.search({ keyword, cat, channel: channel === 'trend' ? 'trend' : (channel === 'taobao' ? 'taobao' : 'cat'), sort: 'sale-desc', maxItems: 44, scrolls: Math.min(2, scrolls) });
         return json(tbOut, tbOut.ok ? 200 : 502);
       } catch (e) {
@@ -1472,7 +1484,7 @@ export async function registerXhsCommentsModule(router, ctx) {
     await loadStorePool();
     let known = poolCache.items.find(x => x.id === id) || null;
     if (known && known.noteLoaded && Array.isArray(known.images) && known.images.length) {
-      return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images, shop: known.shop || '', channels: Array.isArray(known.channels) ? known.channels : ['xhs'] });
+      return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images, shop: known.shop || '', channels: Array.isArray(known.channels) ? known.channels : ['xhs'], price: known.price || '', sales: known.sales || '', itemUrl: known.itemUrl || '', code: known.code || '', tbSearchUrl: known.tbSearchUrl || '', platform: known.platform || '' });
     }
     if (known?.platform === 'taobao' || id.startsWith('tb_') || /taobao\.com|tmall\.com/i.test(inputUrl)) {
       if (!globalThis.__iphonieTbBridge) return json({ ok: false, error: '淘宝抓图模块还没加载' }, 503);
@@ -1576,7 +1588,7 @@ export async function registerXhsCommentsModule(router, ctx) {
   return {
     id: 'xhs-comments',
     name: '小红书服装店图库',
-    version: '0.2.1',
+    version: '0.2.2',
     capabilities: ['xhs-comments', 'xhs-store'],
     dispose() { /* keep browser alive across module hot-reloads */ },
   };

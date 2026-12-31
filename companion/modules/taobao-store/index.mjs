@@ -704,11 +704,231 @@ export async function registerTaobaoStoreModule(router, ctx) {
     }
   });
 
+
+  // ================= 免登录热门品牌官方商城直供（UR 官方商城，跟天猫 UR 旗舰店同一批当季款） =================
+  // 优势：纯服务器后端 HTTP 请求，不需要登录淘宝、不用开浏览器、不占内存、不触发淘宝风控。
+  const UR_API = 'https://kirin-api.ur.com.cn';
+  // UR 官方商城真实分类 ID（来自官方 /mall/saleCategory/listAll）
+  const UR_CAT_IDS = {
+    dress: ['4766180823763504394', '4766180823763504395', '4766180823763504400', '4766180823763504377'],
+    coat: ['4766180823763504369', '4911010956366422100', '4766180823763504371', '4766180823763504370', '4911010871851193434'],
+    knit: ['4766180823763504375'],
+    skirt: ['4766180823763504403', '4766180823763504405', '4766180823763504404', '4766180823763504365'],
+    pants: ['4799969571315599383', '4766180823763504364', '4893637907618039818', '4893637958177228921'],
+    shirt: ['4766180823763504383', '4766180823763504384', '4766180823763504385'],
+    top: ['4766180823763504388', '4766180823763504391', '4766180823763504392'],
+    suit: ['4766180823763504370'],
+    style_work: ['4766180823763504370', '4766180823763504383'],
+    style_simple: ['4766180823763504394', '4766180823763504375'],
+    trend: ['4841707924029331483'], // 热销 -> 每周新品 -> 优先上新
+    all: ['4766180823763504393', '4766180823763504375', '4766180823763504366', '4766180823763504402', '4766180823763504409'],
+  };
+  const UR_NON_CLOTH_RE = /(棒球帽|帽子|渔夫帽|针织帽|手提包|单肩包|斜挎包|托特包|腋下包|链条包|双肩包|钱包|卡包|女鞋|男鞋|运动鞋|帆布鞋|单鞋|高跟鞋|短靴|长靴|靴子|凉鞋|拖鞋|袜子|短袜|长筒袜|腰带|皮带|围巾|丝巾|披肩|项链|手链|耳环|耳钉|戒指|墨镜|太阳镜|眼镜|香水|发夹|发圈|发箍|手套)/;
+
+  function urHeaders() {
+    return {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Origin': 'https://www.ur.com.cn',
+      'Referer': 'https://www.ur.com.cn/',
+      'brandCode': 'UR001',
+      'Content-Type': 'application/json',
+    };
+  }
+
+  async function urApi(path, method = 'GET', body = null) {
+    const res = await fetch(UR_API + path, {
+      method,
+      headers: urHeaders(),
+      body: body != null ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error('UR 接口 HTTP ' + res.status);
+    const d = await res.json();
+    if (!d || d.success !== true) throw new Error('UR 接口返回异常：' + String(d?.message || d?.defaultMessages || '未知'));
+    return d.data;
+  }
+
+  function fmtUrSales(v) {
+    const n = Number(v || 0);
+    if (!n) return '';
+    if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '万人付款';
+    return n + '人付款';
+  }
+
+  function cleanUrTitle(name) {
+    return String(name || 'UR 当季新款').replace(/^【[^】]+】/, '').replace(/[#＃].*$/, '').replace(/\++$/, '').trim() || 'UR 当季新款';
+  }
+
+  function urMediaUrl(m) {
+    if (!m) return '';
+    if (typeof m === 'string') return m.startsWith('http') ? m : '';
+    const p = String(m.path || m.url || '');
+    if (!p) return '';
+    if (p.startsWith('http')) return p;
+    const host = String(m.host || 'https://ufm-prod-bucket.obs.cn-south-1.myhuaweicloud.com:443').replace(/\/$/, '');
+    return host + (p.startsWith('/') ? p : '/' + p);
+  }
+
+  function pickUrImages(info) {
+    const groups = Array.isArray(info?.slideImageList) ? info.slideImageList : [];
+    const cover = String(info?.coverImage || '');
+    const coverPrefix = cover.split('/').pop().replace(/_\d+\.jpg.*$/i, '');
+    let gi = groups.findIndex(g => String(g.skcCode || '') === coverPrefix);
+    if (gi < 0) gi = groups.findIndex(g => (g.medias || []).some(m => urMediaUrl(m) === cover));
+    if (gi < 0) gi = 0;
+    const out = [];
+    const push = u => { if (u && !out.includes(u)) out.push(u); };
+    const primary = groups[gi];
+    if (primary) {
+      const urls = (primary.medias || []).map(urMediaUrl).filter(Boolean).sort((a, b) => {
+        const na = parseInt((a.match(/_(\d+)\.jpg/i) || [])[1] || '99', 10);
+        const nb = parseInt((b.match(/_(\d+)\.jpg/i) || [])[1] || '99', 10);
+        return na - nb;
+      });
+      for (const u of urls) push(u);
+    }
+    // 补充其他颜色的上身图（第1张）和平铺图（第6张），让用户有多种颜色可挑
+    for (let i = 0; i < groups.length && out.length < 10; i++) {
+      if (i === gi) continue;
+      const urls = (groups[i].medias || []).map(urMediaUrl).filter(Boolean);
+      const u1 = urls.find(u => /_1\.jpg/i.test(u)) || urls[0];
+      push(u1);
+    }
+    for (let i = 0; i < groups.length && out.length < 10; i++) {
+      if (i === gi) continue;
+      const urls = (groups[i].medias || []).map(urMediaUrl).filter(Boolean);
+      const u6 = urls.find(u => /_6\.jpg/i.test(u));
+      push(u6);
+    }
+    return out.slice(0, 10);
+  }
+
+  async function mapPoolLimit(arr, limit, worker) {
+    const out = [];
+    let idx = 0;
+    async function next() {
+      while (idx < arr.length) {
+        const cur = arr[idx++];
+        try { out.push(await worker(cur)); } catch { out.push(null); }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(limit, Math.max(1, arr.length)) }, next));
+    return out.filter(Boolean);
+  }
+
+  async function urSearchOnce({ saleCategoryId = '', keyword = '', pageNum = 1, pageSize = 36 }) {
+    const data = await urApi('/mall/product/search', 'POST', {
+      pageNum, pageSize, keyword: String(keyword || ''), series: '', productGroupIdList: [],
+      minSalePrice: '', maxSalePrice: '', saleCategoryId: String(saleCategoryId || ''), activityId: '',
+      sortBySalePrice: false, sortBySalesVolume: true, sortType: 'SalesVolume',
+    });
+    return Array.isArray(data?.list) ? data.list : [];
+  }
+
+  async function urBuildPoolItems(rawList, cat, extraChs = [], wantN = 24) {
+    const clean = rawList.filter(x => x && x.id && x.name && !UR_NON_CLOTH_RE.test(x.name));
+    // 优先按列表顺序（销量从高到低），去重
+    const seen = new Set();
+    const dedup = [];
+    for (const x of clean) { if (!seen.has(x.id)) { seen.add(x.id); dedup.push(x); } }
+    const chosen = dedup.slice(0, wantN);
+    const details = await mapPoolLimit(chosen, 4, async it => {
+      try { return await urApi(`/mall/product/mini/${encodeURIComponent(it.id)}/info`); } catch { return null; }
+    });
+    const byId = new Map(details.filter(Boolean).map(d => [String(d.id), d]));
+    const list = [];
+    for (const it of chosen) {
+      const d = byId.get(String(it.id));
+      if (!d) continue;
+      const imgs = pickUrImages(d);
+      const cover = String(d.coverImage || imgs[0] || it.image || '');
+      if (!cover) continue;
+      if (UR_NON_CLOTH_RE.test(String(d.categoryName || '') + ' ' + d.name)) continue;
+      const finalImgs = imgs.length ? imgs : [cover];
+      const cats = cat && cat !== 'all' && !['trend', 'taobao', 'style_work', 'style_simple'].includes(cat) ? [cat] : [];
+      list.push({
+        id: 'ur_' + String(it.id),
+        platform: 'ur',
+        url: `https://www.ur.com.cn/product-detail/${it.id}`,
+        itemUrl: `https://www.ur.com.cn/product-detail/${it.id}`,
+        title: cleanUrTitle(d.name || it.name),
+        shop: 'UR官方旗舰店',
+        author: 'UR官方旗舰店',
+        price: String(d.salePrice ?? it.salePrice ?? ''),
+        sales: fmtUrSales(it.saleVolume),
+        likes: fmtUrSales(it.saleVolume),
+        saleVolume: Number(it.saleVolume || 0),
+        code: String(d.code || it.code || ''),
+        tbSearchUrl: `https://s.taobao.com/search?q=${encodeURIComponent('UR ' + String(d.code || it.code || '') + ' 女装')}`,
+        cover,
+        images: finalImgs,
+        noteLoaded: true,
+        desc: `${cleanUrTitle(d.name || it.name)}｜货号 ${d.code || it.code || ''}｜UR 官方旗舰店当季款`,
+        cats,
+        channels: [...new Set(['taobao', ...extraChs])],
+      });
+    }
+    return list;
+  }
+
+  async function brandRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40 } = {}) {
+    if (!globalThis.__iphonieStoreBridge) return { ok: false, error: '共享图池还没就绪，请稍后再试' };
+    const kw = String(keyword || '').trim();
+    const cleanCat = String(cat || '');
+    const extraChs = channel === 'trend' ? ['trend'] : [];
+    let raw = [];
+
+    // 指定分类（且非自定义关键词）时按官方分类 ID 拉销量榜；否则按关键词搜
+    const catIds = UR_CAT_IDS[cleanCat] || [];
+    const isGenericKw = !kw || /穿搭|热店|新品/.test(kw);
+    if (catIds.length && isGenericKw) {
+      // 多子类合并后按销量排序，保证分类精准且不重样
+      for (const cid of catIds.slice(0, 3)) {
+        try {
+          const part = await urSearchOnce({ saleCategoryId: cid, pageSize: 36 });
+          raw.push(...part);
+        } catch {}
+      }
+    } else {
+      const searchKw = kw ? kw.replace(/\s*穿搭\s*$/g, '').trim() : '连衣裙';
+      raw = await urSearchOnce({ keyword: searchKw, saleCategoryId: catIds[0] || '', pageSize: 48 }).catch(() => []);
+      if (!catIds.length && !raw.length) raw = await urSearchOnce({ keyword: searchKw, pageSize: 48 }).catch(() => []);
+    }
+
+    let list = await urBuildPoolItems(raw, cleanCat, extraChs, Math.min(48, Math.max(8, Number(maxItems) || 32)));
+    // 若自定义关键词过滤后太少且指定了分类，用分类榜单兜底补足
+    if (kw && !isGenericKw && cleanCat && UR_CAT_IDS[cleanCat] && list.length < 8) {
+      const coreWords = kw.replace(/[^\u4e00-\u9fa5a-zA-Z]/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(女|女士|新款|秋冬|冬季)$/.test(w));
+      const filtered = raw.filter(x => coreWords.some(w => x.name.includes(w)));
+      if (filtered.length >= 4) list = await urBuildPoolItems(filtered, cleanCat, extraChs, maxItems);
+    }
+
+    const mr = await globalThis.__iphonieStoreBridge.addItems(list, cleanCat && cleanCat !== 'all' && !['trend'].includes(cleanCat) ? cleanCat : '', { channel: channel === 'trend' ? 'trend' : 'taobao' });
+    const wantIds = new Set(list.map(x => x.id));
+    const allItems = await globalThis.__iphonieStoreBridge.list();
+    const matched = allItems.filter(x => wantIds.has(x.id)).slice(0, maxItems + 8);
+    return {
+      ok: true, source: 'ur-official', shop: 'UR官方旗舰店', needLogin: false, captcha: false, rateLimited: false,
+      keyword: kw, found: raw.length, built: list.length, added: mr.added, total: mr.total, matched, touched: matched,
+    };
+  }
+
+  router.post('/brand-refresh', async ({ readJson, json }) => {
+    const b = await readJson(65536).catch(() => ({}));
+    try {
+      const out = await brandRefresh({ keyword: b.keyword || '', cat: b.cat || '', channel: b.channel || 'taobao', maxItems: b.maxItems || b.limit || 36 });
+      json(out, out.ok ? 200 : 500);
+    } catch (e) {
+      json({ ok: false, error: String(e?.message || e) }, 500);
+    }
+  });
+
   globalThis.__iphonieTbBridge = Object.assign(globalThis.__iphonieTbBridge || {}, {
     isLoggedIn,
     search: doSearch,
     fetchItem: doFetchItem,
+    brandRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.2.0', mountPath: 'taobao-store', capabilities: ['taobao-store'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.0', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }
