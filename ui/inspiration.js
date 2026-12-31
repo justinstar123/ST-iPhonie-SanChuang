@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.36';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, itemMatchesCat, storeTrendKeywords} from '../core/inspiration.js?v=4.9.36';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.37';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, itemMatchesCat, storeTrendKeywords} from '../core/inspiration.js?v=4.9.37';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -99,6 +99,10 @@ export function inspirationApp(ctx) {
 
   function isUr(it) {
     return Boolean(it && (it.platform === 'ur' || String(it.id || '').startsWith('ur_')));
+  }
+
+  function isLyt(it) {
+    return Boolean(it && (it.shop === '龙牙童' || String(it.id || '').startsWith('lyt_')));
   }
 
   function isPureTb(it) {
@@ -263,7 +267,7 @@ export function inspirationApp(ctx) {
       const plan = nextRestockPlan(catObj);
       kw = plan.keyword; targetCatId = plan.targetCatId; channel = plan.channel; sort = plan.sort;
     }
-    restockLabel = `正在品牌官方店按销量拉「${kw.replace(/\s*穿搭\s*$/, '') || catObj.name}」…`;
+    restockLabel = isLyt({ shop: /龙牙童/.test(kw) ? '龙牙童' : '' }) ? `正在龙牙童热店按销量拉「${kw || '热销款'}」…` : `正在品牌官方店按销量拉「${kw.replace(/\s*穿搭\s*$/, '') || catObj.name}」…`;
     refreshToolbarMeta();
     try {
       const catForTb = targetCatId || (!catObj.special && catObj.id !== 'all' ? catObj.id : '');
@@ -467,7 +471,7 @@ export function inspirationApp(ctx) {
       <div class="store-detail-top">
         <button type="button" class="store-back-btn" data-act="back">‹ 服装店</button>
         <strong class="store-detail-ttl">衣服详情</strong>
-        <a class="store-ext-link" href="${esc(isUr(it) ? (it.itemUrl || it.url) : (isPureTb(it) ? taobaoSearchUrl(it) : it.url))}" target="_blank" rel="noopener noreferrer">${isUr(it) ? '官方商城 ›' : (isPureTb(it) ? '淘宝原商品 ›' : '小红书原帖 ›')}</a>
+        <a class="store-ext-link" href="${esc(isUr(it) ? (it.itemUrl || it.url) : (isPureTb(it) ? taobaoSearchUrl(it) : it.url))}" target="_blank" rel="noopener noreferrer">${isUr(it) ? '官方商城 ›' : (isLyt(it) ? '去淘宝搜 ›' : (isPureTb(it) ? '淘宝原商品 ›' : '小红书原帖 ›'))}</a>
       </div>
       <div class="store-detail-scroll" data-keep-scroll="store-detail-scroll">
         <div class="store-stage">
@@ -481,7 +485,7 @@ export function inspirationApp(ctx) {
         ${imgs.length > 1 ? `<div class="store-thumbs" data-thumbs="1">${imgs.map((u, i) => `<button type="button" class="store-thumb" data-thumb="${i}" aria-pressed="${i === idx}" aria-label="第 ${i + 1} 张">${imgHtml(u, {alt: ''})}</button>`).join('')}</div>` : ''}
         <div class="store-info">
           <h2 class="store-info-title">${esc(it.title || '衣服')}</h2>
-          <p class="store-info-meta">${isUr(it) ? `🍑 UR 官方旗舰店当季款（模特实拍+平铺图）${it.price ? ` · ¥${esc(it.price)}` : ''}${it.sales ? ` · ${esc(it.sales)}` : ''}` : (isPureTb(it) ? `🍑 淘宝模特实拍商品图${it.price ? ` · ¥${esc(it.price)}` : ''}${it.sales ? ` · ${esc(it.sales)}` : ''}` : `${itemChannels(it).includes('taobao') || it.shop ? '🍑 淘宝热店精选 · ' : ''}穿搭图来自小红书${it.author ? ` · @${esc(it.author)}` : ''}${it.likes ? ` · ♥ ${esc(it.likes)}` : ''}`)}</p>
+          <p class="store-info-meta">${isUr(it) ? `🍑 UR 官方旗舰店当季款（模特实拍+平铺图）${it.price ? ` · ¥${esc(it.price)}` : ''}${it.sales ? ` · ${esc(it.sales)}` : ''}` : (isLyt(it) ? `🍑 龙牙童热店爆款（模特实拍棚拍图）${it.price ? ` · ¥${esc(it.price)}` : ''}${it.sales ? ` · 销量 ${esc(it.sales)}` : ''}` : (isPureTb(it) ? `🍑 淘宝模特实拍商品图${it.price ? ` · ¥${esc(it.price)}` : ''}${it.sales ? ` · ${esc(it.sales)}` : ''}` : `${itemChannels(it).includes('taobao') || it.shop ? '🍑 淘宝热店精选 · ' : ''}穿搭图来自小红书${it.author ? ` · @${esc(it.author)}` : ''}${it.likes ? ` · ♥ ${esc(it.likes)}` : ''}`))}</p>
           <div class="store-tb-box">
             <span class="store-tb-name">${it.shop ? `🍑 店铺：${esc(it.shop)}${it.code ? `（款号 ${esc(it.code)}）` : ''}` : (itemChannels(it).includes('taobao') || it.shop ? '🍑 淘宝热店精选款' : '🍑 看中款式想去淘宝买？')}</span>
             <a class="store-tb-go" href="${esc(taobaoSearchUrl(it))}" target="_blank" rel="noopener noreferrer">${isPureTb(it) && !isUr(it) ? '去淘宝看这件 ›' : '去淘宝搜同款 ›'}</a>
