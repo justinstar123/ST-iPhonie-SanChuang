@@ -880,7 +880,8 @@ export async function registerTaobaoStoreModule(router, ctx) {
 
   async function taouqFetchHtml(path) {
     let lastErr = '';
-    for (let i = 0; i < 5; i++) {
+    const maxTry = path.startsWith('/id-') ? 4 : 5;
+    for (let i = 0; i < maxTry; i++) {
       try {
         const res = await fetch('https://www.taouq.com' + path, {
           headers: {
@@ -891,7 +892,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
             'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'none', 'Sec-Fetch-User': '?1',
           },
           redirect: 'follow',
-          signal: AbortSignal.timeout(9000),
+          signal: AbortSignal.timeout(6500),
         });
         const txt = await res.text();
         if (res.status === 200 && txt.length > 15000 && txt.includes('href="/id-')) return txt;
@@ -1119,5 +1120,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     lytDetailImages,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.2', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.3', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }
