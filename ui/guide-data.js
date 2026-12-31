@@ -1,7 +1,7 @@
 // Structured tutorial content for 设置 → 关于 → 使用指南 (lazy-loaded with ui/guide.js).
 // Every app id matches ui/apps.js and every icon key matches ui/icons.js.
 import {APPS_PART_A} from './guide-apps-a.js';
-import {APPS_PART_B} from './guide-apps-b.js';
+import {APPS_PART_B} from './guide-apps-b.js?v=4.9.30';
 
 export const GUIDE_TABS = [
   {id: 'start', label: '起步'},

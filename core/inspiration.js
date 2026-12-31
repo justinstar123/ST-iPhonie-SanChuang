@@ -293,119 +293,208 @@ export function mergePosts(oldList = [], newList = [], max = 180) {
   return [...map.values()].sort((a, b) => (b.fetchedAt || b.at || 0) - (a.fetchedAt || a.at || 0)).slice(0, max);
 }
 
-// ---------- 评论区：AI 生成 + 本地真实感兜底，带「晒穿搭图」评论 ----------
+// ---------- 讨论区：地道小红书版式与语感 + 同风格参考穿搭图（诚实标注，非冒充原帖评论） ----------
 
 export const PHOTO_COMMENTS = Object.freeze([
-  '我前阵子也入了类似款，给你们看下上身效果',
-  '交作业！照着博主搭了一套，真的太显瘦了',
-  '我158小个子穿也是这个比例，附一张实拍',
-  '买了平替回来，质感居然还可以，晒一下',
-  '搭了一双小白鞋感觉更日常了，看图👇',
-  '周末出门就穿的这套，朋友都问链接哈哈',
-  '梨形身材亲测能穿！附上我的上身图',
-  '加了个贝雷帽，氛围感直接拉满，姐妹们看效果',
-  '回购第二套了，质量没翻车，实拍为证',
-  '翻出去年的外套搭了下，好像也蛮搭的',
+  '给姐妹递个参考，类似的版型这样搭也好看',
+  '突然想到这种配色也能配浅色系单品，放个参考图',
+  '分享一套我存的同风格搭配，氛围感差不多',
+  '借楼放个搭配思路参考，下半身换成这种也很顺',
+  '找到一套色系很像的参考图，姐妹们可以对比着看',
+  '同风格换种单品的感觉，这样搭会更日常一点',
+  '翻收藏夹找到张类似的，给犹豫的姐妹做个参考',
+  '这个色系还可以走这种路线，参考一下搭配比例',
+  '刷到过一套差不多的配色，发出来给姐妹多点思路',
+  '搭浅口鞋还是靴子纠结中，放个偏日常的参考图',
+  '梨形姐妹可以参考下这个比例，视觉上更顺',
+  '存了好久的一张搭配参考，跟这套风格挺搭',
 ]);
 
 export const LOCAL_COMMENT_TEXTS = Object.freeze([
-  '姐妹这套也太绝了吧！！求个外套链接🥺',
-  '好会搭！！这个配色看着好舒服',
-  '已收藏，明天就照着这套穿出门',
-  '蹲一个链接，尤其是包包！！',
+  '姐妹这套配色好舒服，看着就很贵气',
+  '已收藏，等降温了就照着这套穿出门',
   '158小个子能抄作业吗，怕压身高',
-  '求问外套是什么材质的呀，会不会起球',
-  '这就是我一直想找的那种松弛感！',
-  '腰线拉得好高，显得腿好长',
+  '腰线拉得好高，比例一下就出来了',
   '看起来软软糯糯的，好温柔',
   '微胖梨形身材可以参考吗？',
-  '这也太适合约会了吧，存了存了',
-  '求内搭链接！颜色好特别',
+  '这就是我一直想找的那种松弛感',
   '普通身材穿也好看才是真本事',
   '刚刷到就被种草了，钱包捂不住了',
-  '求鞋子链接，搭得刚刚好',
-  '这套通勤穿完全不夸张，明天试试',
-  '博主审美在线，每套都在我的点上',
-  '问下尺码，平时穿M码这件买什么码合适',
-  '颜色好显白！黄皮星人狂喜',
+  '这套通勤穿完全不夸张，明天就试试',
   '简简单单就很好看，收藏了慢慢学',
-  '这一套拍得好有杂志感',
-  '蹲蹲整套链接，一次买齐省事',
-  '帽子是点睛之笔，加上感觉都不一样了',
-  '好看！比那些花里胡哨的穿搭实用多了',
   '有种很贵但其实很平价的感觉哈哈哈',
-  '求围巾链接！氛围感全靠它了',
   '天气冷了正愁怎么搭，刷到这条刚好',
-  '这比例真的绝了，腿长两米即视感',
+  '这个配色对黄皮友好吗，蹲个真实反馈',
+  '码住！先瘦两斤再安排上哈哈',
+  '氛围感拉满，拍照肯定很出片',
+  '喜欢这种不费力的好看，不用硬凹',
+  '早八人狂喜，随便抓两件就能出门',
 ]);
+
+const NET_NAMES = Object.freeze([
+  '一只桃桃', '今天早睡了吗', 'Momo', '不吃香菜的猫', '芝士就是力量', '碳水脑袋圆圆',
+  '奶芙芙', '半岛小奶盖', '睡不醒的阿团', '小饼干儿', '橘子海漫步', '一颗牛油果呀',
+  '咸蛋黄爱好者', '晚风邮差', '小鹿茸', '半糖去冰', '是栗子呀', '冬阴功不加辣',
+  '桃桃气泡水', '奶盖三分甜', '小满即安', '人间清醒桃', '布丁不加糖', '早八特困生',
+  '奶油泡芙卷', '柠檬养乐多', '软软糯糯团', '小陈不沉', '一只绵羊卷', '星星泡饭',
+  '焦糖拿铁不加糖', '月亮邮递员', '草莓大福子', '小梨涡涡', '糖炒栗子酱', '深海鳕鱼堡',
+  '元气桃桃酱', '不熬夜冠军', '奶油橘子', '银河投递员', '西瓜中间那块', '乌龙茶冻',
+  '脆桃党在此', '糯米小团子', '今日宜摸鱼', '奶盐芝士棒', '杏子熟了', '海盐小面包',
+  '小熊软糖酱', '南风知我意', '甜甜圈本圈', '小火炉暖暖', '橘子气泡美式', '松松软软包',
+]);
+
+const IP_PLACES = Object.freeze([
+  '广东', '浙江', '江苏', '上海', '北京', '四川', '湖北', '湖南', '山东', '福建',
+  '河南', '陕西', '重庆', '安徽', '辽宁', '河北', '天津', '江西', '广西', '云南', '山西', '贵州',
+]);
+
+const CLOTHING_WORDS = Object.freeze([
+  '小香风', '马面裙', '新中式', '洛丽塔', '百褶裙', '连衣裙', '半身裙', '阔腿裤', '牛仔裤',
+  '西装外套', '西装', '风衣', '大衣', '羽绒服', '羊羔毛', '针织开衫', '毛衣', '针织衫', '卫衣',
+  '衬衫', '开衫', '外套', '夹克', '皮衣', '羽绒服', '吊带裙', '短裙', '工装裤', '鲨鱼裤',
+  '包包', '托特包', '腋下包', '靴子', '长靴', '短靴', '鞋子', '乐福鞋', '玛丽珍', '帽子',
+  '贝雷帽', '围巾', '丝巾', '腰带', '发夹', '发饰', '韩系', '法式', '通勤', '甜系', '纯欲',
+]);
+
+const SUB_REPLY_TEXTS = Object.freeze([
+  '同蹲一个链接！', '谢谢姐妹提醒！', '我也想知道这个', '姐妹眼光一样哈哈',
+  '我160穿S码参考一下', '同问材质，怕显廉价', '先码住慢慢挑', '+1 黄皮蹲反馈',
+  '这个颜色确实不挑人', '看了下评论区确实有平替思路',
+]);
+
+export function extractClothingWords(post) {
+  const s = `${post?.title || ''} ${post?.desc || ''} ${(post?.tags || []).join(' ')}`;
+  const found = [];
+  for (const w of CLOTHING_WORDS) if (s.includes(w) && !found.includes(w)) found.push(w);
+  return found.slice(0, 5);
+}
+
+function keywordComment(kw, rnd) {
+  const list = [
+    `求一个${kw}的链接，颜色看着好正`,
+    `想问问这件${kw}是哪家店的呀`,
+    `${kw}会不会显壮呀，肩宽星人纠结`,
+    `有平替的${kw}推荐吗姐妹们`,
+    `${kw}小个子能驾驭吗，155举手`,
+    `蹲一个${kw}的材质反馈，怕起球`,
+  ];
+  return list[Math.floor(rnd() * list.length)];
+}
 
 export function guessSimilarImages(post, pool = []) {
   const seen = new Set(post.images.map(x => x.full));
   const out = [];
+  const pTags = post.tags || [];
+  const kws = extractClothingWords(post);
+  const scored = [];
   for (const p of pool) {
     if (!p || p.id === post.id) continue;
-    const sharedTag = (post.tags || []).some(t => (p.tags || []).includes(t));
-    const imgs = sharedTag ? p.images : (p.images || []).slice(0, 1);
-    for (const im of imgs.slice(0, sharedTag ? 2 : 1)) {
+    const sharedTag = pTags.some(t => (p.tags || []).includes(t));
+    const kwHits = kws.filter(k => `${p.title || ''}${(p.tags || []).join('')}`.includes(k)).length;
+    scored.push({p, score: (sharedTag ? 2 : 0) + kwHits});
+  }
+  scored.sort((a, b) => b.score - a.score);
+  for (const {p} of scored) {
+    for (const im of (p.images || []).slice(0, 1)) {
       if (!im?.thumb || seen.has(im.full)) continue;
       seen.add(im.full);
-      out.push({thumb: im.thumb, full: im.full || im.thumb, w: im.w || 600, h: im.h || 800});
+      out.push({
+        thumb: im.thumb, full: im.full || im.thumb, w: im.w || 600, h: im.h || 800,
+        sourceTitle: String(p.title || '').slice(0, 60), pageUrl: p.pageUrl || '', platform: p.platform || '小红书',
+      });
     }
   }
   return out;
 }
 
+export function ipForName(name) {
+  return IP_PLACES[hash32(String(name || '网友')) % IP_PLACES.length];
+}
+
+function recentCommentTime(rnd, index, total) {
+  // 热门前排评论时间跨度更自然：最近几小时到 28 天内，不显示清一色「N 年前」
+  const now = Date.now();
+  const dayMs = 86400000;
+  const maxDays = index < 2 ? 3 : index < 6 ? 10 : 26;
+  const hoursAgo = Math.floor(rnd() * maxDays * 24 * (0.5 + 0.5 * (index / Math.max(1, total))));
+  return now - Math.max(3, hoursAgo) * 3600000 - Math.floor(rnd() * 50) * 60000;
+}
+
+function makeSubReplies(rnd, count, now) {
+  const used = new Set(), out = [];
+  for (let i = 0; i < count; i++) {
+    const t = SUB_REPLY_TEXTS[Math.floor(rnd() * SUB_REPLY_TEXTS.length)];
+    if (used.has(t)) continue;
+    used.add(t);
+    const n = NET_NAMES[Math.floor(rnd() * NET_NAMES.length)];
+    out.push({id: `s_${Math.floor(rnd() * 1e9).toString(36)}_${i}`, name: n, text: t, likes: Math.floor(rnd() * 18), ip: ipForName(n), at: now - Math.floor(rnd() * 72) * 3600000});
+  }
+  return out;
+}
+
 export function localCommentsFor(post, pool = [], {count = 9, salt = 0} = {}) {
-  const rnd = seededRandom(hash32(`${post.id}:local:${salt}`));
+  const rnd = seededRandom(hash32(`${post.id}:local2:${salt}`));
   const usedText = new Set(), usedName = new Set();
   const comments = [];
-  const photoCount = count >= 6 ? (rnd() > 0.35 ? 3 : 2) : 1;
-  const photoSlots = new Set();
-  while (photoSlots.size < photoCount) photoSlots.add(1 + Math.floor(rnd() * (count - 1)));
   const imgPool = guessSimilarImages(post, pool);
+  const kws = extractClothingWords(post);
+  const photoCount = count >= 6 && imgPool.length ? (rnd() > 0.35 ? 3 : 2) : (imgPool.length ? 1 : 0);
+  const photoSlots = new Set();
+  let guard = 0;
+  while (photoSlots.size < photoCount && guard++ < 40) {
+    // 带图评论错落分布在中间位置，不扎堆在第一屏
+    photoSlots.add(1 + Math.floor(rnd() * Math.max(1, count - 2)));
+  }
+  const textCandidates = [];
+  for (const kw of kws.slice(0, 3)) textCandidates.push(keywordComment(kw, rnd));
+  for (let i = 0; i < LOCAL_COMMENT_TEXTS.length; i++) textCandidates.push(LOCAL_COMMENT_TEXTS[Math.floor(rnd() * LOCAL_COMMENT_TEXTS.length)]);
+
   let imgCursor = Math.floor(rnd() * Math.max(1, imgPool.length));
   for (let i = 0; i < count; i++) {
-    let text = '';
-    if (photoSlots.has(i)) {
-      for (let k = 0; k < PHOTO_COMMENTS.length && !text; k++) {
-        const c = PHOTO_COMMENTS[Math.floor(rnd() * PHOTO_COMMENTS.length)];
-        if (!usedText.has(c)) text = c;
-      }
-    } else {
-      for (let k = 0; k < LOCAL_COMMENT_TEXTS.length && !text; k++) {
-        const c = LOCAL_COMMENT_TEXTS[Math.floor(rnd() * LOCAL_COMMENT_TEXTS.length)];
-        if (!usedText.has(c)) text = c;
-      }
-    }
-    if (!text) text = LOCAL_COMMENT_TEXTS[i % LOCAL_COMMENT_TEXTS.length];
+    const isPhoto = photoSlots.has(i);
+    const text = isPhoto
+      ? PHOTO_COMMENTS[Math.floor(rnd() * PHOTO_COMMENTS.length)]
+      : (textCandidates.find(t => !usedText.has(t)) || LOCAL_COMMENT_TEXTS[i % LOCAL_COMMENT_TEXTS.length]);
     usedText.add(text);
+
     let name = '';
-    for (let k = 0; k < BLOGGER_NAMES.length * 2 && !name; k++) {
-      const n = BLOGGER_NAMES[Math.floor(rnd() * BLOGGER_NAMES.length)] + (rnd() > 0.6 ? Math.floor(10 + rnd() * 89) : '');
+    for (let k = 0; k < NET_NAMES.length * 2 && !name; k++) {
+      const n = NET_NAMES[Math.floor(rnd() * NET_NAMES.length)];
       if (!usedName.has(n)) name = n;
     }
-    usedName.add(name);
-    const hasPhoto = photoSlots.has(i) && imgPool.length > 0;
-    const photos = hasPhoto ? [imgPool[imgCursor++ % imgPool.length]] : [];
-    if (hasPhoto && imgPool.length > 3 && rnd() > 0.6) photos.push(imgPool[imgCursor++ % imgPool.length]);
+    usedName.add(name || `热心网友${i + 1}`);
+    name = name || `热心网友${i + 1}`;
+
+    const hasPhoto = isPhoto && imgPool.length > 0;
+    const photos = [];
+    if (hasPhoto) {
+      photos.push(imgPool[imgCursor++ % imgPool.length]);
+      if (imgPool.length > 4 && rnd() > 0.72) photos.push(imgPool[imgCursor++ % imgPool.length]);
+    }
+    // 小红书热评排序：前排点赞较高，靠后大部分 0~40，固定有 1~2 条 0 赞（0 时不显示数字）
+    const likes = i === 0 ? 260 + Math.floor(rnd() * 900)
+      : i < 3 ? 45 + Math.floor(rnd() * 220)
+      : (i === 4 || i === 7 || rnd() < 0.22) ? 0 : Math.floor(rnd() * rnd() * 95);
+    const replies = (i < 4 && rnd() > 0.42) ? makeSubReplies(rnd, 1 + Math.floor(rnd() * 2), Date.now()) : [];
     comments.push({
       id: `c${salt}_${i}_${hash32(name + text).toString(36)}`,
-      name: name || `网友${i + 1}`, text, likes: Math.floor(rnd() * rnd() * 680), photos,
-      at: (post.at || Date.now()) + Math.floor(rnd() * 72) * 3600 * 1000,
+      name, text, likes, photos, replies,
+      ip: ipForName(name),
+      at: recentCommentTime(rnd, i, count),
     });
   }
   return comments;
 }
 
 export function buildCommentPrompt(post) {
-  const system = '你是小红书/得物的真实用户评论区。只输出一个 JSON 数组，不要任何解释或 markdown 代码块。评论要口语化、真实、有梗，像真人随手写的，不要整齐划一的夸。';
+  const system = '你是小红书穿搭笔记评论区里的真实网友，写口语化、有生活气、长短不一的评论。只输出一个 JSON 数组，不要任何解释或 markdown 代码块。';
   const prompt = [
-    `这是一篇「${post.platform || '小红书'}」平台的穿搭笔记。`,
+    `这是一篇穿搭笔记（平台：${post.platform || '小红书'}）。`,
     `标题：${post.title}`,
     `简介：${String(post.desc || '').slice(0, 180)}`,
     `标签：${(post.tags || []).join('、')}`,
-    '请写 10 条评论，格式为 JSON 数组，每项 {"name":"网友昵称（4~10字，各不相同）","text":"评论内容（8~36字，可用1个emoji）","likes":整数,"photo":布尔值}。',
-    '要求：恰好 2 条 photo 设为 true，且这两条的 text 必须是「晒自己买了/穿了类似款的上身效果图」的口吻（比如我158穿效果、交作业上身图等）；其余 8 条围绕求链接、问尺码材质、夸配色、小个子微胖能不能穿、收藏打卡等自然话题。likes 在 0~600 之间，大多数不超过 50。',
+    '请写 12 条评论，格式为 JSON 数组，每项：{"name":"日常网名（2~10字，像普通网友，不要都带穿搭二字）","text":"评论内容（6~38字，自然口语）","likes":整数,"photo":布尔值,"replies":["楼中楼短回复（可选）"]}。',
+    '要求：1. 恰好 2 条 photo 设为 true，这 2 条 text 用「分享类似搭配参考图给姐妹们看」的口吻（如“放个同风格参考，这样配也好看”），不要谎称是自己的上身实拍；2. 其余 10 条围绕标题里的具体单品/风格提问或感叹（求链接、问尺码材质、小个子微胖、黄皮显白、搭配鞋子包包、收藏打卡等），不要重复；3. likes 大多数在 0~40（部分可为 0），个别热门在 150~800；4. 挑 3 条加上 1~2 条简短的楼中楼回复。',
   ].join('\n');
   return {system, prompt};
 }
@@ -418,12 +507,26 @@ export function parseAiComments(raw, post, pool = [], salt = 0) {
   let arr = null;
   try { arr = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (!Array.isArray(arr)) return null;
+  const rnd = seededRandom(hash32(`${post.id}:ai:${salt}`));
   const clean = [];
   for (const item of arr.slice(0, 14)) {
     const body = String(item?.text || '').replace(/\s+/g, ' ').trim().slice(0, 90);
     if (!body) continue;
     const name = String(item?.name || '热心网友').trim().slice(0, 14) || '热心网友';
-    clean.push({id: `ai${salt}_${clean.length}`, name, text: body, likes: Math.max(0, Math.min(9999, Math.round(Number(item?.likes) || 0))), wantPhoto: item?.photo === true, photos: []});
+    const rawSubs = Array.isArray(item?.replies) ? item.replies : [];
+    const replies = [];
+    rawSubs.slice(0, 3).forEach((r, ri) => {
+      const rt = String(typeof r === 'string' ? r : r?.text || '').trim().slice(0, 60);
+      if (!rt) return;
+      const rn = String(typeof r === 'object' && r?.name ? r.name : NET_NAMES[(hash32(name + ri) + ri) % NET_NAMES.length]).slice(0, 14);
+      replies.push({id: `airs_${salt}_${clean.length}_${ri}`, name: rn, text: rt, likes: Math.floor(rnd() * 12), ip: ipForName(rn), at: recentCommentTime(rnd, clean.length, 12)});
+    });
+    clean.push({
+      id: `ai${salt}_${clean.length}`, name, text: body, replies,
+      likes: Math.max(0, Math.min(9999, Math.round(Number(item?.likes) || 0))),
+      ip: ipForName(name), at: recentCommentTime(rnd, clean.length, 12),
+      wantPhoto: item?.photo === true, photos: [],
+    });
   }
   if (clean.length < 4) return null;
   const imgPool = guessSimilarImages(post, pool);

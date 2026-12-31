@@ -1,17 +1,17 @@
 // 灵感 App：像小红书一样的刷灵感社区，首个板块是「穿搭」（后续可扩展更多板块）。
 // 数据：伴侣后端代理拉取百度图片聚合的小红书/得物等真实穿搭帖图与标题简介；
-// 评论：本地真实感评论即时展示 + 可选「AI 写评论」生成带穿搭晒图的评论（晒图本身也是真实穿搭图）；
-// 联动：点开图片或「加进衣柜」按钮 → 直接调衣柜保存 + 自动识图接口，把图放进衣柜。
+// 评论区：地道小红书版式（IP 属地/楼中楼/热评）的同风格穿搭讨论（诚实标注非原帖评论），附参考穿搭图看大图入柜；
+// 联动：评论参考图点击 → 全屏大图查看 → 确认「放进衣柜」；详情图直接进衣柜面板。
 import {createView, esc, menu} from './common.js';
 import {icon, spark} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.29';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.30';
 import {
   INSPIRATION_BOARDS, outfitBoard, boardTag, queryFor, baiduForwardBody,
   parseBaiduOutfitRows, rankBySource, mergePosts, localCommentsFor,
   buildCommentPrompt, parseAiComments, guessWardrobePin, fmtCount, hash32,
-  XHS_REFERER, DEWU_REFERER,
-} from '../core/inspiration.js';
+  ipForName, XHS_REFERER, DEWU_REFERER,
+} from '../core/inspiration.js?v=4.9.30';
 
 const SHARED_OWNER = 'shared';
 const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
@@ -25,9 +25,13 @@ const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.t
 function agoText(at) {
   const s = Math.max(1, (Date.now() - (Number(at) || Date.now())) / 1000);
   if (s < 60) return '刚刚';
-  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
-  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
-  return `${Math.floor(s / 86400)} 天前`;
+  if (s < 3600) return `${Math.floor(s / 60)}分钟前`;
+  if (s < 86400) return `${Math.floor(s / 3600)}小时前`;
+  if (s < 2 * 86400) return '昨天';
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}天前`;
+  if (s < 30 * 86400) return `${Math.max(1, Math.floor(s / (7 * 86400)))}周前`;
+  if (s < 365 * 86400) return `${Math.max(1, Math.floor(s / (30 * 86400)))}个月前`;
+  return `${Math.floor(s / (365 * 86400))}年前`;
 }
 
 function avatarHtml(name, extra = '') {
@@ -72,6 +76,7 @@ export function inspirationApp(ctx) {
   let aiCommentsCache = readJson(LS.aiComments, {});
   let myComments = readJson(LS.myComments, {});
   const localSalt = {}, aiBusy = new Set();
+  const expandedSubs = new Set(); // 楼中楼已展开的评论 key
   let commentCursors = {};        // 详情轮播当前页码
   let disposed = false, lastAutoLoadAt = 0;
   const ac = new AbortController();
@@ -230,12 +235,24 @@ export function inspirationApp(ctx) {
   }
 
   // ---------- 评论读取与生成 ----------
+  function normalizeComment(c) {
+    return {
+      ...c,
+      ip: c.mine ? '' : (c.ip || ipForName(c.name)),
+      replies: Array.isArray(c.replies) ? c.replies : [],
+    };
+  }
+
   function commentsOf(post) {
     const ai = Array.isArray(aiCommentsCache[post.id]) && aiCommentsCache[post.id].length
       ? aiCommentsCache[post.id] : null;
-    const base = ai || localCommentsFor(post, poolForComments(), {count: 9, salt: localSalt[post.id] || 0});
-    const mine = (myComments[post.id] || []).map(c => ({...c, mine: true}));
+    const base = (ai || localCommentsFor(post, poolForComments(), {count: 9, salt: localSalt[post.id] || 0})).map(c => normalizeComment(c));
+    const mine = (myComments[post.id] || []).map(c => normalizeComment({...c, mine: true}));
     return [...mine, ...base];
+  }
+
+  function totalCommentCount(list) {
+    return (list || []).reduce((n, c) => n + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
   }
 
   async function generateAiComments(post) {
@@ -258,7 +275,7 @@ export function inspirationApp(ctx) {
       const keys = Object.keys(aiCommentsCache);
       if (keys.length > 25) { const next = {...aiCommentsCache}; for (const k of keys.slice(0, keys.length - 25)) delete next[k]; aiCommentsCache = next; }
       saveObj(LS.aiComments, aiCommentsCache);
-      ctx.notify('评论区已换成 AI 生成的穿搭评论（含带图晒单）');
+      ctx.notify('已生成更贴这套穿搭的讨论（含参考图分享）');
     } catch (e) {
       ctx.notify(e.message || 'AI 写评论失败，可先用当前评论', {error: true});
     } finally {
@@ -414,21 +431,45 @@ export function inspirationApp(ctx) {
     </div>`;
   }
 
+  function subRowHtml(r, post) {
+    const likedKey = `${post.id}:${r.id}`;
+    const cLiked = likedIds.has(likedKey);
+    const likeN = (r.likes || 0) + (cLiked ? 1 : 0);
+    return `<div class="ins-csub-row">
+      ${avatarHtml(r.name, 'ins-c-ava ins-csub-ava')}
+      <div class="ins-c-main">
+        <div class="ins-c-name">${esc(r.name)}${r.mine ? '<i class="ins-c-me">我</i>' : ''}</div>
+        <div class="ins-c-text">${esc(r.text)}</div>
+        <div class="ins-c-foot">
+          <span>${agoText(r.at)}${r.ip ? ` · ${esc(r.ip)}` : ''}</span>
+          <button type="button" class="ins-c-link" data-act="reply-c" data-name="${esc(r.name)}">回复</button>
+        </div>
+      </div>
+      <button type="button" class="ins-c-like ins-csub-like" data-on="${cLiked ? 1 : 0}" data-act="like-comment" data-key="${esc(likedKey)}">${icon('heart', cLiked)}${likeN > 0 ? `<span>${fmtCount(likeN)}</span>` : ''}</button>
+    </div>`;
+  }
+
   function commentHtml(c, post) {
     const likedKey = `${post.id}:${c.id}`;
     const cLiked = likedIds.has(likedKey);
+    const likeN = (c.likes || 0) + (cLiked ? 1 : 0);
+    const subs = Array.isArray(c.replies) ? c.replies : [];
+    const subKey = `${post.id}:${c.id}`;
+    const subOpen = expandedSubs.has(subKey);
+    const shownSubs = subOpen ? subs : subs.slice(0, 1);
     return `<div class="ins-c-row">
       ${avatarHtml(c.name, 'ins-c-ava')}
       <div class="ins-c-main">
         <div class="ins-c-name">${esc(c.name)}${c.mine ? '<i class="ins-c-me">我</i>' : ''}</div>
         <div class="ins-c-text">${esc(c.text)}</div>
-        ${c.photos?.length ? `<div class="ins-c-imgs">${c.photos.map((im, idx) => `<button type="button" class="ins-c-img-btn" data-act="open-cphoto" data-post="${esc(post.id)}" data-cid="${esc(c.id)}" data-idx="${idx}" aria-label="查看这条评论里的穿搭图，可加进衣柜">${imgTag(im, {alt: '评论晒图'})}<span class="ins-c-img-tag">点图入柜</span></button>`).join('')}</div>` : ''}
+        ${c.photos?.length ? `<div class="ins-c-imgs">${c.photos.map((im, idx) => `<button type="button" class="ins-c-img-btn" data-act="open-cphoto" data-post="${esc(post.id)}" data-cid="${esc(c.id)}" data-idx="${idx}" aria-label="点开看穿搭大图" title="点图看大图">${imgTag(im, {alt: '参考穿搭图'})}${c.photos.length > 1 ? `<span class="ins-c-img-n">${idx + 1}/${c.photos.length}</span>` : ''}<span class="ins-c-img-zoom" aria-hidden="true">⤢</span></button>`).join('')}</div>` : ''}
         <div class="ins-c-foot">
-          <span>${agoText(c.at)}</span>
-          ${c.mine ? `<button type="button" class="ins-c-link" data-act="del-comment" data-cid="${esc(c.id)}" data-id="${esc(post.id)}">删除</button>` : `<button type="button" class="ins-c-link" data-act="reply-c" data-name="${esc(c.name)}">回复</button>`}
+          <span>${agoText(c.at)}${c.ip ? ` · ${esc(c.ip)}` : ''}</span>
+          ${c.mine ? `<button type="button" class="ins-c-link" data-act="del-comment" data-cid="${esc(c.id)}" data-id="${esc(post.id)}">删除</button>` : `<button type="button" class="ins-c-link ins-c-reply-btn" data-act="reply-c" data-name="${esc(c.name)}">回复</button>`}
         </div>
+        ${subs.length ? `<div class="ins-sub-list">${shownSubs.map(r => subRowHtml(normalizeComment(r), post)).join('')}${subs.length > 1 ? `<button type="button" class="ins-sub-fold" data-act="toggle-sub" data-key="${esc(subKey)}">${subOpen ? '收起回复' : `展开 ${subs.length - 1} 条回复`}</button>` : ''}</div>` : ''}
       </div>
-      <button type="button" class="ins-c-like" data-on="${cLiked ? 1 : 0}" data-act="like-comment" data-key="${esc(likedKey)}">${icon('heart', cLiked)}<span>${fmtCount((c.likes || 0) + (cLiked ? 1 : 0))}</span></button>
+      <button type="button" class="ins-c-like" data-on="${cLiked ? 1 : 0}" data-act="like-comment" data-key="${esc(likedKey)}">${icon('heart', cLiked)}${likeN > 0 ? `<span>${fmtCount(likeN)}</span>` : ''}</button>
     </div>`;
   }
 
@@ -476,8 +517,12 @@ export function inspirationApp(ctx) {
         </div>
         <div class="ins-comments">
           <div class="ins-c-head">
-            <span>${aiOn ? 'AI 穿搭评论' : '评论区'} · 共 ${comments.length} 条</span>
-            <button type="button" class="ins-ai-btn" data-act="ai-comments" data-id="${esc(post.id)}" ${busy ? 'disabled' : ''}>${spark('icon')}${busy ? '正在写评论…' : aiOn ? 'AI 换一批评论' : '让 AI 写评论'}</button>
+            <span>评论 · 共 ${totalCommentCount(comments)} 条</span>
+            <button type="button" class="ins-ai-btn" data-act="ai-comments" data-id="${esc(post.id)}" ${busy ? 'disabled' : ''}>${spark('icon')}${busy ? '正在写评论…' : aiOn ? 'AI 换一批讨论' : '让 AI 写讨论'}</button>
+          </div>
+          <div class="ins-c-notice">
+            <span>穿搭交流讨论区（非原帖评论，参考图来自公开穿搭帖）</span>
+            ${post.pageUrl ? `<a class="ins-orig-link" href="${esc(post.pageUrl)}" target="_blank" rel="noopener noreferrer">去原帖看真评论 ›</a>` : ''}
           </div>
           ${comments.map(c => commentHtml(c, post)).join('')}
         </div>
@@ -516,7 +561,7 @@ export function inspirationApp(ctx) {
     return {extraCats, customOrder};
   }
 
-  async function openWardrobeSheet(target, {focusIdx = 0, post = null} = {}) {
+  async function openWardrobeSheet(target, {focusIdx = 0, post = null, onSaved = null} = {}) {
     // target: {title, desc, tags, images}
     const images = (target.images || []).filter(im => im && (im.thumb || im.full));
     if (!images.length) { ctx.notify('这组图是空的，换一张试试', {error: true}); return; }
@@ -668,6 +713,7 @@ export function inspirationApp(ctx) {
         saveArr(LS.saved, savedItems);
         if (disposed) { d.close(); return; }
         d.close();
+        try { onSaved?.(); } catch { /* ignore */ }
         render();
         const doneText = `已放进衣柜 ${ids.length} 件衣服（${pin.cat || '衣柜'}${wantSharedNow ? ' · 通用' : ''}）。`
           + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。');
@@ -719,6 +765,133 @@ export function inspirationApp(ctx) {
     d.body.addEventListener('change', e => {
       if (e.target.matches('[data-p-owner]')) ownerVal = e.target.value;
       if (e.target.matches('[data-p-rec]')) autoRec = e.target.checked;
+    });
+    return d;
+  }
+
+  // ---------- 评论区穿搭参考图：先看大图 → 再确认放进衣柜 ----------
+  function openCPhotoViewer(post, comment, startIdx = 0) {
+    const photos = (comment?.photos || []).filter(im => im && (im.thumb || im.full));
+    if (!photos.length) { ctx.notify('这张图暂时没有大图地址', {error: true}); return; }
+    let cur = Math.min(Math.max(0, Number(startIdx) || 0), photos.length - 1);
+    let zoomed = false;
+
+    const slideImgHtml = (im, i) => {
+      const primary = imgUrl(im.full || im.thumb);
+      const mid = imgUrl(im.thumb || im.full);
+      const orig = String(im.thumb || im.full || '').replace(/^http:/, 'https:');
+      return `<img data-v-img src="${esc(primary)}" data-full="${esc(mid)}" data-orig="${esc(orig)}" referrerpolicy="no-referrer" alt="穿搭参考大图 ${i + 1}">`;
+    };
+
+    const srcHtml = im => {
+      const label = im?.sourceTitle ? `${im.platform || '公开穿搭帖'} · 《${im.sourceTitle}》` : '公开穿搭搜索参考图';
+      return `<span class="ins-v-src-txt" title="${esc(label)}">图片出处：${esc(label)}</span>${im?.pageUrl ? `<a class="ins-v-src-link" href="${esc(im.pageUrl)}" target="_blank" rel="noopener noreferrer">看原帖 ›</a>` : ''}`;
+    };
+
+    const d = ctx.dialog('穿搭参考大图', `
+      <div class="ins-v-root${zoomed ? ' is-zoomed' : ''}" data-v-root>
+        <div class="ins-v-top">
+          <button type="button" class="ins-v-close" data-v-close aria-label="关闭大图">${icon('back')}</button>
+          <span class="ins-v-count" data-v-count>${cur + 1} / ${photos.length}</span>
+          <button type="button" class="ins-v-zoom-btn" data-v-zoom data-on="${zoomed ? 1 : 0}">${zoomed ? '还原' : '放大'}</button>
+        </div>
+        <div class="ins-v-stage">
+          <div class="ins-v-track" data-v-track>
+            ${photos.map((im, i) => `<div class="ins-v-slide${i === cur ? ' is-cur' : ''}" data-v-slide="${i}"><div class="ins-v-img-scroll">${slideImgHtml(im, i)}</div></div>`).join('')}
+          </div>
+          ${photos.length > 1 ? `<button type="button" class="ins-v-arrow ins-v-prev" data-v-step="-1" aria-label="上一张">‹</button><button type="button" class="ins-v-arrow ins-v-next" data-v-step="1" aria-label="下一张">›</button>` : ''}
+          <div class="ins-v-hint">${photos.length > 1 ? '左右滑动切换 · ' : ''}点大图可放大看布料细节</div>
+        </div>
+        <div class="ins-v-card">
+          <div class="ins-v-user">
+            ${avatarHtml(comment.name, 'ins-c-ava')}
+            <div class="ins-v-uinfo"><strong>${esc(comment.name)}</strong><span>分享的穿搭参考图</span></div>
+          </div>
+          <p class="ins-v-ctext">${esc(comment.text)}</p>
+          <div class="ins-v-src" data-v-src>${srcHtml(photos[cur])}</div>
+          <div class="ins-v-btns">
+            <button type="button" class="ins-v-wd" data-v-wardrobe>${icon('hanger')}<span>放进衣柜</span></button>
+            <button type="button" class="ins-v-backc" data-v-close2>返回评论</button>
+          </div>
+        </div>
+      </div>`, {over: true});
+
+    d.overlay.classList.add('ins-v-overlay');
+    const root = d.body.querySelector('[data-v-root]');
+    const track = d.body.querySelector('[data-v-track]');
+
+    function syncCur(next, {scroll = false} = {}) {
+      cur = Math.min(Math.max(0, next), photos.length - 1);
+      zoomed = false;
+      root.classList.remove('is-zoomed');
+      d.body.querySelector('[data-v-zoom]')?.setAttribute('data-on', '0');
+      const zBtn = d.body.querySelector('[data-v-zoom]');
+      if (zBtn) zBtn.textContent = '放大';
+      d.body.querySelectorAll('[data-v-slide]').forEach((s, i) => s.classList.toggle('is-cur', i === cur));
+      const cnt = d.body.querySelector('[data-v-count]');
+      if (cnt) cnt.textContent = `${cur + 1} / ${photos.length}`;
+      const src = d.body.querySelector('[data-v-src]');
+      if (src) src.innerHTML = srcHtml(photos[cur]);
+      if (scroll && track?.clientWidth) track.scrollTo({left: track.clientWidth * cur, behavior: 'smooth'});
+    }
+
+    function toggleZoom() {
+      zoomed = !zoomed;
+      root.classList.toggle('is-zoomed', zoomed);
+      const zBtn = d.body.querySelector('[data-v-zoom]');
+      if (zBtn) { zBtn.setAttribute('data-on', zoomed ? '1' : '0'); zBtn.textContent = zoomed ? '还原' : '放大'; }
+    }
+
+    // 初始定位到点的那张图（等一帧确保布局宽度已算出）
+    requestAnimationFrame(() => {
+      if (d.live && track?.clientWidth) track.scrollLeft = track.clientWidth * cur;
+    });
+    d.body.querySelectorAll('.ins-v-slide.is-cur').forEach(s => s.classList.add('is-cur'));
+    syncCur(cur);
+
+    // 弹窗在 v.root 外：图片防盗链失败回退自己监听（高清原图 → 缩略图代理 → 原站直链）
+    d.overlay.addEventListener('error', e => {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-v-img')) return;
+      if (img.dataset.fbStep === '2') return;
+      if (!img.dataset.fbStep && img.dataset.full && img.getAttribute('src') !== img.dataset.full) {
+        img.dataset.fbStep = '1';
+        img.src = img.dataset.full;
+        return;
+      }
+      if (img.dataset.orig && img.getAttribute('src') !== img.dataset.orig) {
+        img.dataset.fbStep = '2';
+        img.src = img.dataset.orig;
+      }
+    }, true);
+
+    track?.addEventListener('scroll', () => {
+      if (!track.clientWidth) return;
+      const idx = Math.round(track.scrollLeft / track.clientWidth);
+      if (idx >= 0 && idx < photos.length && idx !== cur) syncCur(idx);
+    }, {passive: true});
+
+    d.body.addEventListener('click', e => {
+      if (e.target.closest('a')) return; // 让「看原帖 ›」正常打开新页面
+      if (e.target.closest('[data-v-close], [data-v-close2]')) { d.close(); return; }
+      if (e.target.closest('[data-v-zoom]')) { toggleZoom(); return; }
+      const stepBtn = e.target.closest('[data-v-step]');
+      if (stepBtn) {
+        const delta = Number(stepBtn.dataset.vStep) || 0;
+        syncCur((cur + delta + photos.length) % photos.length, {scroll: true});
+        return;
+      }
+      if (e.target.closest('[data-v-img]')) { toggleZoom(); return; }
+      const wdBtn = e.target.closest('[data-v-wardrobe]');
+      if (wdBtn) {
+        if (wdBtn.disabled) return;
+        wdBtn.disabled = true;
+        const im = photos[cur];
+        openWardrobeSheet(
+          {title: im.sourceTitle || `${post.title}（参考图）`, desc: comment.text, tags: post.tags, images: photos},
+          {focusIdx: cur, post, onSaved: () => { if (d.live) d.close(); }},
+        ).finally(() => { if (wdBtn.isConnected) wdBtn.disabled = false; });
+      }
     });
   }
 
@@ -821,12 +994,18 @@ export function inspirationApp(ctx) {
       if (input) { input.value = `回复 @${el.dataset.name} `; input.focus(); }
       return;
     }
+    if (act === 'toggle-sub') {
+      const k = el.dataset.key || '';
+      if (expandedSubs.has(k)) expandedSubs.delete(k); else expandedSubs.add(k);
+      render();
+      return;
+    }
     if (act === 'open-cphoto') {
       const p = findPost(el.dataset.post);
       if (!p) return;
       const cs = commentsOf(p), c = cs.find(x => x.id === el.dataset.cid);
       if (!c?.photos?.length) return;
-      await openWardrobeSheet({title: `${p.title}（评论区晒图）`, desc: c.text, tags: p.tags, images: c.photos}, {focusIdx: Number(el.dataset.idx) || 0, post: p});
+      openCPhotoViewer(p, c, Number(el.dataset.idx) || 0);
       return;
     }
     if (act === 'open-wardrobe' || act === 'img-to-wardrobe') {
@@ -860,7 +1039,7 @@ export function inspirationApp(ctx) {
         const {openCompanionSheet} = await import('./companion-settings.js');
         openCompanionSheet(ctx, {over: true, onChanged: () => { ensureProxy().then(() => { render(); if (!posts.length) fetchBatch({reset: true}); }); }});
       } else if (k === 'wardrobe') ctx.open('wardrobe');
-      else if (k === 'help') ctx.help('「灵感」怎么玩：\n1. 首页就是穿搭板块，上面能选风格标签（韩系、小香风、通勤等），也能直接搜想要的穿搭。点开卡片看大图、简介和评论。\n2. 点开笔记里的图片，或点「加进衣柜」按钮，就能把这张图放进衣柜：可勾选多张、挑衣柜里原有的 18 个大类、选通用或给谁穿、自动识图。\n3. 评论区里网友晒的穿搭小图，点一下「点图入柜」也能直接放进衣柜。\n4. 评论区默认展示内置的真实感评论（含带图晒单），点「让 AI 写评论」可用你的文字模型生成更贴题的新评论。');
+      else if (k === 'help') ctx.help('「灵感」怎么玩：\n1. 首页就是穿搭板块，上面能选风格标签（韩系、小香风、通勤等），也能直接搜想要的穿搭。点开卡片看大图、简介和评论。\n2. 点开笔记里的图片，或点「加进衣柜」按钮，就能把这张图放进衣柜：可勾选多张、挑衣柜里原有的 18 个大类、选通用或给谁穿、自动识图。\n3. 评论区里分享的穿搭参考小图，先点一下看全屏大图（可滑动切换、点图放大看布料细节），看清楚后再点底部「放进衣柜」确认入柜，不会一点就入柜。\n4. 小红书原帖评论有登录与防盗限制，评论区为「穿搭交流讨论区」（非原帖评论，页面已明确标注）：参考图来自公开穿搭帖并展示真实出处；点「去原帖看真评论 ›」可打开原帖查看真实评论。点「让 AI 写讨论」会用你的文字模型换一批更贴穿搭的讨论（需你主动点按，不自动消耗模型额度）。');
       return;
     }
   });
