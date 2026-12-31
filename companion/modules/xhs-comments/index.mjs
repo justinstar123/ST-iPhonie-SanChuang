@@ -1087,7 +1087,7 @@ export async function registerXhsCommentsModule(router, ctx) {
 
   // ==================== 服装店（小红书衣服图池） ====================
   // 不抓评论，只拿搜索页封面图和单篇笔记原图；结果持久化到伴侣 data 目录（升级不丢）。
-  const STORE_NS = 'xhs-store', STORE_KEY = 'pool', STORE_MAX = 1500;
+  const STORE_NS = 'xhs-store', STORE_KEY = 'pool', STORE_MAX = 4000;
   let poolCache = null, storeChain = Promise.resolve(), storeJobs = 0;
   const saveTimers = { t: null };
 
