@@ -622,3 +622,17 @@ html:root .wd-ws-apply{
   box-shadow:none !important;line-height:1 !important;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;
 }
 html:root .wd-ws-apply .icon{width:14px;height:14px;stroke-width:2.6}
+
+/* ---------- v4.9.50 顶部「角色衣柜 / 衣柜库」+ 右侧「购物」按钮 + 衣柜库整页网格 ---------- */
+.wd-mode-btn{padding:0 12px !important;font-size:14px !important}
+.wd-store-btn[aria-pressed=true]{background:var(--accent-btn, #007aff) !important;color:#fff !important;box-shadow:none !important}
+.wd-in-pill{
+  position:absolute;left:5px;bottom:5px;padding:3px 6px;border-radius:6px;
+  background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:600;line-height:1.1;
+}
+.wd-in-pill[hidden]{display:none !important}
+.wd-card[data-in=true] .wd-photo img{opacity:.42}
+.wd-card[data-in=true] .wd-name{color:var(--ink2, #8e8e93)}
+.wd-card[data-in=true] .wd-photo{box-shadow:none}
+.wd-libbar .wd-btn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wd-libbar .wd-link-btn{flex-shrink:0}

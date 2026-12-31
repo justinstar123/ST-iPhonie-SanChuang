@@ -1,16 +1,21 @@
-// 衣柜 + 购物（原服装店）合并后的统一入口（v4.9.48）：
-// 桌面只有「衣柜」一个图标，进去后在顶部用「衣柜 / 购物」切换两个页面。
-// 两个页面还是各自独立渲染的老模块（wardrobe.js / inspiration.js），这里只负责摆放和切换，互不干扰。
+// 衣柜 + 购物（原服装店）合并后的统一入口（v4.9.48；v4.9.50 起衣柜页内再分「角色衣柜 / 衣柜库」两页）：
+// 桌面只有「衣柜」一个图标，进去后顶部左侧切「角色衣柜 / 衣柜库」，右上角「购物」进购物页。
+// 两/三个页面还是各自独立渲染的老模块（wardrobe.js / inspiration.js），这里只负责摆放和切换，互不干扰。
 import {createView} from './common.js';
-import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.49';
-import {inspirationApp as storePane} from './inspiration.js?v=4.9.49';
+import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.50';
+import {inspirationApp as storePane} from './inspiration.js?v=4.9.50';
 
 function mergedApp(ctx, startTab = 'wardrobe') {
   const view = createView(ctx, 'wardrobe');
   view.root.classList.add('wd-shell');
   const panes = {};
   let current = '';
-  const hooks = {switchTo: name => show(name)};
+  let lastScope = 'wardrobe';   // 衣柜页上次停在「角色衣柜」还是「衣柜库」，购物页顶部按它高亮
+  const hooks = {
+    switchTo: (name, opts) => show(name, opts),
+    lastScope: () => lastScope,
+    onScope: s => { lastScope = s === 'library' ? 'library' : 'wardrobe'; },
+  };
 
   // 购物页里原本用 ctx.open('wardrobe') 回衣柜：合并后直接切到衣柜页，不再另开一个 App。
   const storeCtx = {
@@ -33,13 +38,16 @@ function mergedApp(ctx, startTab = 'wardrobe') {
     return pane;
   }
 
-  function show(name, {refresh = true} = {}) {
+  function show(name, {refresh = true, scope} = {}) {
     if (name !== 'store' && name !== 'wardrobe') name = 'wardrobe';
     const existed = !!panes[name];
     const pane = ensure(name);
     const changed = current !== name;
     current = name;
     for (const [key, p] of Object.entries(panes)) p.root.hidden = key !== name;
+    // 购物页顶部点「角色衣柜 / 衣柜库」直接切到衣柜页对应的那一页
+    if (name === 'wardrobe' && scope) pane.setScope?.(scope);
+    if (name === 'wardrobe') lastScope = pane.getScope?.() || lastScope;
     // 切回已经建好的那一页时刷新一次：衣柜能看到刚买进的衣服，购物能看到最新货架
     if (refresh && existed && changed) { try { pane.refresh?.(); } catch { /* ignore */ } }
     return pane;

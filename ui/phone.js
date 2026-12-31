@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.49';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.50';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.49';
+import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.50';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -29,10 +29,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.49').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.49').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.49').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.50').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.50').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.50').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.49').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.50').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -40,15 +40,15 @@ const LOADERS = {
   picbook: () => import('./book.js').then(m => m.bookApp), indie: () => import('./indie.js').then(m => m.indieApp),
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
-  wardrobe: () => import('./wardrobe-shell.js?v=4.9.49').then(m => m.wardrobeApp),
-  inspiration: () => import('./wardrobe-shell.js?v=4.9.49').then(m => m.shopApp),
+  wardrobe: () => import('./wardrobe-shell.js?v=4.9.50').then(m => m.wardrobeApp),
+  inspiration: () => import('./wardrobe-shell.js?v=4.9.50').then(m => m.shopApp),
   generator: () => import('./generator.js?v=4.9.16').then(m => m.generatorApp),
   oracle: () => import('./plugin-host.js?v=20261229h').then(m => m.oracleApp),
   baibai: () => import('./plugin-host.js?v=20261229h').then(m => m.baibaiApp),
   wings: () => import('./plugin-host.js?v=20261229h').then(m => m.wingsApp),
   gaga: () => import('./plugin-host.js?v=20261229h').then(m => m.gagaApp),
   probe: () => import('./plugin-host.js?v=20261229h').then(m => m.probeApp),
-  store: () => import('./appstore.js?v=4.9.49').then(m => m.storeApp)
+  store: () => import('./appstore.js?v=4.9.50').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -59,15 +59,15 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: [['wardrobe.css?v=4.9.49', true], ['inspiration.css?v=4.9.49', false]],
-  inspiration: [['wardrobe.css?v=4.9.49', true], ['inspiration.css?v=4.9.49', false]],
-  generator: ['generator.css?v=4.9.49', false],
-  gaga: [['../plugins/gaga/style.css?v=4.9.49', false], ['../plugins/gaga/phone-skin.css?v=4.9.49', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=4.9.49', false],
-  store: ['appstore.css?v=4.9.49', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.49', false],
-  baibai: ['../plugins/r3/phone-skin.css?v=4.9.49', false],
-  wings: ['../plugins/bcw/phone-skin.css?v=4.9.49', false],
+  wardrobe: [['wardrobe.css?v=4.9.50', true], ['inspiration.css?v=4.9.50', false]],
+  inspiration: [['wardrobe.css?v=4.9.50', true], ['inspiration.css?v=4.9.50', false]],
+  generator: ['generator.css?v=4.9.50', false],
+  gaga: [['../plugins/gaga/style.css?v=4.9.50', false], ['../plugins/gaga/phone-skin.css?v=4.9.50', false]],
+  probe: ['../plugins/probe/phone-skin.css?v=4.9.50', false],
+  store: ['appstore.css?v=4.9.50', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.50', false],
+  baibai: ['../plugins/r3/phone-skin.css?v=4.9.50', false],
+  wings: ['../plugins/bcw/phone-skin.css?v=4.9.50', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -89,7 +89,7 @@ const APP_STYLES = {
 const APP_STYLE_TIMEOUT_MS = 2500;
 const APP_STYLE_RETRY_MS = 2000;
 const APP_STYLE_STATE = new WeakMap();
-const IOS_THEME_HREF = 'ios-theme.css?v=4.9.49';
+const IOS_THEME_HREF = 'ios-theme.css?v=4.9.50';
 /** iOS 总皮肤始终放在 <head> 最后，确保后插入的 App/插件样式不会把它顶回圆润风。 */
 function keepIosThemeLast(doc) {
   const head = doc?.head;

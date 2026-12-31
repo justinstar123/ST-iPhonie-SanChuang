@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.49';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.49';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.50';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.50';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -467,8 +467,9 @@ export function inspirationApp(ctx, hooks = {}) {
     return `<div class="wd-store-shell">
       <div class="wd-top">
         <div class="wd-nav">
-          ${wdModeSwitchHtml('store')}
+          ${wdScopeSwitchHtml(hooks.lastScope?.() === 'library' ? 'library' : 'wardrobe')}
           <div class="wd-nav-actions">
+            ${wdStoreBtnHtml(true)}
             <button type="button" class="wd-circle-btn" data-act="menu" aria-label="服装店菜单">${icon('more')}</button>
             <button type="button" class="wd-add-btn" data-act="restock" ${restockBusy ? 'disabled' : ''}>${icon('add')}<span data-restock-btn-txt>${restockBusy ? '淘货中' : '上新'}</span></button>
           </div>
@@ -996,7 +997,7 @@ export function inspirationApp(ctx, hooks = {}) {
   });
 
   v.root.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf], button[data-wd-tab], button[data-clear-f]');
+    const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf], button[data-wd-tab], button[data-wd-scope], button[data-clear-f]');
     if (btn && btn.dataset.clearF) {
       const k = btn.dataset.clearF;
       if (k === 'season') selSeason = 'all';
@@ -1009,6 +1010,7 @@ export function inspirationApp(ctx, hooks = {}) {
     }
     if (!btn || !v.root.contains(btn)) return;
     const act = btn.dataset.act;
+    if (btn.dataset.wdScope) { hooks.switchTo?.('wardrobe', {scope: btn.dataset.wdScope === 'library' ? 'library' : 'wardrobe'}); return; }
     if (btn.dataset.wdTab) { if (btn.dataset.wdTab === 'wardrobe') hooks.switchTo?.('wardrobe'); return; }
     if (btn.dataset.tier) {
       const val = btn.dataset.val || 'all';
