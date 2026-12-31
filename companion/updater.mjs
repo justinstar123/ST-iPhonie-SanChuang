@@ -41,6 +41,18 @@ export function findBundledCompanion(pluginRoot) {
     path.join(stRoot, 'public', 'scripts', 'extensions', 'third-party', 'ST-TTS', 'companion'),
   ];
   const dataRoot = path.join(stRoot, 'data');
+  // Scan both standard data/<user>/extensions and root-level default-user/extensions (some ST installs map user root directly under server root).
+  const scanExtRoot = (extRoot) => {
+    try {
+      if (!fs.existsSync(extRoot)) return;
+      for (const entry of fs.readdirSync(extRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory() || !/^ST-iPhonie/i.test(entry.name)) continue;
+        candidates.push(path.join(extRoot, entry.name, 'companion'));
+      }
+    } catch { /* ignore */ }
+  };
+  scanExtRoot(path.join(stRoot, 'public', 'scripts', 'extensions', 'third-party'));
+  scanExtRoot(path.join(stRoot, 'default-user', 'extensions'));
   try {
     if (fs.existsSync(dataRoot)) {
       for (const entry of fs.readdirSync(dataRoot, { withFileTypes: true })) {
@@ -48,6 +60,7 @@ export function findBundledCompanion(pluginRoot) {
         candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-iPhonie-SanChuang', 'companion'));
         candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-iPhonie', 'companion'));
         candidates.push(path.join(dataRoot, entry.name, 'extensions', 'ST-TTS', 'companion'));
+        scanExtRoot(path.join(dataRoot, entry.name, 'extensions'));
       }
     }
   } catch { /* ignore unreadable data subdirs */ }
