@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.38';
-import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.38';
+import {wdOrderedCatKeys, isWardrobeStyleCat, WD_STYLE_ORDER, WD_SUB_SUGGESTIONS} from './wardrobe.js?v=4.9.39';
+import {guessWardrobePin, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.39';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -1036,7 +1036,8 @@ export function inspirationApp(ctx) {
     if (total > limit) { limit += PAGE_SIZE; refreshGridOnly(false); }
   }, true);
 
-  v.pagePath = () => openItemId ? ['detail', openItemId] : ['store', selSeason, selStyle, selPart];
+  // 详情路径接在货架路径后面：这样从详情返回时，common.js 的 draw 能把货架（含网格滚动）恢复到离开前的位置
+  v.pagePath = () => openItemId ? ['store', selSeason, selStyle, selPart, 'detail', openItemId] : ['store', selSeason, selStyle, selPart];
   v.back = () => {
     if (openItemId) { openItemId = ''; render(); return true; }
     if (multi || picked.size) { multi = false; picked.clear(); refreshMultiUI(); return true; }
