@@ -871,7 +871,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     return list;
   }
 
-  async function brandRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40 } = {}) {
+  async function brandRefresh({ keyword = '', cat = '', channel = 'taobao', maxItems = 40, pageNum = 1 } = {}) {
     if (!globalThis.__iphonieStoreBridge) return { ok: false, error: '共享图池还没就绪，请稍后再试' };
     const kw = String(keyword || '').trim();
     const cleanCat = String(cat || '');
@@ -885,7 +885,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
       // 多子类合并后按销量排序，保证分类精准且不重样
       for (const cid of catIds.slice(0, 3)) {
         try {
-          const part = await urSearchOnce({ saleCategoryId: cid, pageSize: 36 });
+          const part = await urSearchOnce({ saleCategoryId: cid, pageNum, pageSize: 36 });
           raw.push(...part);
         } catch {}
       }
@@ -916,7 +916,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
   router.post('/brand-refresh', async ({ readJson, json }) => {
     const b = await readJson(65536).catch(() => ({}));
     try {
-      const out = await brandRefresh({ keyword: b.keyword || '', cat: b.cat || '', channel: b.channel || 'taobao', maxItems: b.maxItems || b.limit || 36 });
+      const out = await brandRefresh({ keyword: b.keyword || '', cat: b.cat || '', channel: b.channel || 'taobao', maxItems: b.maxItems || b.limit || 36, pageNum: Math.max(1, Number(b.pageNum) || 1) });
       json(out, out.ok ? 200 : 500);
     } catch (e) {
       json({ ok: false, error: String(e?.message || e) }, 500);
@@ -930,5 +930,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     brandRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.0', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.3.1', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }
