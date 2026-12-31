@@ -126,7 +126,7 @@ export const APP_CATALOG = [
     desc: '音乐音源与写歌、书架文字剧场、三引擎绘图、画板、绘本、衣柜、助手、相册、备忘与浏览',
     items: [
       APP_BY_ID.music, APP_BY_ID.bookshelf, APP_BY_ID.draw, APP_BY_ID.paint,
-      APP_BY_ID.picbook, APP_BY_ID.wardrobe, APP_BY_ID.assistant,
+      APP_BY_ID.picbook, APP_BY_ID.wardrobe, APP_BY_ID.inspiration, APP_BY_ID.assistant,
       APP_BY_ID.gallery, APP_BY_ID.notes, APP_BY_ID.browser,
     ],
   },

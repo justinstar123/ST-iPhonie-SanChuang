@@ -31,6 +31,7 @@ export const APPS = {
   picbook: {name: '绘本', eyebrow: 'Picture Book', colors: ['#bfe6ff', '#3f8fe8', '#ffd25e']},
   ledger: {name: '账本', eyebrow: 'Ledger', colors: ['#f4d9ae', '#a8692a', '#ffe9a0']},
   wardrobe: {name: '衣柜', eyebrow: 'Wardrobe', colors: ['#f7c9d2', '#b03a5b', '#ffe3a3']},
+  inspiration: {name: '灵感', eyebrow: 'Inspiration', colors: ['#ffd9de', '#e83d52', '#ffe58a']},
   generator: {name: '生成器', eyebrow: 'Generator', colors: ['#e6f6b0', '#6f9a1e', '#ffc4dc']},
   oracle: {name: '故事神谕', eyebrow: 'Story Oracle', colors: ['#b9c8ff', '#3f52c4', '#ffd76a']},
   baibai: {name: '柏宝绘', eyebrow: 'BaiBai Draw', colors: ['#ffd0e2', '#d4568f', '#ffe58a']},
@@ -47,7 +48,7 @@ export const SLOT = null;
 export const HOME = {
   pages: [
     ['roles', 'engines', 'presets', 'gallery', 'notes', 'forum', 'peek'],
-    ['sounds', 'assistant', 'music', 'games', 'paint', 'vn', 'logs', 'indie', 'picbook', 'ledger', 'wardrobe', 'generator'],
+    ['sounds', 'assistant', 'music', 'games', 'paint', 'vn', 'logs', 'indie', 'picbook', 'ledger', 'wardrobe', 'inspiration', 'generator'],
     ['store', 'bookshelf', 'browser', 'story', 'journal', 'oracle', 'baibai', 'wings', 'gaga', 'probe']
   ],
   dock: ['chat', 'draw', 'settings']
