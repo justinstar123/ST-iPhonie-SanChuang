@@ -1098,6 +1098,15 @@ export async function registerXhsCommentsModule(router, ctx) {
       poolCache = saved && Array.isArray(saved.items) ? { items: saved.items, updatedAt: Number(saved.updatedAt) || 0 } : { items: [], updatedAt: 0 };
     } catch { poolCache = { items: [], updatedAt: 0 }; }
     return poolCache;
+    let poolDirty = false;
+    for (const it of poolCache.items) {
+      if (!Array.isArray(it.channels)) { it.channels = ['xhs']; poolDirty = true; }
+      if (!it.shop) {
+        const sh = extractShop(it.title || '');
+        if (sh) { it.shop = sh; if (!it.channels.includes('taobao')) it.channels.push('taobao'); poolDirty = true; }
+      }
+    }
+    if (poolDirty) scheduleSavePool();
   }
 
   function scheduleSavePool() {
@@ -1210,26 +1219,121 @@ export async function registerXhsCommentsModule(router, ctx) {
     return last.split('!')[0] || s;
   }
 
-  function mergeStoreItems(harvested, cat) {
+
+  const STORE_SPECIAL_CATS = new Set(['all', 'trend', 'taobao']);
+  const STORE_POPULAR_SHOPS = [
+    // 商场/快时尚品牌（淘宝天猫大店）
+    '优衣库', 'UR', 'ZARA', 'H&M', 'COS', 'GAP', '太平鸟', '乐町', 'ONLY', 'VERO MODA', '伊芙丽', '麦檬',
+    'MO&Co', 'moco', 'edition', 'Edition', '欧时力', '地素', 'DAZZLE', "d'zzit", '江南布衣', 'JNBY', '茵曼',
+    '妖精的口袋', '韩都衣舍', '拉夏贝尔', '森马', '三福',
+    // 淘宝网红女装店
+    '戎美', '南瓜谷', '大喜自制', 'ASM ANNA', '安娜家', '雪梨家', '钱夫人', '美美的夏夏', '金蘑菇菇', '蘑菇家',
+    '于momo', '于MOMO', '小谷粒', 'MG小象', '林珊珊', '张大奕', '烈儿', '陈洁kiki', '吾欢喜的衣橱',
+    // 国风/汉服/JK/Lo 热门淘宝店
+    '十三余', '重回汉唐', '汉尚华莲', '织羽集', '川黛', '花朝记', '池夏', '钟灵记', '瞳莞', '兰若庭',
+    '芥子记', '涂七七', '有香如故', '七月夕', '远山乔', '春山集', '古典玩偶', '仲夏物语', '玻璃纸之夜',
+    '榛果可可花束', '告白气球', '摇篮曲', '天使街道', '熊之工作室',
+    // 质感设计师品牌店
+    '致知', '之禾', 'ICICLE', '素然', 'ZUCZUG', '内外', 'NEIWAI', '安高若',
+  ];
+
+  function extractShop(text) {
+    const s = String(text || '');
+    if (!s) return '';
+    // 显式标注：店铺：XXX / 店名：XXX / 🍑：XXX
+    const explicit = s.match(/(?:店铺名称|店铺名|店名|淘宝店|淘宝店铺|店铺|淘宝|🍑|tb)\s*[:：]\s*([^\s，,。；;#@【】\[\]]{2,24})/i);
+    if (explicit && explicit[1]) {
+      const clean = explicit[1].replace(/[^一-龥A-Za-z0-9&·\-].*$/u, '').slice(0, 18);
+      if (clean.length >= 2 && !/^(旗舰店|天猫|淘宝|女装|穿搭)$/i.test(clean)) return clean;
+    }
+    // 旗舰店：XX旗舰店
+    const flag = s.match(/([一-龥A-Za-z0-9&·]{2,12})旗舰店/);
+    if (flag && flag[1] && !/^(天猫|淘宝|官方|品牌|正品)$/i.test(flag[1])) return `${flag[1]}旗舰店`;
+    // 热门店铺/品牌词库命中（纯英文品牌用词边界 + 大小写规则防误伤 summer/only 等英文词）
+    const ciAscii = new Set(['ZARA', 'MO&Co', 'moco', 'edition', 'DAZZLE', "d'zzit", 'ICICLE', 'NEIWAI', 'ZUCZUG', 'H&M', 'ASM ANNA']);
+    for (const name of STORE_POPULAR_SHOPS) {
+      if (/^[A-Za-z0-9&.'\-\s]+$/.test(name)) {
+        const escName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp('(?:^|[^A-Za-z0-9])' + escName + '(?:$|[^A-Za-z0-9])', ciAscii.has(name) ? 'i' : '');
+        if (re.test(s)) return name;
+      } else if (s.includes(name)) {
+        return name;
+      }
+    }
+    return '';
+  }
+
+  function guessCatsFromTitle(title) {
+    const s = String(title || '').toLowerCase();
+    if (!s) return [];
+    const out = [];
+    const add = id => { if (!out.includes(id) && out.length < 2) out.push(id); };
+    const has = (...ws) => ws.some(w => s.includes(w.toLowerCase()));
+    if (has('半身裙', '半裙', '百褶裙', 'a字裙', '短裙', '长裙')) add('skirt');
+    if (has('连衣裙', '连身裙')) add('dress');
+    if (has('羽绒服', '棉服', '大衣', '风衣', '外套', '皮衣', '西装', '夹克', '皮草')) add('coat');
+    if (has('毛衣', '针织', '开衫')) add('knit');
+    if (has('衬衫', '衬衣')) add('shirt');
+    if (has('卫衣', '帽衫')) add('hoodie');
+    if (has('阔腿裤', '牛仔裤', '直筒裤', '休闲裤', '鲨鱼裤', '裤装', '长裤', '短裤')) add('pants');
+    if (has('套装', '两件套', '三件套')) add('suit');
+    if (has('新中式', '国风', '马面裙', '旗袍')) add('chinese');
+    if (has('汉服')) add('hanfu');
+    if (has('lolita', '洛丽塔', 'lo裙')) add('lolita');
+    if (has('jk制服', 'jk日常', 'jk穿搭')) add('jk');
+    if (has('t恤', '短袖', '上衣', '背心', '吊带')) add('top');
+    if (!out.length) {
+      if (has('裙子', '裙')) add('dress');
+      else if (has('裤')) add('pants');
+      else if (has('韩系', '韩风')) add('style_korean');
+      else if (has('通勤', '职场')) add('style_work');
+      else if (has('甜妹', '甜美', '少女')) add('style_sweet');
+      else if (has('辣妹', '酷飒')) add('style_cool');
+      else if (has('简约', '极简', '老钱')) add('style_simple');
+    }
+    return out;
+  }
+
+  function mergeStoreItems(harvested, cat, opts = {}) {
+    const channel = ['taobao', 'trend', 'xhs'].includes(opts.channel) ? opts.channel : 'xhs';
+    const validCat = cat && !STORE_SPECIAL_CATS.has(cat) ? cat : '';
     const map = new Map(poolCache.items.map(x => [x.id, x]));
     const coverSet = new Set(poolCache.items.map(x => coverKey(x.cover)).filter(Boolean));
     let added = 0;
     const touched = [];
     for (const raw of harvested || []) {
       if (!raw || !raw.id) continue;
+      const guessedCats = guessCatsFromTitle(raw.title);
+      const catsToAdd = [...new Set([validCat, ...guessedCats].filter(Boolean))];
+      const shop = extractShop(raw.title || '');
       if (map.has(raw.id)) {
         const ex = map.get(raw.id);
-        if (cat && !(ex.cats || []).includes(cat)) { ex.cats = [...(ex.cats || []), cat]; touched.push(ex); }
-        if (!ex.title && raw.title) ex.title = raw.title;
+        let changed = false;
+        const chs = Array.isArray(ex.channels) ? ex.channels : ['xhs'];
+        if (!chs.includes(channel)) { chs.push(channel); changed = true; }
+        ex.channels = chs;
+        ex.cats = Array.isArray(ex.cats) ? ex.cats : [];
+        for (const cid of catsToAdd) if (!ex.cats.includes(cid)) { ex.cats.push(cid); changed = true; }
+        if (!ex.shop && shop) { ex.shop = shop; changed = true; }
+        if (shop && !chs.includes('taobao')) { chs.push('taobao'); changed = true; }
+        if (ex.noteLoaded && !ex.shop && ex.desc) {
+          const s2 = extractShop(`${ex.title} ${ex.desc}`);
+          if (s2) { ex.shop = s2; changed = true; }
+          if (s2 && !chs.includes('taobao')) { chs.push('taobao'); changed = true; }
+        }
+        if (!ex.title || ex.title === '穿搭分享') { if (raw.title) { ex.title = raw.title; changed = true; } }
+        if (changed) touched.push(ex);
         continue;
       }
       const ck = coverKey(raw.cover);
       if (ck && coverSet.has(ck)) continue;
       if (ck) coverSet.add(ck);
+      const channels = [channel];
+      if (shop && !channels.includes('taobao')) channels.push('taobao');
       const item = {
         id: raw.id, url: raw.url, title: raw.title || '穿搭分享', author: raw.author || '', likes: raw.likes || '',
         cover: raw.cover, images: raw.cover ? [raw.cover] : [], noteLoaded: false,
-        desc: '', cats: cat ? [cat] : [], addedAt: Date.now(),
+        desc: '', cats: catsToAdd, channels, shop, addedAt: Date.now(),
       };
       poolCache.items.unshift(item);
       map.set(item.id, item);
@@ -1249,17 +1353,19 @@ export async function registerXhsCommentsModule(router, ctx) {
     const body = await readJson(65536).catch(() => ({}));
     const keyword = String(body.keyword || '穿搭').trim().slice(0, 40) || '穿搭';
     const cat = String(body.cat || '').trim().slice(0, 24);
+    const channel = ['taobao', 'trend', 'xhs'].includes(body.channel) ? body.channel : 'xhs';
+    const sort = ['general', 'popularity_descending', 'time_descending'].includes(body.sort) ? body.sort : 'general';
     const scrolls = Math.min(4, Math.max(0, Number(body.scrolls) || 1));
     await loadStorePool();
     try {
       const result = await runStoreJob(async () => {
         const cdp = await openStoreCdp();
         try {
-          const searchUrl = `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(keyword)}&source=web_search_result_notes`;
+          const searchUrl = `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(keyword)}&source=web_search_result_notes${sort !== 'general' ? '&sort=' + sort : ''}`;
           const curUrl = await cdp.evaluate('location.href').catch(() => '');
-          let curKw = '';
-          try { curKw = new URL(curUrl).searchParams.get('keyword') || ''; } catch {}
-          if (curKw !== keyword) {
+          let curKw = '', curSort = 'general';
+          try { const u = new URL(curUrl); curKw = u.searchParams.get('keyword') || ''; curSort = u.searchParams.get('sort') || 'general'; } catch {}
+          if (curKw !== keyword || curSort !== sort) {
             await cdp.send('Page.navigate', { url: searchUrl });
             // 用 Node 侧计时轮询卡片出现（不受后台页面 setTimeout 节流影响）
             let ready = false;
@@ -1289,7 +1395,7 @@ export async function registerXhsCommentsModule(router, ctx) {
             await collect();
           }
           const harvested = [...harvestMap.values()];
-          const merged = mergeStoreItems(harvested, cat);
+          const merged = mergeStoreItems(harvested, cat, { channel });
           scheduleSavePool();
           const byId = new Map(poolCache.items.map(x => [x.id, x]));
           const matched = harvested.map(h => byId.get(h.id)).filter(Boolean);
@@ -1310,7 +1416,7 @@ export async function registerXhsCommentsModule(router, ctx) {
     await loadStorePool();
     let known = poolCache.items.find(x => x.id === id) || null;
     if (known && known.noteLoaded && Array.isArray(known.images) && known.images.length) {
-      return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images });
+      return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images, shop: known.shop || '', channels: Array.isArray(known.channels) ? known.channels : ['xhs'] });
     }
     const targetUrl = inputUrl || known?.url || '';
     let parsedUrl = null;
@@ -1347,9 +1453,14 @@ export async function registerXhsCommentsModule(router, ctx) {
             if (p.title) known.title = p.title.slice(0, 80);
             if (p.desc) known.desc = p.desc;
             if (p.author) known.author = p.author;
+            const shopFound = extractShop(`${known.title || ''} ${known.desc || ''}`);
+            if (shopFound && !known.shop) known.shop = shopFound;
+            const chs = Array.isArray(known.channels) ? known.channels : ['xhs'];
+            if (shopFound && !chs.includes('taobao')) chs.push('taobao');
+            known.channels = chs;
             scheduleSavePool();
           }
-          return { ok: true, cached: false, id: known?.id || id, title: known?.title || p.title || '', desc: known?.desc || p.desc || '', author: known?.author || p.author || '', images: imgs, found: Boolean(p.found) };
+          return { ok: true, cached: false, id: known?.id || id, title: known?.title || p.title || '', desc: known?.desc || p.desc || '', author: known?.author || p.author || '', images: imgs, shop: known?.shop || '', channels: known?.channels || ['xhs'], found: Boolean(p.found) };
         } finally { cdp.close(); }
       });
       json(out);
@@ -1358,37 +1469,6 @@ export async function registerXhsCommentsModule(router, ctx) {
     }
   });
 
-
-  // 临时探测路由：测试淘宝/天猫等页面结构（仅服务器管理员接口）
-  router.post('/probe-page', async ({ readJson, json }) => {
-    const body = await readJson(65536).catch(() => ({}));
-    const url = String(body.url || '');
-    let u = null;
-    try { u = new URL(url); } catch {}
-    if (!u || !/^https?:$/.test(u.protocol) || !/(taobao|tmall|alicdn|xiaohongshu)[.]com$/i.test(u.hostname)) {
-      return json({ ok: false, error: 'domain not allowed' }, 400);
-    }
-    try {
-      const out = await runStoreJob(async () => {
-        const cdp = await openStoreCdp();
-        try {
-          await cdp.send('Page.navigate', { url });
-          await sleep(Number(body.waitMs) || 7000);
-          const expr = `(() => {
-            const txt = (document.body && document.body.innerText || '').replace(/\\s+/g, ' ');
-            const imgs = [...document.querySelectorAll('img')].map(i => i.src || i.getAttribute('data-src') || '').filter(s => /^https?:/.test(s)).slice(0, 30);
-            const links = [...document.querySelectorAll('a')].map(a => ({ href: a.href, text: (a.innerText || '').trim().slice(0, 60) })).filter(a => /item[.]htm|detail[.]htm/.test(a.href)).slice(0, 15);
-            return { url: location.href, title: document.title, textHead: txt.slice(0, 600), imgCount: imgs.length, imgs, links, bodyLen: txt.length };
-          })()`;
-          const info = await cdp.evaluate(expr).catch(e => ({ err: String(e) }));
-          return info;
-        } finally { cdp.close(); }
-      });
-      json({ ok: true, ...out });
-    } catch (e) {
-      json({ ok: false, error: String(e.message || e) }, 500);
-    }
-  });
 
   router.post('/stop', async ({ json }) => {
     try {
@@ -1408,7 +1488,7 @@ export async function registerXhsCommentsModule(router, ctx) {
   return {
     id: 'xhs-comments',
     name: '小红书服装店图库',
-    version: '0.1.0',
+    version: '0.2.0',
     capabilities: ['xhs-comments', 'xhs-store'],
     dispose() { /* keep browser alive across module hot-reloads */ },
   };
