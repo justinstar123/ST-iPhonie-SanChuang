@@ -49,7 +49,7 @@ export const WD_ALIASES = Object.freeze({
   玩偶: '毛绒玩具', 公仔: '毛绒玩具', 毛绒: '毛绒玩具', 毛绒挂件: '毛绒玩具', 玩具: '毛绒玩具', 挂件: '毛绒玩具', 娃娃: '毛绒玩具',
   口红: '妆容', 唇釉: '妆容', 眼影: '妆容', 腮红: '妆容', 粉底: '妆容', 美瞳: '妆容', 底妆: '妆容',
   卷发: '发型', 编发: '发型', 盘发: '发型', 马尾: '发型', 发色: '发型',
-  发箍: '饰品', 耳钉: '饰品', 手镯: '饰品', 头饰: '饰品',
+  发箍: '饰品', 耳钉: '饰品', 发链: '饰品',
   香水: '其他单品', 丝巾: '其他单品', 围巾: '其他单品', 手套: '其他单品', 雨伞: '其他单品', 披肩: '其他单品', 其他配饰: '其他单品',
   头饰: '饰品', 首饰: '饰品', 项链: '饰品', 耳环: '饰品', 耳饰: '饰品', 戒指: '饰品', 手链: '饰品', 手镯: '饰品', 发夹: '饰品', 发饰: '饰品', 胸针: '饰品',
   配饰: '饰品',
@@ -605,7 +605,7 @@ export function wardrobeApp(ctx, hooks = {}) {
     if (cat && season !== 'all' && !isStyleCat(cat)) season = 'all';
     if (sub && !peoplePool(owner).some(x => wdPartOf(x) === sub && (!cat || wdTopKeys(x).includes(cat)))) sub = '';
     const subMarkup = subHtml();
-    v.draw(`      <div class="wd-top">
+    v.draw(`<div class="wd-top">
         <div class="wd-nav">
           ${wdModeSwitchHtml('wardrobe')}
           <div class="wd-nav-actions">
