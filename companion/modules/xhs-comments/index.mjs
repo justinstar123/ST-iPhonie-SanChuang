@@ -1088,6 +1088,8 @@ export async function registerXhsCommentsModule(router, ctx) {
   // ==================== 服装店（小红书衣服图池） ====================
   // 不抓评论，只拿搜索页封面图和单篇笔记原图；结果持久化到伴侣 data 目录（升级不丢）。
   const STORE_NS = 'xhs-store', STORE_KEY = 'pool', STORE_MAX = 4000;
+  let storeRateLimitUntil = 0;   // 限流冷却截止时间：冷却期内不再向小红书发任何搜索请求，避免重置对方计时器
+  let lastStoreNavAt = 0;        // 上次搜索导航时间戳（保底间隔防手快连点触发限流）
   let poolCache = null, storeChain = Promise.resolve(), storeJobs = 0;
   const saveTimers = { t: null };
 
@@ -1357,8 +1359,19 @@ export async function registerXhsCommentsModule(router, ctx) {
     const sort = ['general', 'popularity_descending', 'time_descending'].includes(body.sort) ? body.sort : 'general';
     const scrolls = Math.min(4, Math.max(0, Number(body.scrolls) || 1));
     await loadStorePool();
+    const nowMs = Date.now();
+    if (nowMs < storeRateLimitUntil) {
+      return json({ ok: true, keyword, found: 0, added: 0, total: poolCache.items.length, matched: [], touched: [], captcha: false, rateLimited: true, cooldownSec: Math.ceil((storeRateLimitUntil - nowMs) / 1000) });
+    }
     try {
       const result = await runStoreJob(async () => {
+        const nowInJob = Date.now();
+        if (nowInJob < storeRateLimitUntil) {
+          return { ok: true, keyword, found: 0, added: 0, total: poolCache.items.length, matched: [], touched: [], captcha: false, rateLimited: true, cooldownSec: Math.ceil((storeRateLimitUntil - nowInJob) / 1000) };
+        }
+        const minGap = 12000;
+        if (nowInJob - lastStoreNavAt < minGap) await sleep(minGap - (nowInJob - lastStoreNavAt));
+        lastStoreNavAt = Date.now();
         const cdp = await openStoreCdp();
         try {
           const searchUrl = `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(keyword)}&source=web_search_result_notes${sort !== 'general' ? '&sort=' + sort : ''}`;
@@ -1402,7 +1415,8 @@ export async function registerXhsCommentsModule(router, ctx) {
           const state = await cdp.evaluate('({url: location.href, title: document.title, hasCaptcha: !!document.querySelector("#captcha") || document.title === "安全验证" || location.pathname.indexOf("/website-login/captcha") >= 0, rateText: (document.body && document.body.innerText || "").indexOf("请求太频繁") >= 0})').catch(() => ({}));
           const isCap = Boolean(lastFlags.captcha || state?.hasCaptcha);
           const isRate = Boolean(state?.rateText);
-          return { ok: true, keyword, found: harvested.length, added: merged.added, total: poolCache.items.length, matched: isCap ? [] : matched, touched: isCap ? [] : merged.touched, captcha: isCap, rateLimited: isCap && (isRate || harvested.length === 0) };
+          if (isCap) storeRateLimitUntil = Date.now() + 120000;
+          return { ok: true, keyword, found: harvested.length, added: isCap ? 0 : merged.added, total: poolCache.items.length, matched: isCap ? [] : matched, touched: isCap ? [] : merged.touched, captcha: isCap, rateLimited: isCap, cooldownSec: isCap ? 120 : 0 };
         } finally { cdp.close(); }
       });
       json(result);
