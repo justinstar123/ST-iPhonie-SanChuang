@@ -879,8 +879,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
     vock: { key: 'vock', prefix: 'vock_', seller: '56479937', name: 'VOCK', q: 'VOCK', aliases: ['vock'], partPrefer: ['suit', 'dress', 'skirt', 'coat', 'knit'] },
     pinksavior: { key: 'pinksavior', prefix: 'pkv_', seller: '424691078', name: 'PINKSAVIOR', q: 'PINKSAVIOR', aliases: ['pinksavior'], partPrefer: ['coat', 'suit', 'dress', 'skirt', 'top'] },
     mamc: { key: 'mamc', prefix: 'mamc_', seller: '2206542070226', name: 'MAMC', q: 'MAMC', aliases: ['mamc'], partPrefer: ['coat', 'top', 'suit', 'dress'] },
-    elfsack: { key: 'elfsack', prefix: 'elf_', seller: '362409818', name: '妖精的口袋', q: '妖精的口袋', aliases: ['elfsack', '妖精的口袋', '妖精'], partPrefer: ['coat', 'dress', 'suit', 'knit', 'skirt'] },
-    eia: { key: 'eia', prefix: 'eia_', seller: '3890979407', name: 'EIA一尧', q: 'EIA一尧', aliases: ['eia', '一尧', 'eia一尧'], partPrefer: ['dress', 'top', 'skirt', 'coat'] },
+    nss: { key: 'nss', prefix: 'nss_', seller: '2779800881', name: 'NSS LAB', q: 'NSS LAB', aliases: ['nss', 'nss lab', 'nss laboratory', 'nsslaboratory'], partPrefer: ['hoodie', 'knit', 'top', 'coat'] },
   };
   const TQ_SHOP_LIST = Object.values(TQ_SHOPS);
   const TQ_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';

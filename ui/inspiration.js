@@ -110,7 +110,7 @@ export function inspirationApp(ctx) {
 
   function isHotShopItem(it) {
     if (!it) return false;
-    return /^(lyt_|vock_|pkv_|mamc_|elf_|eia_)/.test(String(it.id || '')) || ['龙牙童', 'VOCK', 'PINKSAVIOR', 'MAMC', '妖精的口袋', 'EIA一尧'].includes(it.shop || '');
+    return /^(lyt_|vock_|pkv_|mamc_|nss_)/.test(String(it.id || '')) || ['龙牙童', 'VOCK', 'PINKSAVIOR', 'MAMC', 'NSS LAB'].includes(it.shop || '');
   }
 
   function isPureTb(it) {
@@ -253,13 +253,13 @@ export function inspirationApp(ctx) {
     const styleKw = kwStyleMap[selStyle] || '';
     const byStyle = {
       spicy: ['lyt', 'pinksavior', 'mamc'],
-      sweet: ['elfsack', 'pinksavior', 'eia'],
-      cool: ['mamc', 'pinksavior', 'vock'],
+      sweet: ['pinksavior', 'lyt'],
+      cool: ['mamc', 'pinksavior', 'vock', 'nss'],
       chic: ['vock', 'ur', 'pinksavior'],
-      korean: ['ur', 'eia', 'vock'],
-      work: ['ur'], chinese: ['ur'], sport: ['ur', 'mamc'],
+      korean: ['ur', 'vock', 'nss'],
+      work: ['ur'], chinese: ['ur'], sport: ['ur', 'nss', 'mamc'],
     };
-    const shopPool = byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'elfsack', 'eia', 'ur'];
+    const shopPool = byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'nss', 'ur'];
     const ck = 'shop:' + tierKey();
     const idx = Number(restockCursor[ck]) || 0;
     restockCursor[ck] = idx + 1;
@@ -269,7 +269,7 @@ export function inspirationApp(ctx) {
     restockCursor[pageKey] = pgIdx + 1;
     const pageNum = 1 + (pgIdx % 6);
     const kw = kwCustom || (shopKey === 'ur' ? (partKw || '连衣裙') + ' 穿搭' : ((partKw && partKw !== '女装新款' ? partKw : styleKw) || '连衣裙'));
-    const label = shopKey === 'ur' ? 'UR官方店' : (shopKey ? ({ lyt: '龙牙童', vock: 'VOCK', pinksavior: 'PINKSAVIOR', mamc: 'MAMC', elfsack: '妖精的口袋', eia: 'EIA一尧' }[shopKey] || shopKey) : '热店');
+    const label = shopKey === 'ur' ? 'UR官方店' : (shopKey ? ({ lyt: '龙牙童', vock: 'VOCK', pinksavior: 'PINKSAVIOR', mamc: 'MAMC', nss: 'NSS LAB' }[shopKey] || shopKey) : '热店');
     return { keyword: kw, partKey, brand: shopKey, pageNum, label };
   }
 

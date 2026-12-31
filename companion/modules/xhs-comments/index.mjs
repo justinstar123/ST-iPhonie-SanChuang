@@ -1311,7 +1311,7 @@ export async function registerXhsCommentsModule(router, ctx) {
       const shop = String(raw.shop || '').trim() || extractShop(raw.title || '');
       const extraChs = Array.isArray(raw.channels) ? raw.channels.filter(Boolean) : [];
       const isTb = raw.platform === 'taobao' || String(raw.id).startsWith('tb_');
-      const wantedChs = [...new Set([channel, ...extraChs, ...((shop || isTb) ? ['taobao'] : []), ...(isTb ? ['tb'] : [])])].filter(c => !((String(raw.id).startsWith('ur_') || /^(lyt_|vock_|pkv_|mamc_|elf_|eia_)/.test(String(raw.id))) && c === 'tb'));
+      const wantedChs = [...new Set([channel, ...extraChs, ...((shop || isTb) ? ['taobao'] : []), ...(isTb ? ['tb'] : [])])].filter(c => !((String(raw.id).startsWith('ur_') || /^(lyt_|vock_|pkv_|mamc_|nss_)/.test(String(raw.id))) && c === 'tb'));
       if (map.has(raw.id)) {
         const ex = map.get(raw.id);
         let changed = false;
@@ -1488,7 +1488,7 @@ export async function registerXhsCommentsModule(router, ctx) {
     if (known && known.noteLoaded && Array.isArray(known.images) && known.images.length) {
       return json({ ok: true, cached: true, id: known.id, title: known.title, desc: known.desc, author: known.author, images: known.images, shop: known.shop || '', channels: Array.isArray(known.channels) ? known.channels : ['xhs'], price: known.price || '', sales: known.sales || '', itemUrl: known.itemUrl || '', code: known.code || '', tbSearchUrl: known.tbSearchUrl || '', platform: known.platform || '' });
     }
-    if (/^(lyt_|vock_|pkv_|mamc_|elf_|eia_)/.test(id) || /taouq[.]com/i.test(known?.url || inputUrl)) {
+    if (/^(lyt_|vock_|pkv_|mamc_|nss_)/.test(id) || /taouq[.]com/i.test(known?.url || inputUrl)) {
       // 热店货：只返回图池里已有的图（本地预灌时已带多角度图），服务器绝不联网抓详情页，保证主程序稳定
       const imgs = Array.isArray(known?.images) && known.images.length ? known.images : (known?.cover ? [known.cover] : []);
       return json({ ok: true, cached: true, id, title: known?.title || '', desc: known?.desc || '', author: known?.shop || '', shop: known?.shop || '', images: imgs, channels: Array.isArray(known?.channels) ? known.channels : ['taobao'], price: known?.price || '', sales: known?.sales || '', itemUrl: known?.itemUrl || '', tbSearchUrl: known?.tbSearchUrl || '', platform: 'taobao' });
