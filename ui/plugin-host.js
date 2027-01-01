@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.62';
+import {APPS} from './apps.js?v=4.9.63';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.62');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.63');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.62').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.63').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -357,11 +357,17 @@ let r3Loading = null;
 const r3CssCache = new Map();
 async function r3CssText(href) {
   if (r3CssCache.has(href)) return r3CssCache.get(href);
-  const res = await fetch(href, {credentials: 'same-origin'});
-  if (!res.ok) throw Error('样式加载失败 ' + res.status);
-  const text = await res.text();
-  r3CssCache.set(href, text);
-  return text;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 8000);
+  try {
+    const res = await fetch(href, {credentials: 'same-origin', signal: ac.signal});
+    if (!res.ok) throw Error('样式加载失败 ' + res.status);
+    const text = await res.text();
+    r3CssCache.set(href, text);
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -384,13 +390,33 @@ function hideHostWandEntry(top) {
 function loadBaibai(ctx) {
   const top = TOP();
   if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
+  // 以「影子树里 Vue 已挂载（出现 [data-v-app]）」为就绪标准：模块顶层可能还在等文件仓等慢请求，
+  // 不傻等 import() 的 Promise（否则面板明明能开，却要陪着慢请求卡在「正在启动…」几分钟）。
+  const hostReady = () => {
+    const h = top.document.getElementById(R3_HOST);
+    return !!(h?.shadowRoot && h.shadowRoot.querySelector('[data-v-app]'));
+  };
   if (!r3Loading) {
     const url = new URL('../plugins/r3/index.js?v=20261225e', import.meta.url).href;
-    r3Loading = Promise.resolve()
-      .then(() => top.eval(`import(${JSON.stringify(url)})`))
-      .then(() => waitFor(() => top.document.getElementById(R3_HOST), 20000, '柏宝绘没能启动起来'))
-      .then(() => { hideHostWandEntry(top); })
-      .catch(error => { r3Loading = null; throw error; });
+    r3Loading = new Promise((resolve, reject) => {
+      let importErr = null;
+      if (!top.document.getElementById(R3_HOST)) {
+        try {
+          const p = top.eval(`import(${JSON.stringify(url)})`);
+          if (p && typeof p.catch === 'function') p.catch(e => { importErr = e || Error('柏宝绘脚本加载失败'); });
+        } catch (e) { importErr = e; }
+      }
+      const started = Date.now();
+      const tick = () => {
+        try {
+          if (hostReady()) { hideHostWandEntry(top); resolve(); return; }
+        } catch { /* 忽略读取异常 */ }
+        if (importErr) { reject(importErr); return; }
+        if (Date.now() - started > 45000) { reject(Error('柏宝绘没能启动起来')); return; }
+        setTimeout(tick, 120);
+      };
+      tick();
+    }).catch(error => { r3Loading = null; throw error; });
   }
   return r3Loading;
 }
@@ -403,28 +429,57 @@ function loadBaibai(ctx) {
  */
 export function baibaiApp(ctx) {
   const v = pluginShell(ctx, 'baibai'), doc = ctx.doc;
-  let phase = 'loading', error = '', active = false, poll = 0, busy = false;
+  let phase = 'loading', error = '', active = false, poll = 0;
+  let epoch = 0, latestAttempt = 0, lastMenuClick = 0;
+  let guardedHost = null;
+  const hostGuard = new (doc.defaultView?.MutationObserver || MutationObserver)(() => {
+    if (wantOpen() && inMount() && guardedHost) makeHostVisible(guardedHost);
+  });
   const mount = () => v.root.querySelector('[data-plugin-mount]');
   const topDoc = () => { try { return TOP()?.document || null; } catch { return null; } };
-  const hostEl = () => topDoc()?.getElementById(R3_HOST) || doc.getElementById(R3_HOST);
+  const hostEl = () => doc.getElementById(R3_HOST) || topDoc()?.getElementById(R3_HOST);
   const inMount = () => { const h = doc.getElementById(R3_HOST); return !!h && !!mount()?.contains(h); };
-  const overlayOf = h => h?.shadowRoot?.querySelector('.bbi-overlay') || null;
-  const panelOpen = () => { const ov = overlayOf(hostEl()); return !!ov && ov.style.display !== 'none'; };
-  const phoneOpen = () => { try { return !!topDoc()?.getElementById('sttts-panel')?.open; } catch { return false; } };
-  /** 让柏宝绘关掉主面板：优先用它自己的关闭函数（同步生效），再点关闭钮兜底。 */
-  const closeHook = () => {
-    try { TOP()?.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
-    try { window.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
+  /** 小手机面板开着且页面可见（回到桌面时也为 true，需配合 viewShown() 判断是否停在柏宝绘 App）。 */
+  const phoneOpen = () => {
+    try { const p = topDoc()?.getElementById('sttts-panel'); return !!p && p.open && !doc.hidden; }
+    catch { return false; }
   };
-  /** 离开 App 时一定收掉主面板：关闭钮在手机皮肤里被藏起、或过渡卡住时，用内联样式把残留浮层直接隐藏。 */
-  function shutPanel(h) {
+  /** 当前是否真的停在这个 App 页上（桌面/其他 App/手机收起时为 false）。 */
+  function viewShown() {
+    try {
+      if (v.root.hidden || !v.root.isConnected) return false;
+      for (let el = v.root.parentElement; el; el = el.parentElement) {
+        if (el.hidden) return false;
+        if (el.classList?.contains('screen')) return el.dataset.view === 'app';
+      }
+      return false;
+    } catch { return false; }
+  }
+  const wantOpen = () => active && phoneOpen() && viewShown();
+
+  /**
+   * 面板「真的开着」：柏宝绘用 v-if="gt.open" + <transition> 渲染 .bbi-overlay。
+   * 不能看 inline style.display（手动改 display 会和 Vue 的异步卸载打架：看着像开着就没触发打开，随后被 Vue 卸载成空白），
+   * 必须：有 .bbi-overlay 且内部有 .bbi-window、不在离场过渡里、计算样式可见。
+   */
+  function panelOpen(h = hostEl()) {
     const sr = h?.shadowRoot;
-    closeHook();
-    try { sr?.querySelector('.bbi-head-actions .bbi-icon-btn[title="关闭"], .bbi-head .bbi-icon-btn[title="关闭"]')?.click(); } catch { /* 忽略 */ }
-    try { sr?.querySelectorAll('.bbi-overlay').forEach(el => el.style.setProperty('display', 'none', 'important')); } catch { /* 忽略 */ }
+    if (!sr) return false;
+    const ov = [...sr.querySelectorAll('.bbi-overlay')].find(el => !String(el.className).includes('bbi-fade-leave')) || null;
+    if (!ov || !ov.querySelector('.bbi-window')) return false;
+    try {
+      const cs = (ov.ownerDocument?.defaultView || doc.defaultView).getComputedStyle(ov);
+      return cs.display !== 'none' && cs.visibility !== 'hidden';
+    } catch { return true; }
   }
 
-  /** 把小手机皮肤样式也内联进影子树（不用跨文档后可能失效的 <link>）。 */
+  /** 关闭主面板：只调柏宝绘自己的关闭函数（gt.open=false），不手动改浮层样式、不乱点按钮。 */
+  function closePanel() {
+    try { TOP()?.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
+    try { window.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
+  }
+
+  /** 把小手机皮肤样式内联进影子树（不用抽签换文档后可能失效的 <link>）。 */
   async function ensureSkin(h) {
     const sr = h?.shadowRoot;
     if (!sr || sr.querySelector('style[data-st-iphone-skin], link[data-st-iphone-skin]')) return;
@@ -438,11 +493,13 @@ export function baibaiApp(ctx) {
       style.textContent = text;
       sr.append(style);
     } catch {
-      const link = doc.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      link.dataset.stIphoneSkin = '';
-      sr.append(link);
+      if (h.isConnected && h.shadowRoot === sr && !sr.querySelector('link[data-st-iphone-skin]')) {
+        const link = doc.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.dataset.stIphoneSkin = '';
+        sr.append(link);
+      }
     }
   }
 
@@ -455,7 +512,16 @@ export function baibaiApp(ctx) {
       if (!href) continue;
       try {
         const text = await r3CssText(href);
-        if (!link.isConnected) continue;
+        if (!link.isConnected || link.ownerDocument !== (h.ownerDocument || doc)) {
+          // 跨文档搬动后原 link 所属 document 可能不同，直接按 href 找当前影子树里的对应项替换
+          const cur = h.shadowRoot ? [...h.shadowRoot.querySelectorAll('link[rel="stylesheet"]')].find(l => l.href === href) : null;
+          if (!cur) continue;
+          const style = doc.createElement('style');
+          style.dataset.stInlinedHref = href;
+          style.textContent = text;
+          cur.replaceWith(style);
+          continue;
+        }
         const style = (h.ownerDocument || doc).createElement('style');
         for (const attr of [...link.attributes]) if (attr.name.startsWith('data-')) style.setAttribute(attr.name, attr.value);
         style.dataset.stInlinedHref = href;
@@ -465,98 +531,178 @@ export function baibaiApp(ctx) {
     }
   }
 
-  /** 柏宝绘自己用内联 display:none !important 藏过浮层：进小手机/重开面板前把这些残留清掉。 */
+  /** 清掉非离场浮层上的内联 display:none（离场中的节点交给 Vue 自己清理，不动它）。 */
   function clearOverlayHiding(h) {
-    try { h?.shadowRoot?.querySelectorAll('.bbi-overlay').forEach(el => el.style.removeProperty('display')); } catch { /* 忽略 */ }
+    try {
+      h?.shadowRoot?.querySelectorAll('.bbi-overlay').forEach(el => {
+        if (String(el.className).includes('bbi-fade-leave')) return;
+        if (el.style.getPropertyValue('display') === 'none') el.style.removeProperty('display');
+      });
+    } catch { /* 忽略 */ }
   }
 
-  async function attach() {
-    const h = hostEl();
-    if (!h) throw Error('柏宝绘没启动起来');
-    // 先趁它还在酒馆页面里把样式读成文字（内联后跨文档搬动不再丢样式、不再闪白）。
-    await inlineShadowStyles(h);
-    await ensureSkin(h);
-    if (!mount().contains(h)) {
-      mount().replaceChildren();
-      mount().append(h);            // 从酒馆页面「借」过来（同源，直接搬）
-    }
-    // 全屏手机时酒馆会把宿主页面的元素临时隐藏（visibility / opacity / content-visibility）：搬进 App 页面后清掉，
-    // 免得柏宝绘在小手机里一片空白；回到酒馆页面后酒馆会按它自己的规则重新处理。
+  /** 盯着宿主元素：在 App 展示期间若被外层缓存引用再次打上隐藏样式，立即恢复可见。 */
+  function ensureGuard(h) {
+    if (guardedHost === h) return;
+    try { hostGuard.disconnect(); } catch { /* 忽略 */ }
+    guardedHost = h;
+    try { if (h) hostGuard.observe(h, {attributes: true, attributeFilter: ['style', 'data-sttts-panel-hidden']}); } catch { /* 忽略 */ }
+  }
+
+  /** 全屏手机时外层会把 body 下元素隐藏（内联 !important），搬进 App 后显式设回可见，彻底防白屏。 */
+  function makeHostVisible(h) {
+    if (!h) return;
     try {
-      h.removeAttribute('data-sttts-panel-hidden');
+      if (h.hasAttribute('data-sttts-panel-hidden')) h.removeAttribute('data-sttts-panel-hidden');
+      const put = (prop, val) => {
+        if (h.style.getPropertyValue(prop) !== val || h.style.getPropertyPriority(prop) !== 'important') h.style.setProperty(prop, val, 'important');
+      };
+      put('visibility', 'visible');
+      put('opacity', '1');
+      put('content-visibility', 'visible');
+      put('pointer-events', 'auto');
+    } catch { /* 忽略 */ }
+  }
+
+  /** 搬回酒馆页面前，把我们设过的可见内联样式撤掉，恢复它原本的内联属性。 */
+  function restoreHostInline(h) {
+    try {
       for (const prop of ['content-visibility', 'visibility', 'opacity', 'pointer-events']) h.style.removeProperty(prop);
     } catch { /* 忽略 */ }
-    clearOverlayHiding(h);
-    h.classList.add('in-phone');
-    if (!panelOpen()) {
-      const menu = topDoc()?.getElementById('bbi-menu-item');
-      menu?.click();
-      await waitFor(() => { clearOverlayHiding(h); return panelOpen(); }, 8000, '柏宝绘的面板没能打开').catch(() => {});
-      if (!panelOpen()) throw Error('柏宝绘的面板没能打开');
+  }
+
+  /** 点一下酒馆的柏宝绘入口（对应它内部的 cu()：幂等地设置 gt.open=true，重复点不会关）。 */
+  function triggerOpenMenu() {
+    const menu = topDoc()?.getElementById('bbi-menu-item');
+    if (!menu) return false;
+    lastMenuClick = Date.now();
+    try { menu.click(); return true; } catch { return false; }
+  }
+
+  async function attach(ep, attempt) {
+    const alive = () => attempt === latestAttempt && ep === epoch && wantOpen();
+    const h = hostEl();
+    if (!h) throw Error('柏宝绘没启动起来');
+    // 样式内联只是防闪白的优化：给它单独超时，绝不能让慢请求把界面打开卡死在这里。
+    const raceTimeout = (ms) => new Promise(r => setTimeout(r, ms));
+    await Promise.race([inlineShadowStyles(h), raceTimeout(8000)]);
+    if (!alive()) return;
+    await Promise.race([ensureSkin(h), raceTimeout(5000)]);
+    if (!alive()) return;
+
+    const m = mount();
+    if (!m) return;
+    if (!m.contains(h)) {
+      m.replaceChildren();
+      m.append(h);                  // 从酒馆页面「借」过来（同源，直接搬）
+    } else {
+      for (const el of [...m.children]) if (el !== h) el.remove();
     }
+    h.classList.add('in-phone');
+    ensureGuard(h);
+    makeHostVisible(h);
+    clearOverlayHiding(h);
+
+    // 每次都主动触发一次打开（cu 是幂等的 gt.open=true）：不管残留 DOM 处于什么状态，都纠正到打开态。
+    triggerOpenMenu();
+
+    const started = Date.now();
+    let ok = false;
+    while (Date.now() - started < 9000) {
+      if (!alive()) return;         // 中途切走了：立即停手，绝不把面板抓回来或把状态改乱
+      makeHostVisible(h);
+      clearOverlayHiding(h);
+      if (panelOpen(h)) { ok = true; break; }
+      // 过渡卡住兜底：超过 1.6 秒还没开出来，把残留的过渡类清掉并再点一次打开
+      if (Date.now() - started > 1600) {
+        try {
+          h.shadowRoot?.querySelectorAll('.bbi-overlay').forEach(el => {
+            for (const cls of [...el.classList]) if (cls.startsWith('bbi-fade-')) el.classList.remove(cls);
+          });
+        } catch { /* 忽略 */ }
+      }
+      if (Date.now() - lastMenuClick > 400) triggerOpenMenu();
+      await new Promise(r => setTimeout(r, 90));
+    }
+    if (!alive()) return;
+    if (!ok && !panelOpen(h)) throw Error('柏宝绘的面板没能打开');
     phase = 'ready';
+    error = '';
     v.root.classList.add('plugin-ready');
   }
 
   function detach() {
+    latestAttempt++;
     const h = hostEl();
     if (!h) return;
-    shutPanel(h);
+    closePanel();
     h.classList.remove('in-phone');
+    restoreHostInline(h);
     const td = topDoc();
-    if (td?.body && h.ownerDocument !== td) td.body.append(h);   // 搬回酒馆页面
-    // 样式已经是内联 <style>，搬回酒馆页面照常生效；万一浮层还残留（关闭被延后 / 被过渡卡住）再收一次。
-    const again = () => {
-      if (!h.isConnected || h.classList.contains('in-phone')) return;
-      if (overlayOf(h)) shutPanel(h);
-    };
-    setTimeout(again, 60);
-    setTimeout(again, 320);
+    if (td?.body && h.ownerDocument !== td) td.body.append(h);   // 搬回酒馆页面（样式已是内联，划词气泡等照旧）
+  }
+
+  function showError(message) {
+    v.root.classList.remove('plugin-ready');
+    const m = mount();
+    if (!m) return;
+    try {
+      m.replaceChildren();
+      m.innerHTML = stateHtml('baibai', 'error', message || '打开失败');
+    } catch { /* 忽略 */ }
+  }
+
+  function ensureAttach() {
+    if (!wantOpen()) return Promise.resolve();
+    const ep = epoch, attempt = ++latestAttempt;
+    return attach(ep, attempt).catch(e => {
+      if (attempt !== latestAttempt || ep !== epoch || !wantOpen()) return;
+      showError(e?.message || String(e || '打开失败'));
+    });
   }
 
   function pollOnce() {
-    if (!active || busy) return;
-    if (inMount()) {
-      if (!phoneOpen()) { busy = true; try { detach(); } finally { busy = false; } }
-    } else if (phoneOpen() && phase === 'ready') {
-      busy = true;
-      attach().catch(() => {}).finally(() => { busy = false; });
+    if (!active) return;
+    if (wantOpen()) {
+      if (!inMount()) ensureAttach().catch(() => {});
+      else makeHostVisible(hostEl());
+    } else if (inMount()) {
+      detach();                     // 已不在柏宝绘页（桌面/别的 App/手机收起），确保宿主已归还酒馆
     }
   }
 
   async function boot() {
     phase = 'loading'; error = '';
-    if (!mount()?.querySelector(`#${R3_HOST}`)) mount().innerHTML = stateHtml('baibai', 'loading');
+    active = true;                 // 首次由 open() 创建时不会调 refresh，必须在这里把「想打开」置上
+    if (mount() && !mount().querySelector(`#${R3_HOST}`)) mount().innerHTML = stateHtml('baibai', 'loading');
     try {
       await loadBaibai(ctx);
-      await attach();
-      active = true;
-      if (!poll) poll = setInterval(pollOnce, 700);
     } catch (e) {
       phase = 'error'; error = e?.message || String(e || '启动失败');
-      const m = mount(); if (m) m.innerHTML = stateHtml('baibai', 'error', error);
+      const m = mount(); if (m && !m.querySelector(`#${R3_HOST}`)) m.innerHTML = stateHtml('baibai', 'error', error);
+      return;
     }
+    phase = 'ready';
+    if (!poll) poll = setInterval(pollOnce, 600);
+    if (wantOpen()) ensureAttach().catch(() => {});
   }
 
-  v.on('click', '[data-action=retry]', () => boot());
+  v.on('click', '[data-action=retry]', () => { if (phase !== 'loading') boot(); });
   v.refresh = () => {
-    if (phase === 'ready') {
-      active = true;
-      if (!inMount() && phoneOpen()) attach().catch(() => {});
-    } else if (phase !== 'loading') boot();
-  };
-  v.leave = () => { active = false; detach(); };
-  // 二创：切到别的浏览器/回到小手机时，手机只调用 leave 不调用 resume 就会停在空白页；
-  // 补上 resume：把柏宝绘的界面重新搬回 App 页并打开面板（和切走其他 App 再回来走同一路径）。
-  v.resume = () => {
-    if (phase !== 'ready') return;
     active = true;
-    if (busy || (inMount() && panelOpen())) return;
-    busy = true;
-    attach().catch(() => {}).finally(() => { busy = false; });
+    if (phase === 'loading') return;   // 首次还在启动，boot 结束后会按 wantOpen() 自动接上
+    phase = 'ready';
+    ensureAttach().catch(() => {});
+  };
+  v.leave = () => { active = false; epoch++; detach(); };
+  v.resume = () => {
+    active = true;
+    if (phase === 'loading') return;
+    phase = 'ready';
+    ensureAttach().catch(() => {});
   };
   const origDispose = v.dispose;
-  v.dispose = () => { active = false; clearInterval(poll); poll = 0; detach(); origDispose(); };
+  v.dispose = () => { active = false; epoch++; clearInterval(poll); poll = 0; try { hostGuard.disconnect(); } catch { /* 忽略 */ } detach(); origDispose(); };
   boot();
   return v;
 }
