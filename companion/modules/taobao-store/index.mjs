@@ -884,6 +884,20 @@ export async function registerTaobaoStoreModule(router, ctx) {
     malymoon: { key: 'malymoon', prefix: 'mlm_', seller: '2074996168', name: 'Malymoon', q: 'Malymoon', aliases: ['malymoon', 'mlm'], partPrefer: ['dress', 'suit'] },
     wuwuwushan: { key: 'wuwuwushan', prefix: 'wws_', seller: '2965371322', name: '污污污山', q: '污污污山cos', aliases: ['wuwuwushan', 'wws', '污污污山'], partPrefer: ['suit', 'dress'] },
     sanfen: { key: 'sanfen', prefix: 'sf_', seller: '882494193', name: '三分妄想', q: '三分妄想', aliases: ['sanfen', 'sf', '三分妄想'], partPrefer: ['suit', 'dress'] },
+    // 第二批扩充的 13 家女装 / 功能性店铺（按 2027-01-01 清单，卖家号与搜索词都实测过）
+    ope: { key: 'ope', prefix: 'ope_', seller: '2217989856963', name: '021ope', q: '021ope', aliases: ['ope', '021ope', '021 ope'], partPrefer: ['dress', 'suit', 'skirt'] },
+    blood: { key: 'blood', prefix: 'bld_', seller: '1798613319', name: '血液供给', q: '血液供给', aliases: ['blood', 'bloodsupply', '血液供给'], partPrefer: ['dress', 'top', 'suit'] },
+    sagi: { key: 'sagi', prefix: 'sgd_', seller: '206310537', name: 'SagiDolls', q: 'SagiDolls', aliases: ['sagi', 'sagidolls', '少女斗志'], partPrefer: ['top', 'skirt', 'suit'] },
+    wantu: { key: 'wantu', prefix: 'wnt_', seller: '2576485550', name: '丸兔', q: '丸兔女装', aliases: ['wantu', 'onetwo', '丸兔'], partPrefer: ['dress', 'suit'] },
+    zcy: { key: 'zcy', prefix: 'zcy_', seller: '3393304977', name: 'zhuchongyun', q: 'zhuchongyun', aliases: ['zcy', 'zhuchongyun', '朱崇恽'], partPrefer: ['coat', 'dress', 'skirt'] },
+    lefame: { key: 'lefame', prefix: 'lfm_', seller: '3300138435', name: 'lefame', q: 'lefame', aliases: ['lefame', '拉飞姆'], partPrefer: ['coat', 'top', 'suit', 'dress'] },
+    misscocoon: { key: 'misscocoon', prefix: 'msc_', seller: '468333872', name: 'MISSCOCOON', q: 'MISSCOCOON', aliases: ['misscocoon', 'msc', '可可尼'], partPrefer: ['coat', 'knit', 'top', 'dress'] },
+    ling: { key: 'ling', prefix: 'ling_', seller: '3415741774', name: '绫 LINGERIE', q: '绫 LINGERIE', aliases: ['ling', 'linger', '绫'], partPrefer: [] },
+    lingsihua: { key: 'lingsihua', prefix: 'lsh_', seller: '2212532907837', name: '绫 丝滑', q: '绫 丝滑', aliases: ['lingsihua', 'lsh'], partPrefer: [] },
+    laimi: { key: 'laimi', prefix: 'lmi_', seller: '2215932525400', name: '涞觅', q: '涞觅', aliases: ['laimi', 'lmi', '涞觅'], partPrefer: [] },
+    shirohato: { key: 'shirohato', prefix: 'sht_', seller: '1723328219', name: 'shirohato', q: 'shirohato', aliases: ['shirohato', '白鳩'], partPrefer: [] },
+    renmei: { key: 'renmei', prefix: 'rnm_', seller: '728204908', name: 'Renmei Luziye', q: 'Renmei Luziye', aliases: ['renmei', 'rnm', 'luziye'], partPrefer: [] },
+    bololi: { key: 'bololi', prefix: 'bll_', seller: '2207924448040', name: 'BOLOLI', q: 'BOLOLI', aliases: ['bololi', 'bll'], partPrefer: [] },
   };
   const TQ_SHOP_LIST = Object.values(TQ_SHOPS);
   const TQ_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -1125,5 +1139,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     tqShopRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.3', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.4', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }

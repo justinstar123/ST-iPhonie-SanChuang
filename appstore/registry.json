@@ -1,11 +1,22 @@
 {
   "schema": 1,
-  "version": "4.9.52",
+  "version": "4.9.53",
   "released": "2027-01-01",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.53",
+      "date": "2027-01-01",
+      "title": "上新店铺扩到 17 家：再接入 13 家女装/功能性店铺（021ope、血液供给、SagiDolls、丸兔、zhuchongyun、lefame、MISSCOCOON + 6 家丝袜内衣情趣店）",
+      "notes": [
+        "上新池按风格补了 13 家店，点「上新」会按当前风格自动轮换到对应店铺：纯欲=龙牙童/PINKSAVIOR/021ope/丸兔；辣妹=龙牙童/PINKSAVIOR/MAMC/021ope/血液供给/SagiDolls；温柔=VOCK/UR/PINKSAVIOR/lefame/MISSCOCOON；新中式=zhuchongyun/UR",
+        "功能性细分也接上专门店铺：袜子 → 绫 LINGERIE / 绫 丝滑 / 涞觅；内衣 → shirohato；情趣内衣 → Renmei Luziye / BOLOLI；Cos服 → 得体社 / Malymoon / 污污污山 / 三分妄想",
+        "这 13 家店的衣服进池后会带上店名（比如「血液供给」「SagiDolls」「lefame」），在购物页按「店铺」筛选里能直接挑；商品文字也会显示对应店铺来源",
+        "自动归类补了这些店的兜底风格：标题里没明显风格词的，按店铺默认风格归类（比如 lefame/MISSCOCOON → 温柔，zhuchongyun → 新中式，功能店内衣袜 → 功能性）"
+      ]
+    },
     {
       "version": "4.9.52",
       "date": "2027-01-01",

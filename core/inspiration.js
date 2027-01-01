@@ -810,6 +810,23 @@ const TIER_SHOP_HINTS = Object.freeze([
   {re: /mamc/i, styles: ['hot', 'sexy'], prefer: 'hot'},
   {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['work', 'minimal'], prefer: 'work'},
   {re: /得体社|malymoon|污污污山|三分妄想/i, styles: ['functional'], prefer: 'functional'},
+  {re: /021ope|021 ope/i, styles: ['pure', 'hot'], prefer: 'pure'},
+  {re: /血液供给|blood\s*supply/i, styles: ['hot'], prefer: 'hot'},
+  {re: /sagidolls|少女斗志/i, styles: ['hot'], prefer: 'hot'},
+  {re: /丸兔|one\s*two/i, styles: ['pure'], prefer: 'pure'},
+  {re: /zhuchongyun|朱崇恽/i, styles: ['chinese'], prefer: 'chinese'},
+  {re: /lefame|拉飞姆/i, styles: ['gentle'], prefer: 'gentle'},
+  {re: /misscocoon|可可尼/i, styles: ['gentle'], prefer: 'gentle'},
+  {re: /绫\s*(linger|丝滑)|涞觅|shirohato|白鳩|renmei\s*luziye|bololi/i, styles: ['functional'], prefer: 'functional'},
+]);
+
+// 功能性专属店铺：这些店的货不管标题写没写关键词，都归「功能性」并按店铺给对应部位
+// （比如 shirohato 的内衣标题只写「吊带背心蕾丝」、Renmei 的情趣胸衣标题只写「蕾丝挂脖连体衣」，靠标题认不出）
+const FUNC_SHOP_RULES = Object.freeze([
+  {re: /绫\s*linger|绫\s*丝滑|涞觅/i, part: 'socks'},
+  {re: /shirohato|白鳩/i, part: 'underwear'},
+  {re: /renmei\s*luziye|bololi/i, part: 'lingerie'},
+  {re: /得体社|malymoon|污污污山|三分妄想/i, part: 'cos'},
 ]);
 
 const _tierMetaCache = new WeakMap();
@@ -824,6 +841,7 @@ export function storeItemTierMeta(it) {
   const t = `${it.title || ''} ${it.desc || ''} ${(it.cats || []).map(c => TIER_OLD_CAT_MAP[c]?.part || '').join(' ')}`.toLowerCase();
   const cats = Array.isArray(it.cats) ? it.cats : [];
   const has = re => re.test(t);
+  const funcShop = FUNC_SHOP_RULES.find(r => r.re.test(shop)) || null;
 
   // ---- 部位（功能性单独一套：泳装 / 情趣内衣 / 睡衣家居 / 内衣 / 袜子 / 塑身衣 / Cos服；其余走 上衣 / 裙子 / 长裤 / 短裤 / 套装）----
   const parts = [];
@@ -837,6 +855,7 @@ export function storeItemTierMeta(it) {
   if (!ling && has(/塑身|收腹|束腰|束身|瘦身衣|塑形衣|提臀|收胯/)) pushP('shapewear');
   if (!ling && has(/内衣|文胸|胸罩|bra|胸垫|聚拢/i)) pushP('underwear');
   if (!ling && has(/丝袜|连裤袜|长筒袜|中筒袜|短袜|船袜|袜子|袜套|光腿神器/)) pushP('socks');
+  if (!parts.length && funcShop) pushP(funcShop.part);
   const functionalHit = parts.length > 0;
 
   const isSuit = has(/套装|两件套|三件套|四件套|件套/);
@@ -871,6 +890,7 @@ export function storeItemTierMeta(it) {
       if (!styles.length || (shopHint.prefer === 'gentle' && (s === 'gentle' || s === 'sweet'))) pushS(s);
     }
   }
+  if (funcShop) pushS('functional');
   if (!styles.length) pushS(shopHint ? shopHint.prefer : 'minimal');
 
   // ---- 季节 ----
