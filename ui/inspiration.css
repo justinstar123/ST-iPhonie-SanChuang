@@ -885,3 +885,25 @@ html:root .store-cta-sub.store-cta-dislike {
   font-weight: 600 !important; white-space: nowrap; padding: 0 10px !important;
 }
 :root[data-theme=dark] .store-cta-sub.store-cta-dislike { background: rgba(255,255,255,.1) !important; color: #c7c7cc !important; }
+
+/* ---------- v4.9.56 多选 → 每件分类 → 加入购物车 ---------- */
+html:root .store-select-bar { gap: 6px; padding: 9px 10px; }
+html:root .store-select-bar .wd-select-count { font-size: 12.5px; white-space: nowrap; }
+html:root .store-select-bar .wd-btn { height: 32px !important; padding: 0 10px !important; font-size: 12.5px !important; white-space: nowrap; }
+html:root .store-select-bar .wd-btn.store-pick-cart { background: rgba(79,123,255,.12) !important; color: #4f7bff !important; }
+html:root .store-select-bar .wd-link-btn { padding: 0 2px !important; font-size: 12.5px !important; white-space: nowrap; }
+.ins-bcart-sheet { color: var(--ink, #1c1c1e); }
+.ins-bcart-tip { margin: 0 0 9px; font-size: 11.5px; line-height: 1.55; color: var(--ink2, #8e8e93); }
+.ins-bcart-list { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; padding: 1px 1px 2px; }
+.ins-bcart-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border-radius: 12px; background: var(--bg, #f2f2f7); }
+.ins-bcart-thumb { flex: 0 0 auto; width: 48px; height: 62px; border-radius: 8px; overflow: hidden; background: var(--card, #fff); }
+.ins-bcart-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ins-bcart-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ins-bcart-info strong { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--ink, #1c1c1e); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ins-bcart-info small { font-size: 10.5px; color: var(--ink2, #8e8e93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-bcart-sels { display: flex; gap: 6px; margin-top: 4px; }
+.ins-bcart-sel { flex: 1 1 0; min-width: 0; height: 30px !important; min-height: 0 !important; padding: 0 8px !important; margin: 0 !important; border-radius: 9px !important; border: 1px solid var(--line, rgba(60,60,67,.14)) !important; background: var(--card, #fff) !important; color: var(--ink, #1c1c1e) !important; font-size: 12px !important; box-shadow: none !important; outline: none !important; }
+.ins-bcart-foot { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ins-bcart-cancel { width: 100% !important; height: 34px !important; min-height: 0 !important; border: 0 !important; border-radius: 17px !important; background: transparent !important; color: var(--ink2, #8e8e93) !important; box-shadow: none !important; font-size: 12.5px !important; }
+:root[data-theme=dark] .ins-bcart-thumb { background: var(--card, #1c1c1e); }
+:root[data-theme=dark] .ins-bcart-sel { background: var(--card, #1c1c1e) !important; }

@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.55';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.55';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.56';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.56';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -525,8 +525,9 @@ export function inspirationApp(ctx, hooks = {}) {
 
   function selectBarHtml() {
     if (!multi && !picked.size) return '';
-    return `<div class="wd-select-bar store-select-bar" role="toolbar" aria-label="批量放进衣柜">
+    return `<div class="wd-select-bar store-select-bar" role="toolbar" aria-label="批量操作">
       <span class="wd-select-count">已选 ${picked.size} 件</span>
+      <button type="button" class="wd-btn store-pick-cart" data-act="pick-cart" ${picked.size ? '' : 'disabled'} aria-label="给选中的衣服分类并加入购物车">加入购物车</button>
       <button type="button" class="wd-btn wd-btn-primary" data-act="pick-add" ${picked.size ? '' : 'disabled'}>放进衣柜</button>
       <button type="button" class="wd-link-btn" data-act="pick-cancel">取消</button>
     </div>`;
@@ -1248,6 +1249,127 @@ export function inspirationApp(ctx, hooks = {}) {
     });
   }
 
+  // ---------- 批量加入购物车（v4.9.56）：多选多件 → 每件单独选分类/细分 → 一起放进购物车 ----------
+  async function openBatchCartDialog() {
+    const list = [...picked].map(id => findItem(id)).filter(Boolean);
+    if (!list.length) { ctx.notify('先点衣服勾选要加购物车的款式'); return; }
+    let preWardrobe = {items: []};
+    try { preWardrobe = await api.wardrobe(); } catch { preWardrobe = {items: []}; }
+    const {extraCats, customOrder} = wardrobeMeta();
+    const keys = [...new Set([...wdOrderedCatKeys(preWardrobe.items, extraCats, customOrder), ...WD_STYLE_ORDER, ...WD_ACCESSORY_ORDER])];
+    const contacts = (() => { try { return api.chatContacts?.() || []; } catch { return []; } })();
+    const roleOptions = contacts.filter(c => c?.name).map(c => ({key: `role:${c.name}`, name: c.name}));
+    const userLabel = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
+    const hint = pinHintForCat();
+    const rows = list.map(it => {
+      const guessText = `${hint} ${it.title || ''} ${it.desc || ''}`;
+      const g = guessWardrobePin(guessText, keys, WD_STYLE_ORDER);
+      const cat = keys.includes(g.cat) ? g.cat : (keys[0] || '');
+      const isStyle = isWardrobeStyleCat(cat, preWardrobe.items, extraCats);
+      return {it, guessText, cat, isStyle, sub: isStyle ? '' : (g.sub || '')};
+    });
+    let ownerVal = '', autoRec = true;
+
+    const subOptsOf = r => r.isStyle
+      ? [['', '细分自动识别'], ...wdPartOptionsFor(r.cat).map(s => [s, s])]
+      : (WD_ACCESSORY_SUBS[r.cat] ? [['', `不选（算「${wdAccFallback(r.cat)}」）`], ...WD_ACCESSORY_SUBS[r.cat].map(s => [s, s])] : []);
+
+    function bodyHtml() {
+      const rowsHtml = rows.map((r, i) => {
+        const it = r.it, subs = subOptsOf(r);
+        const cover = it.cover || '';
+        return `<div class="ins-bcart-row" data-brow="${i}">
+          <span class="ins-bcart-thumb"><img src="${esc(imgUrl(cover))}" data-orig="${esc(String(cover).replace(/^http:/, 'https:'))}" referrerpolicy="no-referrer" alt=""></span>
+          <div class="ins-bcart-info">
+            <strong>${esc(it.title || '衣服')}</strong>
+            <small>${esc(it.shop ? '🍑 ' + it.shop : (it.author ? '@' + it.author : '🍑 淘宝热店'))}</small>
+            <div class="ins-bcart-sels">
+              <select class="ins-bcart-sel" data-bcat="${i}" aria-label="这件的分类">${keys.map(k => `<option value="${esc(k)}"${k === r.cat ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
+              ${subs.length ? `<select class="ins-bcart-sel" data-bsub="${i}" aria-label="这件的细分">${subs.map(([v, t]) => `<option value="${esc(v)}"${v === r.sub ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      return `<p class="ins-bcart-tip">已选 ${rows.length} 件 · 给每件选好分类，再加入购物车；之后在购物车里可一键全部加进衣柜。</p>
+        <div class="ins-bcart-list">${rowsHtml}</div>
+        <div class="ins-sec-label">放进谁的衣柜<span>衣服都会先存进衣柜库</span></div>
+        <select class="ins-owner-sel" data-b-owner aria-label="放进谁的衣柜">
+          <option value=""${ownerVal === '' ? ' selected' : ''}>只放进衣柜库（之后在衣柜里挑给谁）</option>
+          <option value="me"${ownerVal === 'me' ? ' selected' : ''}>同时放进 ${esc(userLabel)} 的衣柜</option>
+          ${roleOptions.map(r => `<option value="${esc(r.key)}"${ownerVal === r.key ? ' selected' : ''}>同时放进 ${esc(r.name)} 的衣柜</option>`).join('')}
+        </select>
+        <label class="ins-rec-box">
+          <div class="ins-rec-txt"><strong>自动识别这些衣服</strong><span>加进衣柜时自动写外观描述、英文名和出图标签；会保持在你选的分类里</span></div>
+          <input type="checkbox" class="switch" data-b-rec${autoRec ? ' checked' : ''}>
+        </label>
+        <div class="ins-bcart-foot">
+          <button type="button" class="ins-bcart-cancel" data-bcancel>先不加，返回</button>
+          <button type="button" class="ins-add-main" data-badd><span data-badd-txt>加入购物车（${rows.length} 件）</span></button>
+        </div>`;
+    }
+
+    const d = ctx.dialog('批量加入购物车', `<div class="ins-bcart-sheet" data-bc-root>${bodyHtml()}</div>`, {over: true});
+    d.body.addEventListener('error', onImgError, true);
+    d.onClose?.(() => { syncCartBadges(); syncCartLabels(); });
+
+    function redraw() {
+      const root = d.body.querySelector('[data-bc-root]');
+      if (root) root.innerHTML = bodyHtml();
+    }
+
+    d.body.addEventListener('change', e => {
+      if (e.target.matches('[data-bcat]')) {
+        const r = rows[Number(e.target.dataset.bcat)];
+        if (!r) return;
+        r.cat = e.target.value;
+        r.isStyle = isWardrobeStyleCat(r.cat, preWardrobe.items, extraCats);
+        r.sub = r.isStyle ? '' : (guessAccessorySub(r.guessText, r.cat) || '');
+        redraw();
+        return;
+      }
+      if (e.target.matches('[data-bsub]')) {
+        const r = rows[Number(e.target.dataset.bsub)];
+        if (r) r.sub = e.target.value;
+        return;
+      }
+      if (e.target.matches('[data-b-owner]')) { ownerVal = e.target.value; return; }
+      if (e.target.matches('[data-b-rec]')) { autoRec = e.target.checked; }
+    });
+
+    d.body.addEventListener('click', e => {
+      if (e.target.closest('[data-bcancel]')) { d.close(); return; }
+      if (!e.target.closest('[data-badd]')) return;
+      const now = Date.now();
+      const entries = rows.map((r, k) => {
+        const it = r.it;
+        const fields = r.isStyle
+          ? {collections: [r.cat], category: r.sub || '', subCategory: ''}
+          : {category: r.cat, collections: [], subCategory: wdIsAccessoryCat(r.cat) ? (r.sub || '') : ''};
+        return {
+          id: `cart:${now}:${k}:${Math.random().toString(36).slice(2, 7)}`,
+          noteId: it.id || '',
+          itemTitle: it.title || '衣服',
+          shop: it.shop || '',
+          image: {thumb: it.cover, full: it.cover},
+          cover: it.cover || '',
+          name: '',
+          fields,
+          pin: {cat: r.cat || '衣柜', isStyle: !!r.isStyle, sub: r.sub || ''},
+          owner: ownerVal,
+          autoRec: !!autoRec,
+          at: now,
+        };
+      }).filter(x => x.image.thumb || x.image.full);
+      if (!entries.length) { ctx.notify('选中的衣服没有图片，换几件试试', {error: true}); return; }
+      cartItems.unshift(...entries);
+      saveCart();
+      d.close();
+      multi = false; picked.clear();
+      refreshMultiUI();
+      ctx.notify(`已加入购物车 ${entries.length} 件，可在购物车里一键全部加进衣柜`);
+    });
+  }
+
   function openStoreMenu() {
     const d = ctx.dialog('购物', `<div class="wd-sheet store-menu-sheet">
       <button type="button" class="store-menu-row" data-m="wardrobe">${icon('hanger')}<span><strong>去我的衣柜</strong><small>穿上刚放进衣柜的衣服</small></span></button>
@@ -1402,6 +1524,7 @@ export function inspirationApp(ctx, hooks = {}) {
       openWardrobeSheet({title: list[0].title || '服装店衣服', desc: '', images, noteId: list.length === 1 ? list[0].id : '', cover: '', pinHint: pinHintForCat()}, {selectAll: true, focusIdx: 0});
       return;
     }
+    if (act === 'pick-cart') { openBatchCartDialog().catch(e => ctx.notify(String(e?.message || e), {error: true})); return; }
     if (act === 'load-more') { limit += PAGE_SIZE; refreshGridOnly(false); return; }
     if (act === 'menu') { openStoreMenu(); return; }
     if (act === 'open-wardrobe') { ctx.open('wardrobe'); return; }
