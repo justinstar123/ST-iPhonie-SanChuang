@@ -3,7 +3,7 @@
 // clothes it writes a hidden <outfit name="…">…</outfit> line, and the 衣柜 follows (no request of its own). No DOM here.
 // Kept in the apps store (core/app-store.js) as wardrobe:* documents: wardrobe-item, wardrobe-set, wardrobe-wear.
 
-import {promptText} from './prompt-rules.js?v=4.9.51';
+import {promptText} from './prompt-rules.js?v=4.9.52';
 import {isPlaceholderRole} from './protocol.js';
 
 export const SHARED_OWNER = 'shared';

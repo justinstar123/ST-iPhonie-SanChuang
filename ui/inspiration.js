@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.51';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.51';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.52';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.52';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -111,7 +111,7 @@ export function inspirationApp(ctx, hooks = {}) {
 
   function isHotShopItem(it) {
     if (!it) return false;
-    return /^(lyt_|vock_|pkv_|mamc_)/.test(String(it.id || '')) || ['龙牙童', 'VOCK', 'PINKSAVIOR', 'MAMC'].includes(it.shop || '');
+    return /^(lyt_|vock_|pkv_|mamc_|dts_|mlm_|wws_|sf_)/.test(String(it.id || '')) || ['龙牙童', 'VOCK', 'PINKSAVIOR', 'MAMC', '得体社', 'Malymoon', '污污污山', '三分妄想'].includes(it.shop || '');
   }
 
   function isPureTb(it) {
@@ -218,7 +218,7 @@ export function inspirationApp(ctx, hooks = {}) {
   }
 
   function pinHintForCat() {
-    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣' };
+    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣', cos: 'Cos服' };
     if (selPart && pmap[selPart]) return pmap[selPart];
     const st = STORE_STYLES.find(x => x.id === selStyle);
     return st && st.id !== 'all' ? st.name : '';
@@ -245,7 +245,7 @@ export function inspirationApp(ctx, hooks = {}) {
 
   function pickRestockTarget(kwCustom = '') {
     const partKey = selPart && selPart !== 'all' ? selPart : '';
-    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣' };
+    const pmap = { top: '上衣', skirt: '裙子', pants: '长裤', shorts: '短裤', suit: '套装', swim: '泳装', lingerie: '情趣内衣', sleepwear: '睡衣', underwear: '内衣', socks: '袜子', shapewear: '塑身衣', cos: 'Cos服' };
     const kwStyleMap = { pure: '纯欲', sexy: '性感', hot: '辣妹', sweet: '甜系', gentle: '温柔', minimal: '简约', work: '通勤', gufeng: '古风', chinese: '新中式', sport: '运动', functional: '功能性内衣' };
     const partKw = pmap[partKey] || (kwCustom ? '' : '女装新款');
     const styleKw = kwStyleMap[selStyle] || '';
@@ -258,7 +258,9 @@ export function inspirationApp(ctx, hooks = {}) {
       minimal: ['ur', 'vock'],
       work: ['ur'], gufeng: ['ur'], chinese: ['ur'], sport: ['ur', 'mamc'], functional: ['mamc', 'ur'],
     };
-    const shopPool = byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'ur'];
+    // 功能性 → Cos服 这一格只从 Cos 店铺上新；其它组合按风格轮换
+    const cosPool = ['detishe', 'malymoon', 'wuwuwushan', 'sanfen'];
+    const shopPool = partKey === 'cos' ? cosPool : (byStyle[selStyle] || ['lyt', 'pinksavior', 'vock', 'mamc', 'ur']);
     const ck = 'shop:' + tierKey();
     const idx = Number(restockCursor[ck]) || 0;
     restockCursor[ck] = idx + 1;
@@ -268,7 +270,7 @@ export function inspirationApp(ctx, hooks = {}) {
     restockCursor[pageKey] = pgIdx + 1;
     const pageNum = 1 + (pgIdx % 6);
     const kw = kwCustom || (shopKey === 'ur' ? (partKw || '连衣裙') + ' 穿搭' : ((partKw && partKw !== '女装新款' ? partKw : styleKw) || '连衣裙'));
-    const label = shopKey === 'ur' ? 'UR官方店' : (shopKey ? ({ lyt: '龙牙童', vock: 'VOCK', pinksavior: 'PINKSAVIOR', mamc: 'MAMC' }[shopKey] || shopKey) : '热店');
+    const label = shopKey === 'ur' ? 'UR官方店' : (shopKey ? ({ lyt: '龙牙童', vock: 'VOCK', pinksavior: 'PINKSAVIOR', mamc: 'MAMC', detishe: '得体社', malymoon: 'Malymoon', wuwuwushan: '污污污山', sanfen: '三分妄想' }[shopKey] || shopKey) : '热店');
     return { keyword: kw, partKey, brand: shopKey, pageNum, label };
   }
 

@@ -879,6 +879,11 @@ export async function registerTaobaoStoreModule(router, ctx) {
     vock: { key: 'vock', prefix: 'vock_', seller: '56479937', name: 'VOCK', q: 'VOCK', aliases: ['vock'], partPrefer: ['suit', 'dress', 'skirt', 'coat', 'knit'] },
     pinksavior: { key: 'pinksavior', prefix: 'pkv_', seller: '424691078', name: 'PINKSAVIOR', q: 'PINKSAVIOR', aliases: ['pinksavior'], partPrefer: ['coat', 'suit', 'dress', 'skirt', 'top'] },
     mamc: { key: 'mamc', prefix: 'mamc_', seller: '2206542070226', name: 'MAMC', q: 'MAMC', aliases: ['mamc'], partPrefer: ['coat', 'top', 'suit', 'dress'] },
+    // 功能性 → Cos服 的四家 Cos 店铺（卖家号已实测能稳定出本店货）
+    detishe: { key: 'detishe', prefix: 'dts_', seller: '14291992', name: '得体社', q: '得体社', aliases: ['detishe', 'dts', '得体社'], partPrefer: ['suit', 'dress', 'top'] },
+    malymoon: { key: 'malymoon', prefix: 'mlm_', seller: '2074996168', name: 'Malymoon', q: 'Malymoon', aliases: ['malymoon', 'mlm'], partPrefer: ['dress', 'suit'] },
+    wuwuwushan: { key: 'wuwuwushan', prefix: 'wws_', seller: '2965371322', name: '污污污山', q: '污污污山cos', aliases: ['wuwuwushan', 'wws', '污污污山'], partPrefer: ['suit', 'dress'] },
+    sanfen: { key: 'sanfen', prefix: 'sf_', seller: '882494193', name: '三分妄想', q: '三分妄想', aliases: ['sanfen', 'sf', '三分妄想'], partPrefer: ['suit', 'dress'] },
   };
   const TQ_SHOP_LIST = Object.values(TQ_SHOPS);
   const TQ_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -966,7 +971,7 @@ export async function registerTaobaoStoreModule(router, ctx) {
       const sM = pText.match(/销量([\d万+.]+)/) || pText.match(/([\d万+]+)/);
       const salesRaw = sM ? sM[1] : '';
       if (!title || !rawImg || TQ_NON_CLOTH_RE.test(title)) continue;
-      if (!/裙|裤|衣|衫|T恤|t恤|外套|大衣|毛衣|针织|卫衣|套装|风衣|皮衣|西装|棉服|羽绒|夹克|背心|吊带|抹胸/.test(title)) continue;
+      if (!/裙|裤|衣|衫|T恤|t恤|外套|大衣|毛衣|针织|卫衣|套装|风衣|皮衣|西装|棉服|羽绒|夹克|背心|吊带|抹胸|cos|Cos|COS|服装|c服|制服|女仆|兔女郎|二次元|角色扮演/.test(title)) continue;
       const cleanKey = href.replace(/[^a-zA-Z0-9]/g, '');
       out.push({
         id: cfg.prefix + cleanKey.slice(2),
@@ -1119,5 +1124,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     tqShopRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.1', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.2', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }

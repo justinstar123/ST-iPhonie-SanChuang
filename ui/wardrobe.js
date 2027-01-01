@@ -1,7 +1,7 @@
-// 衣柜 v4.9.50 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
+// 衣柜 v4.9.52 — 「衣柜库 + 每人独立衣柜」：全部衣服存在衣柜库；「我」和每个角色各有一个衣柜（默认空），
 // 从衣柜库挑选加入，或让 AI 按角色设定从库里每种风格挑 5–10 件；正文写到谁穿什么，优先从 TA 的衣柜里出。
 // 极简衣橱格 + 右下角「正在穿」圆形悬浮球 + 可自定义排序的大类栏；双向正文同步。
-// 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 6 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
+// 分类与服装店用同一套逻辑：风格 11 类存 collections，部位（普通 5 类 / 功能性 7 类）存 category，季节按名字/描述自动认；单品配饰 10 类存 category。
 // 顶部「衣柜｜购物」与服装店合并成同一个入口（见 wardrobe-shell.js）；老分类名读取时自动换算，旧衣服不用批量改。
 import {createView, esc, field, input, select, textArea, avatar, menu} from './common.js';
 import {icon} from './icons.js';
@@ -11,9 +11,9 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.51';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.52';
 
-// 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 6 类）、季节 4 档。
+// 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 7 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
 export const WD_PART_ORDER = Object.freeze(STORE_PARTS.filter(x => x.id !== 'all').map(x => x.name));
 export const WD_FUNCTIONAL_PARTS = Object.freeze(STORE_FUNCTIONAL_PARTS.map(x => x.name));
@@ -47,7 +47,7 @@ export const wdAccessorySubOf = item => {
   const top = wdTopKeys(item).find(k => wdIsAccessoryCat(k));
   return top ? wdSubResolve(top, item?.subCategory) : '';
 };
-export const WD_SUIT_CATEGORIES = new Set(['套装', '泳装', '情趣内衣', '睡衣家居']);
+export const WD_SUIT_CATEGORIES = new Set(['套装', '泳装', '情趣内衣', '睡衣家居', 'Cos服']);
 export const WD_SUB_SUGGESTIONS = Object.freeze([...WD_PART_ORDER]);
 
 /** 顶部「角色衣柜 / 衣柜库」切换条（v4.9.50）：左上角两页平级切换，衣柜库和角色衣柜同一种呈现形式。 */
@@ -64,7 +64,7 @@ export function wdModeSwitchHtml(active = 'wardrobe') {
   const btn = (id, label) => `<button type="button" role="tab" class="wd-mode-btn" data-wd-tab="${id}" aria-selected="${active === id}">${label}</button>`;
   return `<div class="wd-mode" role="tablist" aria-label="衣柜与购物">${btn('wardrobe', '衣柜')}${btn('store', '购物')}</div>`;
 }
-/** 某个风格大类下部位选项：功能性单列（泳装/情趣内衣/睡衣家居/内衣/袜子/塑身衣），其余是 上衣/裙子/长裤/短裤/套装。 */
+/** 某个风格大类下部位选项：功能性单列（泳装/情趣内衣/睡衣家居/内衣/袜子/塑身衣/Cos服），其余是 上衣/裙子/长裤/短裤/套装。 */
 export const wdPartOptionsFor = style => style === WD_FUNCTIONAL_STYLE ? WD_FUNCTIONAL_PARTS : WD_PART_ORDER;
 /** 老衣柜/老识别/上一版服装店里的分类名 → 现在的新分类（读取时换算，旧数据不用动）。 */
 export const WD_ALIASES = Object.freeze({
@@ -79,6 +79,7 @@ export const WD_ALIASES = Object.freeze({
   长裤: '长裤', 短裤: '短裤', 热裤: '短裤', 套装: '套装', 整套: '套装', 两件套: '套装', 运动服: '套装',
   泳装: '泳装', 泳衣: '泳装', 比基尼: '泳装', 情趣内衣: '情趣内衣', '睡衣·家居': '睡衣家居', 睡衣: '睡衣家居', 家居服: '睡衣家居',
   内衣: '内衣', 文胸: '内衣', 胸罩: '内衣', 袜子: '袜子', 丝袜: '袜子', 塑身衣: '塑身衣',
+  Cos服: 'Cos服', cos服: 'Cos服', Cos: 'Cos服', cos: 'Cos服', Cosplay: 'Cos服', cosplay: 'Cos服', 二次元: 'Cos服', 角色扮演: 'Cos服', 女仆装: 'Cos服', 兔女郎: 'Cos服',
   // 单品配饰：各种常见写法都归到同一类（鞋子/高跟鞋→鞋，墨镜→眼镜，玩偶→毛绒玩具…）
   鞋子: '鞋', 高跟鞋: '鞋', 靴子: '鞋', 长靴: '鞋', 短靴: '鞋', 马丁靴: '鞋', 运动鞋: '鞋', 小皮鞋: '鞋', 乐福鞋: '鞋', 玛丽珍: '鞋',
   玛丽珍鞋: '鞋', 凉鞋: '鞋', 拖鞋: '鞋', 帆布鞋: '鞋', 板鞋: '鞋', 雪地靴: '鞋', 雨靴: '鞋', 单鞋: '鞋', 靴: '鞋',
@@ -102,7 +103,7 @@ const STYLE_NAME_BY_ID = Object.fromEntries(STORE_STYLES.filter(s => s.id !== 'a
 const DRESS_NAME_RE = /连衣裙|连身裙|吊带裙|抹胸裙|背心裙|公主裙|茶歇裙|针织裙|毛衣裙|卫衣裙|衬衫裙|旗袍|礼服|婚纱|长裙/;
 const SKIRT_ONLY_RE = /半身裙|半裙|百褶裙|短裙|伞裙|a字裙|包臀裙|鱼尾裙|牛仔裙|裙裤|开叉半裙/i;
 
-/** 一件衣服的风格标签（统一成新分类名，去重）；部位属于功能性专属（泳装/情趣/睡衣/内衣/袜/塑身）的自动归到「功能性」；
+/** 一件衣服的风格标签（统一成新分类名，去重）；部位属于功能性专属（泳装/情趣/睡衣/内衣/袜/塑身/Cos服）的自动归到「功能性」；
  *  既没风格标签又不属功能性的说明是配饰/单品（发型、鞋、包包…），返回空数组。 */
 export const wdStyleNames = item => {
   const cols = [...new Set((Array.isArray(item?.collections) ? item.collections : []).filter(Boolean).map(wdAliasOf))];
@@ -213,7 +214,7 @@ export function wdSubCounts(items = [], top = '') {
   return new Map([...m.entries()].sort((a, b) => order(a[0]) - order(b[0]) || a[0].localeCompare(b[0], 'zh-CN')));
 }
 
-/** 穿衣位置：同位置新衣换旧衣；整套（套装/泳装/情趣内衣/睡衣）替换上衣+下装；饰品包包等可叠穿。（按新部位归类） */
+/** 穿衣位置：同位置新衣换旧衣；整套（套装/泳装/情趣内衣/睡衣/Cos服）替换上衣+下装；饰品包包等可叠穿。（按新部位归类） */
 export function wdSlotOf(item) {
   const cat = wdPartOf(item) || wdAliasOf(item?.category || '');
   const text = `${item?.name || ''} ${item?.description || ''}`;

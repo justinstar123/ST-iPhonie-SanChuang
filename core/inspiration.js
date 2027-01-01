@@ -543,7 +543,7 @@ export function guessWardrobePin(text, catKeys = [], styleOrder = []) {
   const s = String(text || '');
   const has = (...words) => words.some(w => s.includes(w));
   const styleMatch =
-    has('泳衣', '泳装', '比基尼', '情趣', '睡衣', '家居服', '内衣', '文胸', '丝袜', '袜子', '塑身', '收腹', '束腰') ? '功能性' :
+    has('泳衣', '泳装', '比基尼', '情趣', '睡衣', '家居服', '内衣', '文胸', '丝袜', '袜子', '塑身', '收腹', '束腰', 'cos服', 'Cos服', 'cosplay', 'Cosplay', '二次元', '角色扮演', '女仆装', '兔女郎') ? '功能性' :
     has('古风', '古装', '汉服', '马面裙', '齐胸', '襦裙', '褙子', '仙侠') ? '古风' :
     has('新中式', '盘扣', '旗袍', '茶服', '新国风') ? '新中式' :
     has('纯欲', '清纯', '初恋', '白开水') ? '纯欲' :
@@ -764,6 +764,7 @@ export const STORE_FUNCTIONAL_PARTS = Object.freeze([
   {id: 'underwear', name: '内衣'},
   {id: 'socks', name: '袜子'},
   {id: 'shapewear', name: '塑身衣'},
+  {id: 'cos', name: 'Cos服'},
 ]);
 
 /** 某个风格对应的部位选项：功能性用专属部位，其它风格用 上衣/裙子/长裤/短裤/套装。 */
@@ -780,7 +781,7 @@ export function currentSeasonId(month = new Date().getMonth() + 1) {
 }
 
 const TIER_STYLE_RULES = Object.freeze([
-  {id: 'functional', re: /泳衣|泳装|泳裤|比基尼|连体泳|分体泳|情趣|睡衣|睡裙|睡袍|旗袍睡衣|家居服|家居套装|晨袍|浴袍|内衣|文胸|胸罩|bra|聚拢|丝袜|连裤袜|长筒袜|中筒袜|短袜|船袜|袜子|袜套|光腿神器|塑身|收腹|束腰|束身|瘦身衣|塑形衣/i},
+  {id: 'functional', re: /泳衣|泳装|泳裤|比基尼|连体泳|分体泳|情趣|睡衣|睡裙|睡袍|旗袍睡衣|家居服|家居套装|晨袍|浴袍|内衣|文胸|胸罩|bra|聚拢|丝袜|连裤袜|长筒袜|中筒袜|短袜|船袜|袜子|袜套|光腿神器|塑身|收腹|束腰|束身|瘦身衣|塑形衣|cosplay|cos服|cos装|c服|二次元|角色扮演|女仆|兔女郎|魔法少女|巫女服/i},
   {id: 'pure', re: /纯欲|清纯|初恋|白开水|无辜|奶油风|幼态|水光|伪素颜|初恋感/},
   {id: 'sexy', re: /性感|妩媚|御姐|成熟风|深v|低胸|露背|露脐|露腰|包臀|鱼尾裙|一字肩|透纱|透视|高开叉|开叉裙|V领修身/},
   {id: 'hot', re: /辣妹|甜辣|酷辣|辣妹风|吊带|背心|抹胸|挂脖|紧身|短款|crop|露肩|露胃|热裤|超短|y2k|亚文化|朋克|哥特|暗黑/i},
@@ -808,6 +809,7 @@ const TIER_SHOP_HINTS = Object.freeze([
   {re: /pinksavior/i, styles: ['sweet', 'hot', 'pure'], prefer: 'sweet'},
   {re: /mamc/i, styles: ['hot', 'sexy'], prefer: 'hot'},
   {re: /^ur$|ur官方旗舰店|ur\s/i, styles: ['work', 'minimal'], prefer: 'work'},
+  {re: /得体社|malymoon|污污污山|三分妄想/i, styles: ['functional'], prefer: 'functional'},
 ]);
 
 const _tierMetaCache = new WeakMap();
@@ -823,9 +825,11 @@ export function storeItemTierMeta(it) {
   const cats = Array.isArray(it.cats) ? it.cats : [];
   const has = re => re.test(t);
 
-  // ---- 部位（功能性单独一套：泳装 / 情趣内衣 / 睡衣家居 / 内衣 / 袜子 / 塑身衣；其余走 上衣 / 裙子 / 长裤 / 短裤 / 套装）----
+  // ---- 部位（功能性单独一套：泳装 / 情趣内衣 / 睡衣家居 / 内衣 / 袜子 / 塑身衣 / Cos服；其余走 上衣 / 裙子 / 长裤 / 短裤 / 套装）----
   const parts = [];
   const pushP = id => { if (!parts.includes(id)) parts.push(id); };
+  const cosHit = has(/cosplay|cos服|cos装|cos女|c服|二次元|角色扮演|女仆|兔女郎|魔法少女|巫女服|同人/i) || /(^|[^a-z])cos([^a-z]|$)/i.test(t);
+  if (cosHit) pushP('cos');
   const ling = has(/情趣/);
   if (has(/泳衣|泳装|泳裤|比基尼|连体泳|分体泳|温泉|沙滩裙|罩衫泳/)) pushP('swim');
   if (ling) pushP('lingerie');
