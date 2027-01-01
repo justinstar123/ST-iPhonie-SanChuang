@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.65';
+import {APPS} from './apps.js?v=4.9.66';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.65');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.66');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.65').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.66').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -397,7 +397,7 @@ function loadBaibai(ctx) {
     return !!(h?.shadowRoot && h.shadowRoot.querySelector('[data-v-app]'));
   };
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js?v=20261225e', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20270102a', import.meta.url).href;
     r3Loading = new Promise((resolve, reject) => {
       let importErr = null;
       if (!top.document.getElementById(R3_HOST)) {
@@ -475,6 +475,8 @@ export function baibaiApp(ctx) {
 
   /** 关闭主面板：只调柏宝绘自己的关闭函数（gt.open=false），不手动改浮层样式、不乱点按钮。 */
   function closePanel() {
+    // 离开 App 时若大图查看器（Lightbox）还开着，先点它自己的关闭钮干净卸载，避免随宿主搬回酒馆后残留遮挡
+    try { hostEl()?.shadowRoot?.querySelector('.bbi-lightbox .bbi-lb-btn[title="关闭 (Esc)"]')?.click(); } catch { /* 忽略 */ }
     try { TOP()?.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
     try { window.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
   }
