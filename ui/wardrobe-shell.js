@@ -2,15 +2,15 @@
 // 桌面只有「衣柜」一个图标，进去后顶部左侧切「角色衣柜 / 衣柜库」，右上角「购物」进购物页。
 // 两/三个页面还是各自独立渲染的老模块（wardrobe.js / inspiration.js），这里只负责摆放和切换，互不干扰。
 import {createView} from './common.js';
-import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.58';
-import {inspirationApp as storePane} from './inspiration.js?v=4.9.58';
+import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.59';
+import {inspirationApp as storePane} from './inspiration.js?v=4.9.59';
 
 function mergedApp(ctx, startTab = 'wardrobe') {
   const view = createView(ctx, 'wardrobe');
   view.root.classList.add('wd-shell');
   const panes = {};
   let current = '';
-  let lastScope = 'wardrobe';   // 衣柜页上次停在「角色衣柜」还是「衣柜库」，购物页顶部按它高亮
+  let lastScope = 'library';    // 衣柜页上次停在「衣柜库」还是「角色衣柜」（v4.9.59 起默认衣柜库），购物页顶部按它高亮
   const hooks = {
     switchTo: (name, opts) => show(name, opts),
     lastScope: () => lastScope,

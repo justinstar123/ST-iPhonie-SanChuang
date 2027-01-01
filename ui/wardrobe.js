@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.58';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.59';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 7 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -278,7 +278,7 @@ const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
 const CAT_ORDER_KEY = 'sttts-wardrobe-cat-order';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
 const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '我';
-const HELP_TEXT = '衣柜按「衣柜库 + 每人衣柜」使用：\n1. 左上角「角色衣柜 / 衣柜库」两个页签切换：衣柜库是全部衣服的总仓库，点开就能像看某个人的衣柜一样看全部衣服、按分类筛选、搜索、添加或编辑；「我」和每个角色各有自己的衣柜，默认是空的，从衣柜库里挑衣服放进来。\n2. 「角色衣柜」页上面一排头像选人，选了谁就显示谁的衣柜；头像下方写着「名字 · 几件」，旁边两个按钮：「从衣柜库」切到衣柜库页勾选加入；「AI 配衣」会读这个角色的设定，从衣柜库每种风格里挑 5–10 件合适的，先给你过目再放进 TA 的衣柜。在衣柜库页点衣服是「选中」，底部会出现「放进 XX 的衣柜」按钮；已经在 TA 衣柜里的衣服会标「已在」。\n3. 左侧是风格大类（11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性）；单品收在下面的「▸ 单品」按钮里（10 类，每类还有细分）。上面是「季节」「部位」筛选。\n4. 点一下衣服图片就穿上，再点一下脱下：同一部位自动换新（换了连衣裙会换掉上衣裤子，保留外套、鞋和饰品）。点右上角「⋯」看大图、改描述、改分类、画图或删除。长按图片也能打开编辑。\n5. 换好后点「代入正文」（换上/脱下也会自动设为下一次正文带入）。生成正文时会把在场角色衣柜里的衣服告诉模型，写到谁穿什么会优先从 TA 的衣柜里挑；正文里新写的、衣柜里没有的衣服会在顶部提示，点一下就能放进 TA 的衣柜。\n6. 右上角「购物」进购物页（原服装店），逛到喜欢的点「放进衣柜」就进衣柜库，还可以顺手放进某人的衣柜。\n7. 左侧「管理分类」可以新建、改名、排序；多选时「移出」是把衣服拿出这个人的衣柜（衣服还在衣柜库）；要彻底删除，在衣服详情里点「从衣柜库删除」。'
+const HELP_TEXT = '衣柜按「衣柜库 + 每人衣柜」使用：\n1. 左上角「衣柜库 / 角色衣柜」两个页签切换，默认进来就是衣柜库：衣柜库是全部衣服的总仓库，点开就能像看某个人的衣柜一样看全部衣服、按分类筛选、搜索、添加或编辑；「我」和每个角色各有自己的衣柜，默认是空的，从衣柜库里挑衣服放进来。\n2. 「角色衣柜」页上面一排头像选人，选了谁就显示谁的衣柜；头像下方写着「名字 · 几件」，旁边两个按钮：「从衣柜库」切到衣柜库页勾选加入；「AI 配衣」会读这个角色的设定，从衣柜库每种风格里挑 5–10 件合适的，先给你过目再放进 TA 的衣柜。在衣柜库页点衣服是「选中」，底部会出现「放进 XX 的衣柜」按钮；衣柜库里的衣服一律满格显示、不标「已在」也不变淡（同一件已经是 TA 衣柜里的，点了会提示已在、不会重复加，照样能选给别的角色）。\n3. 左侧是风格大类（11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性）；单品收在下面的「▸ 单品」按钮里（10 类，每类还有细分）。上面是「季节」「部位」筛选。\n4. 点一下衣服图片就穿上，再点一下脱下：同一部位自动换新（换了连衣裙会换掉上衣裤子，保留外套、鞋和饰品）。点右上角「⋯」看大图、改描述、改分类、画图或删除。长按图片也能打开编辑。\n5. 换好后点「代入正文」（换上/脱下也会自动设为下一次正文带入）。生成正文时会把在场角色衣柜里的衣服告诉模型，写到谁穿什么会优先从 TA 的衣柜里挑；正文里新写的、衣柜里没有的衣服会在顶部提示，点一下就能放进 TA 的衣柜。\n6. 右上角「购物」进购物页（原服装店），逛到喜欢的点「放进衣柜」就进衣柜库，还可以顺手放进某人的衣柜。\n7. 左侧「管理分类」可以新建、改名、排序；多选时「移出」是把衣服拿出这个人的衣柜（衣服还在衣柜库）；要彻底删除，在衣服详情里点「从衣柜库删除」。'
 
 export function wardrobeApp(ctx, hooks = {}) {
   const {api, win} = ctx, v = createView(ctx, 'wardrobe');
@@ -289,7 +289,7 @@ export function wardrobeApp(ctx, hooks = {}) {
   try { const saved = win.localStorage.getItem(LAST_OWNER_KEY); if (saved) owner = saved; } catch { /* ignore */ }
   let all = {items: [], sets: [], wears: [], categories: [], candidates: [], members: []};
   let cat = '', sub = '', season = 'all', query = '', multi = false, picked = new Set(), limit = PAGE_SIZE, turn = 0, soon = 0;
-  let scope = 'wardrobe';   // 'wardrobe' = 当前角色的衣柜；'library' = 衣柜库（全部衣服，同一种网格呈现）
+  let scope = 'library';   // 'wardrobe' = 当前角色的衣柜；'library' = 衣柜库（全部衣服，同一种网格呈现）；v4.9.59 起默认进衣柜库
   let loadedOnce = false;
   let accOpen = false, accSub = '';   // 单品的「收纳按钮」是否展开、当前选中的单品细分
   const extraCats = (() => {
@@ -736,16 +736,17 @@ export function wardrobeApp(ctx, hooks = {}) {
 
   function cardHtml(x) {
     const lib = inLib();
-    const worn = !lib && isWorn(x.id), inWard = lib && inOwnerWardrobe(x.id), on = picked.has(x.id);
+    // v4.9.59：衣柜库页不再标「已在」也不变淡（同一件已经是当前角色衣柜里的照样满格子显示，方便看清后挑给别人）
+    const worn = !lib && isWorn(x.id), on = picked.has(x.id);
     const busy = x.photoId && !x.description, id = esc(x.id);
     const pic = x.photoId
       ? `<img loading="lazy" decoding="async" draggable="false" data-photo="${esc(x.photoId)}" alt=""${photoUrls.get(x.photoId) ? ` src="${esc(photoUrls.get(x.photoId))}"` : ''}>`
       : `<span class="wd-no-photo">${icon('hanger')}<small>${esc((x.description || '文字衣物').slice(0, 42))}</small></span>`;
-    const pressed = lib ? (inWard || on) : (multi ? on : worn);
-    const label = lib ? (inWard ? '已在衣柜 ' : on ? '取消 ' : '选择 ') + x.name : (multi ? '选择 ' : worn ? '脱下 ' : '穿上 ') + x.name;
-    return `<div class="wd-card" data-item="${id}" data-worn="${worn}" data-in="${inWard}" data-picked="${on}">
+    const pressed = lib ? on : (multi ? on : worn);
+    const label = lib ? (on ? '取消 ' : '选择 ') + x.name : (multi ? '选择 ' : worn ? '脱下 ' : '穿上 ') + x.name;
+    return `<div class="wd-card" data-item="${id}" data-worn="${worn}" data-in="false" data-picked="${on}">
       <button type="button" class="wd-card-main" data-action="wear-item" data-id="${id}" aria-pressed="${pressed}" aria-label="${esc(label)}">
-        <span class="wd-photo">${pic}<span class="wd-worn-pill"${worn ? '' : ' hidden'}>已穿</span><span class="wd-in-pill"${inWard ? '' : ' hidden'}>已在</span><span class="wd-pick-ring">${icon('check')}</span>${busy ? '<span class="wd-busy-tag">识图中</span>' : ''}</span>
+        <span class="wd-photo">${pic}<span class="wd-worn-pill"${worn ? '' : ' hidden'}>已穿</span><span class="wd-pick-ring">${icon('check')}</span>${busy ? '<span class="wd-busy-tag">识图中</span>' : ''}</span>
         <span class="wd-name">${esc(x.name)}</span>
       </button>
       <button type="button" class="wd-more" data-action="edit-item" data-id="${id}" aria-label="${esc(x.name)} 详情与编辑">${icon('more')}</button>
@@ -813,14 +814,13 @@ export function wardrobeApp(ctx, hooks = {}) {
   function syncCardMarks() {
     const lib = inLib();
     for (const card of v.root.querySelectorAll('.wd-card')) {
-      const id = card.dataset.item, worn = !lib && isWorn(id), sel = picked.has(id), inWard = lib && inOwnerWardrobe(id);
+      const id = card.dataset.item, worn = !lib && isWorn(id), sel = picked.has(id);
       card.dataset.worn = String(worn);
-      card.dataset.in = String(inWard);
+      card.dataset.in = 'false';
       card.dataset.picked = String(sel);
-      const main = card.querySelector('.wd-card-main'), wornPill = card.querySelector('.wd-worn-pill'), inPill = card.querySelector('.wd-in-pill');
-      if (main) main.setAttribute('aria-pressed', String(lib ? (inWard || sel) : (multi ? sel : worn)));
+      const main = card.querySelector('.wd-card-main'), wornPill = card.querySelector('.wd-worn-pill');
+      if (main) main.setAttribute('aria-pressed', String(lib ? sel : (multi ? sel : worn)));
       if (wornPill) wornPill.hidden = !worn;
-      if (inPill) inPill.hidden = !inWard;
     }
     for (const btnEl of v.root.querySelectorAll('.wd-person')) {
       const key = btnEl.dataset.owner, wrap = btnEl.querySelector('.wd-avatar-wrap'), has = all.wears.some(w => w.owner === key);
