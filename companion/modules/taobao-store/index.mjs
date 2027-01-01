@@ -923,7 +923,8 @@ export async function registerTaobaoStoreModule(router, ctx) {
           signal: AbortSignal.timeout(5500),
         });
         const txt = await res.text();
-        if (res.status === 200 && txt.length > 12000 && txt.includes('href="/id-')) return txt;
+        // 结果少的店（比如只有 3 件的 Cos 小店）页面只有 1 万多字符，阈值放宽到 4000，靠 href="/id- 判断是真列表
+        if (res.status === 200 && txt.length > 4000 && txt.includes('href="/id-')) return txt;
         lastErr = 'HTTP ' + res.status + ' len=' + txt.length;
       } catch (e) {
         lastErr = String(e?.message || e);
@@ -1124,5 +1125,5 @@ export async function registerTaobaoStoreModule(router, ctx) {
     tqShopRefresh,
   });
 
-  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.2', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
+  return { id: 'taobao-store', name: '淘宝热门店铺图库', version: '0.4.3', mountPath: 'taobao-store', capabilities: ['taobao-store', 'brand-official'] };
 }
