@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.59';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.60';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 7 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -35,11 +35,80 @@ export const WD_ACCESSORY_SUBS = Object.freeze({
   其他单品: Object.freeze(['香水', '围巾/丝巾', '披肩', '手套', '雨伞', '其他']),
 });
 export const wdIsAccessoryCat = key => Object.prototype.hasOwnProperty.call(WD_ACCESSORY_SUBS, key);
+
+// ---------- 自定义二级标签（v4.9.60）----------
+// 每个大类自己的一排二级标签：风格大类 → 部位（上衣/裙子…），单品大类 → 细分（项链/耳饰…）。
+// 在「管理分类与排序」里可加、可删、可拖动排序；改过的存 localStorage（只存改过的那些大类），没改过的用上面的默认表。
+const SUBS_KEY = 'sttts-wardrobe-subs-v2';
+const ACC_ORDER_KEY = 'sttts-wardrobe-acc-order';
+let subsCustom = null;
+function loadSubsCustom() {
+  if (subsCustom) return subsCustom;
+  try {
+    const raw = JSON.parse(localStorage.getItem(SUBS_KEY) || '{}');
+    subsCustom = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch { subsCustom = {}; }
+  return subsCustom;
+}
+/** 某个大类当前的二级标签列表（自定义优先，否则用默认）。 */
+export function subOptionsFor(top) {
+  const custom = loadSubsCustom()[top];
+  if (Array.isArray(custom) && custom.length) return custom.filter(x => typeof x === 'string' && x);
+  if (wdIsAccessoryCat(top)) return [...WD_ACCESSORY_SUBS[top]];
+  return wdPartOptionsFor(top);
+}
+/** 覆盖某个大类的二级标签列表；传空数组 / null = 恢复默认。 */
+export function setSubOverride(top, list) {
+  const map = {...loadSubsCustom()};
+  const clean = Array.isArray(list) ? [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))] : [];
+  if (clean.length) map[top] = clean; else delete map[top];
+  subsCustom = map;
+  try { localStorage.setItem(SUBS_KEY, JSON.stringify(map)); } catch { /* ignore */ }
+}
+export function hasSubOverride(top) { const v = loadSubsCustom()[top]; return Array.isArray(v) && v.length > 0; }
+export function renameSubOverrideKey(oldTop, newTop) {
+  const map = {...loadSubsCustom()};
+  if (!map[oldTop] || oldTop === newTop) return;
+  map[newTop] = map[oldTop]; delete map[oldTop];
+  subsCustom = map;
+  try { localStorage.setItem(SUBS_KEY, JSON.stringify(map)); } catch { /* ignore */ }
+}
+export function dropSubOverrideKey(top) {
+  const map = {...loadSubsCustom()};
+  if (!(top in map)) return;
+  delete map[top]; subsCustom = map;
+  try { localStorage.setItem(SUBS_KEY, JSON.stringify(map)); } catch { /* ignore */ }
+}
+const isCustomPartName = name => {
+  if (!name) return false;
+  const map = loadSubsCustom();
+  for (const k of Object.keys(map)) {
+    if (wdIsAccessoryCat(k)) continue;
+    if (Array.isArray(map[k]) && map[k].includes(name)) return true;
+  }
+  return false;
+};
+/** 单品配饰大类的显示顺序（拖过就按拖的顺序，没拖过按默认）。 */
+export function orderedAccKeys(present = null) {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(ACC_ORDER_KEY) || '[]'); } catch { saved = []; }
+  const out = [];
+  if (Array.isArray(saved)) for (const k of saved) if (WD_ACCESSORY_ORDER.includes(k) && !out.includes(k)) out.push(k);
+  for (const k of WD_ACCESSORY_ORDER) if (!out.includes(k)) out.push(k);
+  return present ? out.filter(present) : out;
+}
+export function saveAccOrder(keys) {
+  const clean = [...new Set((keys || []).filter(k => WD_ACCESSORY_ORDER.includes(k)))];
+  try { localStorage.setItem(ACC_ORDER_KEY, JSON.stringify(clean)); } catch { /* ignore */ }
+}
+
 /** 某个单品大类的「其他 ××」兜底名。 */
-export const wdAccFallback = top => { const list = WD_ACCESSORY_SUBS[top]; return list ? list[list.length - 1] : ''; };
+export const wdAccFallback = top => { if (!wdIsAccessoryCat(top)) return ''; const list = subOptionsFor(top); return list ? list[list.length - 1] : ''; };
 /** 把存的细分类名对到该大类的合法选项；为空或认不出都算「其他 ××」。 */
 export const wdSubResolve = (top, raw) => {
-  const list = WD_ACCESSORY_SUBS[top]; if (!list) return '';
+  if (!wdIsAccessoryCat(top)) return '';
+  const list = subOptionsFor(top);
+  if (!list.length) return '';
   const s = String(raw ?? '').trim(); return list.includes(s) ? s : list[list.length - 1];
 };
 /** 一件单品的细分（不是单品返回空串）：没填细分的旧衣服算「其他 ××」。 */
@@ -112,7 +181,7 @@ export const wdStyleNames = item => {
   // 早年只填了品类、没风格标签的旧衣服（比如只写了「半身裙」「裤装」）：按名字+描述认一个风格，别让它变成一级大类
   const raw = wdAliasOf(String(item?.category || '').trim());
   if (!raw || ACCESSORY_SET.has(raw)) return [];
-  if (PART_NAMES.has(wdPartHint(item))) {
+  if (PART_NAMES.has(wdPartHint(item)) || isCustomPartName(wdPartHint(item))) {
     const ids = wdTierMeta(item)?.styles;
     for (const id of Array.isArray(ids) ? ids : []) { const name = STYLE_NAME_BY_ID[id]; if (name) return [name]; }
   }
@@ -156,7 +225,8 @@ function wdPartHint(item) {
   const raw = String(item?.category || '').trim();
   if (raw) {
     const name = wdAliasOf(raw);
-    if (PART_NAMES.has(name)) return name;
+    if (name === '其他') return '其他';   // 明确写了「其他」就认「其他」，不再按名字自动猜（删二级标签后落到这里）
+    if (PART_NAMES.has(name) || isCustomPartName(name)) return name;
   }
   return wdAutoPart(item);
 }
@@ -204,7 +274,10 @@ export function wdSubCounts(items = [], top = '') {
     const s = wdPartOf(x);
     if (s) m.set(s, (m.get(s) || 0) + 1);
   }
+  const opts = subOptionsFor(top);
   const order = s => {
+    const oi = opts.indexOf(s);
+    if (oi >= 0) return oi;
     if (top === WD_FUNCTIONAL_STYLE) { const i = WD_FUNCTIONAL_PARTS.indexOf(s); if (i >= 0) return i; }
     const i = WD_PART_ORDER.indexOf(s);
     if (i >= 0) return i;
@@ -278,7 +351,7 @@ const EXTRA_CATS_KEY = 'sttts-wardrobe-custom-cats';
 const CAT_ORDER_KEY = 'sttts-wardrobe-cat-order';
 const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.type || '') ? 'webp' : 'jpg';
 const fileSafe = name => String(name || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '我';
-const HELP_TEXT = '衣柜按「衣柜库 + 每人衣柜」使用：\n1. 左上角「衣柜库 / 角色衣柜」两个页签切换，默认进来就是衣柜库：衣柜库是全部衣服的总仓库，点开就能像看某个人的衣柜一样看全部衣服、按分类筛选、搜索、添加或编辑；「我」和每个角色各有自己的衣柜，默认是空的，从衣柜库里挑衣服放进来。\n2. 「角色衣柜」页上面一排头像选人，选了谁就显示谁的衣柜；头像下方写着「名字 · 几件」，旁边两个按钮：「从衣柜库」切到衣柜库页勾选加入；「AI 配衣」会读这个角色的设定，从衣柜库每种风格里挑 5–10 件合适的，先给你过目再放进 TA 的衣柜。在衣柜库页点衣服是「选中」，底部会出现「放进 XX 的衣柜」按钮；衣柜库里的衣服一律满格显示、不标「已在」也不变淡（同一件已经是 TA 衣柜里的，点了会提示已在、不会重复加，照样能选给别的角色）。\n3. 左侧是风格大类（11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性）；单品收在下面的「▸ 单品」按钮里（10 类，每类还有细分）。上面是「季节」「部位」筛选。\n4. 点一下衣服图片就穿上，再点一下脱下：同一部位自动换新（换了连衣裙会换掉上衣裤子，保留外套、鞋和饰品）。点右上角「⋯」看大图、改描述、改分类、画图或删除。长按图片也能打开编辑。\n5. 换好后点「代入正文」（换上/脱下也会自动设为下一次正文带入）。生成正文时会把在场角色衣柜里的衣服告诉模型，写到谁穿什么会优先从 TA 的衣柜里挑；正文里新写的、衣柜里没有的衣服会在顶部提示，点一下就能放进 TA 的衣柜。\n6. 右上角「购物」进购物页（原服装店），逛到喜欢的点「放进衣柜」就进衣柜库，还可以顺手放进某人的衣柜。\n7. 左侧「管理分类」可以新建、改名、排序；多选时「移出」是把衣服拿出这个人的衣柜（衣服还在衣柜库）；要彻底删除，在衣服详情里点「从衣柜库删除」。'
+const HELP_TEXT = '衣柜按「衣柜库 + 每人衣柜」使用：\n1. 左上角「衣柜库 / 角色衣柜」两个页签切换，默认进来就是衣柜库：衣柜库是全部衣服的总仓库，点开就能像看某个人的衣柜一样看全部衣服、按分类筛选、搜索、添加或编辑；「我」和每个角色各有自己的衣柜，默认是空的，从衣柜库里挑衣服放进来。\n2. 「角色衣柜」页上面一排头像选人，选了谁就显示谁的衣柜；头像下方写着「名字 · 几件」，旁边两个按钮：「从衣柜库」切到衣柜库页勾选加入；「AI 配衣」会读这个角色的设定，从衣柜库每种风格里挑 5–10 件合适的，先给你过目再放进 TA 的衣柜。在衣柜库页点衣服是「选中」，底部多选栏会出现：全选本页 / 清空 / 改标签（一键把这批衣服换成某个风格或某个单品，并可选二级标签）/ 放进 XX 的衣柜 / 删除（批量从衣柜库删掉，不能恢复）；衣柜库里的衣服一律满格显示、不标「已在」也不变淡（同一件已经是 TA 衣柜里的，点了会提示已在、不会重复加，照样能选给别的角色）。\n3. 左侧是风格大类（11 类：纯欲、性感、辣妹、甜系、温柔、简约、通勤、古风、新中式、运动、功能性）；单品收在下面的「▸ 单品」按钮里（10 类，每类还有细分）。上面是「季节」「部位」筛选。\n4. 点一下衣服图片就穿上，再点一下脱下：同一部位自动换新（换了连衣裙会换掉上衣裤子，保留外套、鞋和饰品）。点右上角「⋯」看大图、改描述、改分类、画图或删除。长按图片也能打开编辑。\n5. 换好后点「代入正文」（换上/脱下也会自动设为下一次正文带入）。生成正文时会把在场角色衣柜里的衣服告诉模型，写到谁穿什么会优先从 TA 的衣柜里挑；正文里新写的、衣柜里没有的衣服会在顶部提示，点一下就能放进 TA 的衣柜。\n6. 右上角「购物」进购物页（原服装店），逛到喜欢的点「放进衣柜」就进衣柜库，还可以顺手放进某人的衣柜。\n7. 左侧「管理分类」可以新建大类、改名、移除；按住左边的 ⋮⋮ 拖动就能排序（一级大类、二级标签都能拖）。点大类右边的「标签」展开二级标签：风格大类下面是部位（上衣 / 裙子…），单品大类下面是细分（项链 / 耳饰…），都能加、删、拖顺序。多选时「移出」是把衣服拿出这个人的衣柜（衣服还在衣柜库）；要彻底删除，在衣服详情里点「从衣柜库删除」，或在衣柜库多选后点「删除」。'
 
 export function wardrobeApp(ctx, hooks = {}) {
   const {api, win} = ctx, v = createView(ctx, 'wardrobe');
@@ -684,7 +757,7 @@ export function wardrobeApp(ctx, hooks = {}) {
     };
     const keys = wdOrderedCatKeys(pool, extraCats, catOrder);
     const rest = keys.filter(k => !WD_ACCESSORY_ORDER.includes(k));
-    const accKeys = WD_ACCESSORY_ORDER.filter(k => counts.get(k));
+    const accKeys = orderedAccKeys(k => counts.get(k));
     const accTotal = accKeys.reduce((n, k) => n + (counts.get(k) || 0), 0);
     const accBtn = accTotal
       ? `<button type="button" class="wd-cat-btn wd-cat-acc" data-acc-toggle="1" aria-expanded="${accOpen}"><span class="wd-cat-name"><span class="wd-acc-arrow" aria-hidden="true">▸</span>单品</span><span class="wd-cat-count">${accTotal}</span></button>`
@@ -711,7 +784,7 @@ export function wardrobeApp(ctx, hooks = {}) {
     const subs = new Map();
     for (const x of base) { const p = wdPartOf(x); if (p) subs.set(p, (subs.get(p) || 0) + 1); }
     if (!subs.size) return '';
-    const partList = wdPartOptionsFor(cat);
+    const partList = subOptionsFor(cat);
     const extra = [...subs.keys()].filter(k => !partList.includes(k) && k !== '其他').sort((a, b) => a.localeCompare(b, 'zh-CN'));
     const keys = [...partList.filter(k => subs.has(k)), ...extra, ...(subs.has('其他') ? ['其他'] : [])];
     const chip = (key, label) => `<button type="button" class="wd-sub-chip wd-part-chip" data-sub-key="${esc(key)}" aria-pressed="${sub === key}">${esc(label)}${key ? `<small>${subs.get(key)}</small>` : ''}</button>`;
@@ -720,8 +793,9 @@ export function wardrobeApp(ctx, hooks = {}) {
 
   // 单品的细分行（选中某个单品大类后出现）：发型 → 长直发、长卷发、短发、单马尾…
   function accSubRowHtml(top) {
-    const list = WD_ACCESSORY_SUBS[top];
-    if (!list) return '';
+    if (!wdIsAccessoryCat(top)) return '';
+    const list = subOptionsFor(top);
+    if (!list.length) return '';
     const pool = poolFor().filter(x => wdTopKeys(x).includes(top));
     if (!pool.length) return '';
     const counts = new Map();
@@ -776,13 +850,35 @@ export function wardrobeApp(ctx, hooks = {}) {
     </div>`;
   }
 
-  /** 衣柜库页面底部的「已选 N 件 → 放进某人的衣柜」条（v4.9.50：衣柜库不再用弹层，改成和角色衣柜一样的整页网格）。 */
+  /** 批量改一批衣服：最多 5 个并发保存，改完一件算一件（失败不打断其余的）。 */
+  async function runPatch(list, patchOf) {
+    let i = 0, fail = 0;
+    const worker = async () => {
+      while (i < list.length) {
+        const x = list[i++];
+        try { await api.saveWardrobeItem({...x, ...patchOf(x), keepNaiTags: true}); } catch { fail++; }
+      }
+    };
+    await Promise.all(Array.from({length: Math.min(5, list.length)}, worker));
+    return fail;
+  }
+
+  /** 衣柜库页面底部的多选操作条（v4.9.60 起两行：上排已选/全选/清空，下排改标签 / 放进某人的衣柜 / 删除）。 */
   function libraryBarHtml() {
     if (!picked.size) return '';
-    return `<div class="wd-select-bar wd-libbar" role="toolbar" aria-label="放进衣柜">
-      <span class="wd-select-count">已选 ${picked.size} 件</span>
-      <button type="button" class="wd-btn wd-btn-primary" data-action="lib-add-to-wardrobe">放进${esc(who())}的衣柜</button>
-      <button type="button" class="wd-link-btn" data-action="lib-clear-pick">清空</button>
+    const list = filteredItems();
+    const allOn = list.length > 0 && list.every(x => picked.has(x.id));
+    return `<div class="wd-select-bar wd-libbar" role="toolbar" aria-label="批量操作">
+      <div class="wd-libbar-top">
+        <span class="wd-select-count">已选 ${picked.size} 件</span>
+        <button type="button" class="wd-link-btn" data-action="lib-select-all">${allOn ? '取消全选' : `全选本页（${list.length}）`}</button>
+        <button type="button" class="wd-link-btn" data-action="lib-clear-pick">清空</button>
+      </div>
+      <div class="wd-libbar-btns">
+        <button type="button" class="wd-btn wd-lib-act" data-action="lib-bulk-tag">改标签</button>
+        <button type="button" class="wd-btn wd-btn-primary wd-lib-act" data-action="lib-add-to-wardrobe">放进${esc(who())}的衣柜</button>
+        <button type="button" class="wd-btn wd-lib-act wd-lib-del" data-action="lib-bulk-del">删除</button>
+      </div>
     </div>`;
   }
 
@@ -853,6 +949,7 @@ export function wardrobeApp(ctx, hooks = {}) {
   function refreshMultiUI() {
     syncCardMarks();
     v.root.classList.toggle('wd-multi-on', !inLib() && !!(multi || picked.size));
+    v.root.classList.toggle('wd-lib-picking', inLib() && !!picked.size);
     const bar = v.root.querySelector('[data-bar-slot]');
     if (bar) bar.innerHTML = inLib() ? libraryBarHtml() : selectBarHtml();
     const mt = v.root.querySelector('[data-action="toggle-multi"]');
@@ -1155,6 +1252,7 @@ export function wardrobeApp(ctx, hooks = {}) {
       ${lib ? '' : wearFabHtml()}`);
     v.root.classList.toggle('wd-multi-on', !lib && !!(multi || picked.size));
     v.root.classList.toggle('wd-in-library', lib);
+    v.root.classList.toggle('wd-lib-picking', lib && !!picked.size);
     scheduleThumbs();
   }
   const catsRailKeys = () => wdCategoryGroups(poolFor(), extraCats).flatMap(g => g.keys.map(x => x.key));
@@ -1567,11 +1665,11 @@ export function wardrobeApp(ctx, hooks = {}) {
 
     const topChipsHtml = () => topChoices.map(k => `<button type="button" class="wd-form-chip" data-top="${esc(k)}" aria-pressed="${k === top}">${esc(k)}</button>`).join('')
       + `<button type="button" class="wd-form-chip wd-chip-new" data-action="new-top-cat">${icon('add')}新大类</button>`;
-    const subSuggestions = () => [...new Set([...wdPartOptionsFor(top), ...wdSubCounts(all.items, top).keys(), '其他', subCat].filter(Boolean))];
+    const subSuggestions = () => [...new Set([...subOptionsFor(top), ...wdSubCounts(all.items, top).keys(), '其他', subCat].filter(Boolean))];
     const subAreaHtml = () => isStyle
       ? `<div class="wd-sub-picks">${subSuggestions().slice(0, 14).map(s => `<button type="button" class="wd-form-chip" data-sub-pick="${esc(s)}" aria-pressed="${s === subCat}">${esc(s)}</button>`).join('')}</div>${field('部位', input('subCat', subCat, 'text', 'maxlength="20" placeholder="不填会按名字和描述自动认，也可自己写"'))}`
-      : (WD_ACCESSORY_SUBS[top]
-        ? `<div class="field"><span class="wd-acc-sub-cap">细分（选填，不点算「${esc(wdAccFallback(top))}」）</span><div class="wd-sub-picks">${WD_ACCESSORY_SUBS[top].map(s => `<button type="button" class="wd-form-chip" data-acc-pick="${esc(s)}" aria-pressed="${accResolved() === s}">${esc(s)}</button>`).join('')}</div></div>`
+      : (wdIsAccessoryCat(top)
+        ? `<div class="field"><span class="wd-acc-sub-cap">细分（选填，不点算「${esc(wdAccFallback(top))}」）</span><div class="wd-sub-picks">${subOptionsFor(top).map(s => `<button type="button" class="wd-form-chip" data-acc-pick="${esc(s)}" aria-pressed="${accResolved() === s}">${esc(s)}</button>`).join('')}</div></div>`
         : '');
 
     const canRecognize = !!(api.wardrobeInspect || old && api.wardrobeRecognize);
@@ -1625,7 +1723,7 @@ export function wardrobeApp(ctx, hooks = {}) {
           subCat = '';
           const text = `${d.body.querySelector('[data-field=name]')?.value || ''} ${d.body.querySelector('[data-field=description]')?.value || ''}`;
           accSub = guessAccessorySub(text, top) || '';
-        } else if (!subCat || !wdPartOptionsFor(top).includes(subCat)) subCat = [...wdSubCounts(all.items, top).keys()][0] || '';
+        } else if (!subCat || !subOptionsFor(top).includes(subCat)) subCat = [...wdSubCounts(all.items, top).keys()][0] || '';
         repaintChips();
         return;
       }
@@ -1677,7 +1775,7 @@ export function wardrobeApp(ctx, hooks = {}) {
               category = picked || wdAutoPart({name, description}) || '其他';
             } else {
               category = wdAliasOf(top);
-              subName = WD_ACCESSORY_SUBS[top] ? wdSubResolve(top, accSub) : '';
+              subName = wdIsAccessoryCat(top) ? wdSubResolve(top, accSub) : '';
             }
             const photoIds = await gallery.commit(fileSafe(who()));
             const saved = await api.saveWardrobeItem({
@@ -1796,77 +1894,305 @@ export function wardrobeApp(ctx, hooks = {}) {
     } catch { /* 旧名字没同步上也别挡住改名 */ }
   }
 
-  // ---------- 分类管理（排序 / 新建 / 整体改名 / 移除大类） ----------
-  function manageCatsSheet() {
-    const drawList = () => {
-      const pool = all.items, counts = new Map(), styleMap = new Map();
-      for (const g of wdCategoryGroups(pool, extraCats)) for (const {key, count} of g.keys) { counts.set(key, count); styleMap.set(key, g.label); }
-      const keys = wdOrderedCatKeys(pool, extraCats, catOrder).filter(k => !WD_ACCESSORY_ORDER.includes(k));
-      const accKeys = WD_ACCESSORY_ORDER.filter(k => counts.get(k));
-      const row = (key, i) => `<div class="wd-cat-row" data-row-cat="${esc(key)}">
-        <span class="wd-cat-idx">${i + 1}</span>
-        <div class="wd-cat-row-main"><strong>${esc(key)}</strong><small>${esc(styleMap.get(key) || '')} · ${counts.get(key) || 0} 件</small></div>
-        <span class="wd-cat-moves">
-          <button type="button" class="wd-cat-move" data-move-cat="${esc(key)}" data-dir="-1" aria-label="上移 ${esc(key)}" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
-          <button type="button" class="wd-cat-move" data-move-cat="${esc(key)}" data-dir="1" aria-label="下移 ${esc(key)}" ${i === keys.length - 1 ? 'disabled' : ''}>${icon('down')}</button>
-        </span>
-        <button type="button" class="wd-link-btn" data-rename-cat="${esc(key)}">改名</button>
-        <button type="button" class="wd-link-btn wd-danger" data-remove-cat="${esc(key)}">移除</button>
-      </div>`;
-      // 单品 10 类固定在「单品」收纳按钮里（顺序固定，不参与拖动排序），这里只给改名 / 移除
-      const accRows = accKeys.map(key => `<div class="wd-cat-row" data-row-cat="${esc(key)}">
-        <span class="wd-cat-idx wd-cat-idx-acc">单</span>
-        <div class="wd-cat-row-main"><strong>${esc(key)}</strong><small>单品配饰 · ${counts.get(key) || 0} 件</small></div>
-        <button type="button" class="wd-link-btn" data-rename-cat="${esc(key)}">改名</button>
-        <button type="button" class="wd-link-btn wd-danger" data-remove-cat="${esc(key)}">移除</button>
-      </div>`).join('');
-      d.body.querySelector('[data-cats-list]').innerHTML = (keys.map(row).join('') || '<p class="wd-sheet-hint">还没有分类，点右上角 ＋ 新建一个。</p>')
-        + (accRows ? `<div class="wd-cat-group-label">单品配饰（点衣柜里的「单品」才展开）</div>${accRows}` : '');
-      const resetBtn = d.body.querySelector('[data-reset-cat-order]');
-      if (resetBtn) resetBtn.disabled = !catOrder.length;
+  // ---------- 衣柜库多选：批量改标签 / 批量删除（v4.9.60） ----------
+  function openBulkTagDialog() {
+    const ids = [...picked].filter(id => all.items.some(x => x.id === id));
+    if (!ids.length) { ctx.notify('先点衣服勾选要改的'); return; }
+    const topList = [...new Set([...WD_STYLE_ORDER, ...extraCats, ...WD_ACCESSORY_ORDER, ...catsRailKeys()].filter(k => k && k !== UNSORTED))];
+    const d = ctx.dialog(`批量改标签（${ids.length} 件）`, `<div class="wd-sheet wd-bulk-tag">
+      <p class="wd-sheet-hint">给选中的 ${ids.length} 件统一换标签：换成风格会把单品类别清掉；换成单品会把风格标签清掉；选「未分类」= 标签全部清空。</p>
+      ${field('一级大类（风格 / 单品）', select('bulkTop', '', [['', '不改大类'], ...topList.map(k => [k, k]), ['__unsorted__', '未分类（清空标签）']]))}
+      <div data-bulk-sub-wrap></div>
+      <div class="actions"><button type="button" class="primary" data-bulk-apply>改好这 ${ids.length} 件的标签</button></div>
+    </div>`, {over: true});
+    const topSel = d.body.querySelector('[data-field=bulkTop]');
+    const subWrap = d.body.querySelector('[data-bulk-sub-wrap]');
+    const syncSub = () => {
+      const top = topSel.value;
+      if (!top || top === '__unsorted__') {
+        subWrap.innerHTML = `<p class="wd-sheet-hint">${top === '__unsorted__' ? '会把风格和单品类别全部清掉，变成「未分类」。' : '只改大类，二级标签自动处理：风格保留原来的部位（不合适就归「其他」），单品归「其他 ××」兜底。'}</p>`;
+        return;
+      }
+      const opts = subOptionsFor(top), acc = wdIsAccessoryCat(top);
+      subWrap.innerHTML = field(acc ? '二级标签（单品细分）' : '二级标签（部位）', select('bulkSub', '', [['', acc ? `不改（归「${wdAccFallback(top)}」）` : '不改（保留原部位）'], ...opts.map(o => [o, o])]));
     };
-    const d = ctx.dialog('管理分类与排序', `<div class="wd-sheet">
-      <p class="wd-sheet-hint">点 <strong>↑ / ↓</strong> 调整大类顺序，左边分类栏<strong>立即跟着变</strong>（风格、单品配饰可以混在一起排）。「移除」只是把衣服拿出这个大类，<strong>不会删除衣服</strong>。</p>
-      <div class="wd-cats-list" data-cats-list></div>
+    topSel.addEventListener('change', syncSub);
+    syncSub();
+    d.body.addEventListener('click', async e => {
+      const btn = e.target.closest('[data-bulk-apply]');
+      if (!btn || btn.disabled) return;
+      const top = topSel.value;
+      const sub = d.body.querySelector('[data-field=bulkSub]')?.value || '';
+      if (!top) { ctx.notify('先选一下要改成哪个大类', {error: true}); return; }
+      btn.disabled = true;
+      const label = btn.textContent; btn.textContent = '正在改…';
+      try {
+        const list = ids.map(id => all.items.find(x => x.id === id)).filter(Boolean);
+        const fail = await runPatch(list, x => {
+          if (top === '__unsorted__') return {collections: [], category: '', subCategory: ''};
+          if (wdIsAccessoryCat(top)) return {collections: [], category: top, subCategory: wdSubResolve(top, sub || '')};
+          const oldPart = wdPartOf(x);
+          const part = sub || (oldPart && subOptionsFor(top).includes(oldPart) ? oldPart : '其他');
+          return {collections: [top], category: part, subCategory: ''};
+        });
+        if (d.live) d.close();
+        picked.clear();
+        await load();
+        refreshMultiUI();
+        const what = top === '__unsorted__' ? '未分类' : `${top}${sub ? ' · ' + sub : ''}`;
+        ctx.notify(fail ? `已改好 ${list.length - fail} 件，有 ${fail} 件没保存成功` : `已把这 ${list.length} 件的标签改成「${what}」`, {error: fail > 0});
+      } catch (error) { btn.disabled = false; btn.textContent = label; ctx.notify(error.message, {error: true}); }
+    });
+  }
+
+  async function bulkDeletePicked() {
+    const ids = [...picked].filter(id => all.items.some(x => x.id === id));
+    if (!ids.length) return;
+    const ok = await ctx.confirm(`把选中的 ${ids.length} 件从衣柜库删除？`, '所有人的衣柜里都会找不到它们，删除后不能恢复；衣服图片仍保留在相册里。', {over: true});
+    if (!ok) return;
+    try {
+      await api.deleteWardrobe(ids);
+      for (const id of ids) picked.delete(id);
+      multi = false;
+      await load();
+      refreshMultiUI();
+      ctx.notify(`已从衣柜库删除 ${ids.length} 件`);
+    } catch (error) { ctx.notify(error.message, {error: true}); }
+  }
+
+  // ---------- 分类管理（v4.9.60）：一级大类 + 二级标签 的 新建 / 改名 / 删除 / 拖动排序 ----------
+  function askCatsText(title, labelText, value, placeholder, hint, okText) {
+    return new Promise(resolve => {
+      const nd = ctx.dialog(title, `<div class="wd-sheet">${field(labelText, input('catsText', value || '', 'text', `maxlength="16" required placeholder="${esc(placeholder || '')}"`))}${hint ? `<p class="wd-sheet-hint">${hint}</p>` : ''}<div class="actions"><button type="button" class="primary" data-action="ok">${esc(okText || '确定')}</button></div></div>`, {over: true});
+      let done = false;
+      nd.body.addEventListener('click', ev => {
+        if (!ev.target.closest('[data-action=ok]')) return;
+        const v = (nd.body.querySelector('[data-field=catsText]')?.value || '').trim();
+        if (!v) { ctx.notify('写一下名字', {error: true}); return; }
+        done = true; nd.close(); resolve(v);
+      });
+      nd.onClose(() => { if (!done) resolve(null); });
+    });
+  }
+
+  function manageCatsSheet() {
+    const openSubs = new Set();
+    if (cat) openSubs.add(cat);
+    const subCountsOf = top => {
+      const acc = wdIsAccessoryCat(top), m = new Map();
+      for (const x of all.items) {
+        if (!wdTopKeys(x).includes(top)) continue;
+        const k = acc ? wdAccessorySubOf(x) : wdPartOf(x);
+        if (k) m.set(k, (m.get(k) || 0) + 1);
+      }
+      return m;
+    };
+    let counts = new Map(), styleMap = new Map();
+    const refreshCounts = () => {
+      counts = new Map(); styleMap = new Map();
+      for (const g of wdCategoryGroups(all.items, extraCats)) for (const {key, count} of g.keys) { counts.set(key, count); styleMap.set(key, g.label); }
+    };
+    const blockHtml = (key, kind, idx) => {
+      const opts = subOptionsFor(key), sc = subCountsOf(key);
+      const isOpen = openSubs.has(key);
+      const autoExtras = [...sc.keys()].filter(k => !opts.includes(k));
+      const subRows = [
+        ...opts.map(s => `<div class="wd-sub-row" data-drag-item data-drag-scope="sub:${esc(key)}" data-sub-top="${esc(key)}" data-sub-row="${esc(s)}">
+            <button type="button" class="wd-drag-handle" data-drag-handle aria-label="拖动排序 ${esc(s)}">⋮⋮</button>
+            <span class="wd-sub-name">${esc(s)}</span><span class="wd-sub-count">${sc.get(s) || 0} 件</span>
+            <button type="button" class="wd-sub-del" data-del-sub="${esc(s)}" data-sub-top="${esc(key)}" aria-label="删除标签 ${esc(s)}">${icon('close')}</button>
+          </div>`),
+        ...autoExtras.map(s => `<div class="wd-sub-row is-auto"><span class="wd-sub-blank"></span><span class="wd-sub-name">${esc(s)}</span><span class="wd-sub-count">${sc.get(s) || 0} 件</span><span class="wd-sub-auto">自动/旧标签</span></div>`),
+      ].join('');
+      const kindLabel = kind === 'acc' ? '单品配饰' : (styleMap.get(key) || '风格');
+      return `<div class="wd-cat-block" data-block="${esc(key)}" data-drag-item data-drag-scope="cat:${kind}">
+        <div class="wd-cat-row">
+          <button type="button" class="wd-drag-handle" data-drag-handle aria-label="拖动排序 ${esc(key)}">⋮⋮</button>
+          <span class="wd-cat-idx${kind === 'acc' ? ' wd-cat-idx-acc' : ''}">${kind === 'acc' ? '单' : idx + 1}</span>
+          <div class="wd-cat-row-main"><strong>${esc(key)}</strong><small>${esc(kindLabel)} · ${counts.get(key) || 0} 件 · ${opts.length} 个标签</small></div>
+          <button type="button" class="wd-link-btn" data-toggle-sub="${esc(key)}" aria-expanded="${isOpen}">标签${isOpen ? ' ▴' : ' ▾'}</button>
+          <button type="button" class="wd-link-btn" data-rename-cat="${esc(key)}">改名</button>
+          <button type="button" class="wd-link-btn wd-danger" data-remove-cat="${esc(key)}">移除</button>
+        </div>
+        <div class="wd-sub-list" data-subs-for="${esc(key)}"${isOpen ? '' : ' hidden'}>
+          ${subRows || '<p class="wd-sheet-hint wd-sub-empty">还没有二级标签，点下面添加。</p>'}
+          <div class="wd-sub-foot">
+            <button type="button" class="wd-sub-add" data-add-sub="${esc(key)}">${icon('add')}添加二级标签</button>
+            ${hasSubOverride(key) ? `<button type="button" class="wd-sub-reset" data-reset-sub="${esc(key)}">恢复默认标签</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    };
+    const drawList = () => {
+      refreshCounts();
+      const pool = all.items;
+      const styleKeys = wdOrderedCatKeys(pool, extraCats, catOrder).filter(k => !WD_ACCESSORY_ORDER.includes(k));
+      const accKeys = orderedAccKeys(k => counts.get(k));
+      const tree = d.body.querySelector('[data-cats-tree]');
+      if (tree) {
+        tree.innerHTML = `<div class="wd-manage-group" data-manage-group="style">${styleKeys.map((k, i) => blockHtml(k, 'style', i)).join('') || '<p class="wd-sheet-hint">还没有大类，点右上角「新建大类」建一个。</p>'}</div>`
+          + (accKeys.length ? `<div class="wd-cat-group-label">单品配饰（点衣柜里的「单品」才展开）</div><div class="wd-manage-group" data-manage-group="acc">${accKeys.map((k, i) => blockHtml(k, 'acc', i)).join('')}</div>` : '');
+      }
+      const resetBtn = d.body.querySelector('[data-reset-cat-order]');
+      if (resetBtn) resetBtn.disabled = !catOrder.length && !accOrderSaved();
+    };
+    const accOrderSaved = () => { try { return (JSON.parse(localStorage.getItem(ACC_ORDER_KEY) || '[]') || []).length > 0; } catch { return false; } };
+    const drawKeepScroll = () => {
+      const sc = d.body, top = sc.scrollTop;
+      drawList();
+      sc.scrollTop = top;
+    };
+
+    const d = ctx.dialog('管理分类与排序', `<div class="wd-sheet wd-catsheet">
+      <p class="wd-sheet-hint">按住左边的 <strong>⋮⋮</strong> 拖动就能排序（一级大类、二级标签都能拖）。点大类右边的<strong>「标签 ▾」</strong>展开它的二级标签：风格大类下面是部位（上衣 / 裙子…），单品大类下面是细分（项链 / 耳饰…），都能<strong>加、删、拖</strong>。「移除」只清标签，<strong>不会删衣服</strong>。</p>
+      <div class="wd-cats-list" data-cats-tree></div>
       <div class="wd-cat-order-foot"><button type="button" class="wd-btn" data-reset-cat-order>恢复默认顺序</button></div>
     </div>`, {add: '新建大类', over: true});
-    const reloadAfter = async msg => { await load(); if (d.live) drawList(); render(); ctx.notify(msg); };
+    const reloadAfter = async msg => { await load(); if (d.live) drawKeepScroll(); render(); ctx.notify(msg); };
+
+    // ---------- 拖动排序（鼠标 / 触屏通用，按住 ⋮⋮ 拖动） ----------
+    let drag = null;
+    const scopeContainer = (scope, top) => {
+      if (scope === 'cat:style') return d.body.querySelector('[data-manage-group="style"]');
+      if (scope === 'cat:acc') return d.body.querySelector('[data-manage-group="acc"]');
+      return [...d.body.querySelectorAll('[data-subs-for]')].find(x => x.dataset.subsFor === top) || null;
+    };
+    d.body.addEventListener('pointerdown', e => {
+      const h = e.target.closest('[data-drag-handle]');
+      if (!h) return;
+      const el = h.closest('[data-drag-item]');
+      if (!el) return;
+      const scope = el.dataset.dragScope || '';
+      const container = scopeContainer(scope, el.dataset.subTop || '');
+      if (!container) return;
+      e.preventDefault();
+      drag = {el, scope, container, pointerId: e.pointerId};
+      el.classList.add('is-dragging');
+      d.body.classList.add('is-sorting');
+      try { h.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    });
+    d.body.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const {el, scope, container} = drag;
+      const y = e.clientY;
+      const sc = d.body, r = sc.getBoundingClientRect();
+      if (y < r.top + 52) sc.scrollTop -= 14; else if (y > r.bottom - 64) sc.scrollTop += 14;
+      const sibs = [...container.children].filter(x => x !== el && x.dataset.dragScope === scope);
+      if (!sibs.length) return;
+      let ref = null;
+      for (const s of sibs) { const b = s.getBoundingClientRect(); if (y < b.top + b.height / 2) { ref = s; break; } }
+      if (ref) { if (el.nextElementSibling !== ref) container.insertBefore(el, ref); }
+      else {
+        const foot = [...container.children].find(x => x.classList.contains('wd-sub-foot')) || null;
+        if (el.nextElementSibling !== foot) container.insertBefore(el, foot);
+      }
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      const {el, scope, container} = drag;
+      drag = null;
+      el.classList.remove('is-dragging');
+      d.body.classList.remove('is-sorting');
+      if (scope === 'cat:style') {
+        const keys = [...container.children].filter(x => x.dataset.dragScope === 'cat:style').map(x => x.dataset.block);
+        catOrder = keys; saveCatOrder();
+        refreshCatsRail();
+        ctx.notify('大类顺序已调整');
+      } else if (scope === 'cat:acc') {
+        saveAccOrder([...container.children].filter(x => x.dataset.dragScope === 'cat:acc').map(x => x.dataset.block));
+        refreshCatsRail();
+        ctx.notify('单品顺序已调整');
+      } else if (scope.startsWith('sub:')) {
+        const top = scope.slice(4);
+        const opts = subOptionsFor(top);
+        const names = [...container.children].filter(x => x.dataset.dragScope === scope).map(x => x.dataset.subRow).filter(n => opts.includes(n));
+        for (const n of opts) if (!names.includes(n)) names.push(n);
+        setSubOverride(top, names);
+        refreshGrid(false);
+        ctx.notify(`「${top}」的标签顺序已调整`);
+      }
+      drawKeepScroll();
+    };
+    d.body.addEventListener('pointerup', endDrag);
+    d.body.addEventListener('pointercancel', endDrag);
 
     d.body.addEventListener('click', async e => {
-      const mv = e.target.closest('[data-move-cat]');
-      if (mv) {
-        const key = mv.dataset.moveCat, dir = Number(mv.dataset.dir) || 0;
-        const keys = wdOrderedCatKeys(all.items, extraCats, catOrder).filter(k => !WD_ACCESSORY_ORDER.includes(k));
-        const from = keys.indexOf(key), to = from + dir;
-        if (from < 0 || to < 0 || to >= keys.length) return;
-        [keys[from], keys[to]] = [keys[to], keys[from]];
-        catOrder = keys; saveCatOrder();
-        drawList(); refreshCatsRail();
+      const tg = e.target.closest('[data-toggle-sub]');
+      if (tg) {
+        const key = tg.dataset.toggleSub;
+        if (openSubs.has(key)) openSubs.delete(key); else openSubs.add(key);
+        drawKeepScroll();
         return;
       }
       if (e.target.closest('[data-reset-cat-order]')) {
-        catOrder = []; saveCatOrder();
-        drawList(); refreshCatsRail(); ctx.notify('已恢复默认顺序');
+        catOrder = []; saveCatOrder(); saveAccOrder([]);
+        drawKeepScroll(); refreshCatsRail(); ctx.notify('已恢复默认顺序');
+        return;
+      }
+      const addSub = e.target.closest('[data-add-sub]');
+      if (addSub) {
+        const top = addSub.dataset.addSub;
+        const v = await askCatsText(`给「${top}」添加二级标签`, wdIsAccessoryCat(top) ? '细分名称' : '部位名称', '', wdIsAccessoryCat(top) ? '例如：脚链、耳骨夹' : '例如：外套、连体裤', '会加在这个大类标签列表的末尾（单品大类的「其他」兜底项仍排最后）。', '添加');
+        if (!v) return;
+        const opts = subOptionsFor(top);
+        if (opts.includes(v)) { ctx.notify(`「${v}」已经有了`, {error: true}); return; }
+        const next = [...opts];
+        const last = next[next.length - 1] || '';
+        if (wdIsAccessoryCat(top) && last.startsWith('其他')) next.splice(next.length - 1, 0, v); else next.push(v);
+        setSubOverride(top, next);
+        openSubs.add(top);
+        drawKeepScroll(); refreshGrid(false);
+        ctx.notify(`已添加标签「${v}」，点它就能筛出来，也能在衣服详情里选`);
+        return;
+      }
+      const delSub = e.target.closest('[data-del-sub]');
+      if (delSub) {
+        const top = delSub.dataset.subTop, name = delSub.dataset.delSub;
+        const acc = wdIsAccessoryCat(top);
+        const opts = subOptionsFor(top);
+        if (opts.length <= 1) { ctx.notify('这个大类至少要留一个二级标签', {error: true}); return; }
+        const cnt = subCountsOf(top).get(name) || 0;
+        const ok = await ctx.confirm(`删除二级标签「${name}」？`, acc
+          ? `「${top}」下用着「${name}」的 ${cnt} 件衣服不会被删，细分会自动显示成兜底那一项；以后再加回同名标签，它们会自己回来。`
+          : `「${top}」下部位是「${name}」的 ${cnt} 件衣服不会被删，部位会改成「其他」，之后可以在衣服详情里再改。`, {over: true});
+        if (!ok) return;
+        const affected = acc ? [] : all.items.filter(x => wdTopKeys(x).includes(top) && wdPartOf(x) === name);
+        setSubOverride(top, opts.filter(x => x !== name));
+        if (affected.length) {
+          ctx.notify(`正在把这 ${affected.length} 件衣服的部位改成「其他」…`);
+          await runPatch(affected, () => ({category: '其他'}));
+        }
+        await load();
+        if (d.live) drawKeepScroll();
+        refreshGrid(false);
+        ctx.notify(acc || !affected.length ? `已删除标签「${name}」` : `已删除标签「${name}」，${affected.length} 件衣服部位改成「其他」`);
+        return;
+      }
+      const resetSub = e.target.closest('[data-reset-sub]');
+      if (resetSub) {
+        const top = resetSub.dataset.resetSub;
+        const ok = await ctx.confirm(`恢复「${top}」的默认标签？`, '会恢复成默认那一排标签（已经改成「其他」的旧衣服不会自动改回来）。', {over: true});
+        if (!ok) return;
+        setSubOverride(top, []);
+        drawKeepScroll(); refreshGrid(false); ctx.notify('已恢复默认标签');
         return;
       }
       const rn = e.target.closest('[data-rename-cat]')?.dataset.renameCat, rm = e.target.closest('[data-remove-cat]')?.dataset.removeCat;
       if (rn) {
-        const nd = ctx.dialog('分类改名', `<div class="wd-sheet">${field('新名称', input('catNewName', rn, 'text', 'maxlength="20" required'))}<div class="actions"><button type="button" class="primary" data-action="ok">保存</button></div></div>`, {over: true});
-        nd.body.addEventListener('click', async ev => {
-          if (!ev.target.closest('[data-action=ok]')) return;
-          const name = nd.body.querySelector('[data-field=catNewName]').value.trim();
-          if (!name || name === rn) { nd.close(); return; }
-          try {
-            await api.editWardrobeBucket({old: rn, name});
-            await syncLegacyBucket(rn, {name});
-            const ix = extraCats.indexOf(rn);
-            if (ix >= 0) extraCats[ix] = name;
-            saveExtraCats();
-            if (catOrder.length) { catOrder = [...new Set(catOrder.map(k => k === rn ? name : k))]; saveCatOrder(); }
-            if (cat === rn) cat = name;
-            nd.close(); await reloadAfter('分类已改名');
-          } catch (error) { ctx.notify(error.message, {error: true}); }
-        });
+        const name = await askCatsText('分类改名', '新名称', rn, '例如：森系、复古', '', '保存');
+        if (!name || name === rn) return;
+        try {
+          await api.editWardrobeBucket({old: rn, name});
+          await syncLegacyBucket(rn, {name});
+          const ix = extraCats.indexOf(rn);
+          if (ix >= 0) extraCats[ix] = name;
+          saveExtraCats();
+          if (catOrder.length) { catOrder = [...new Set(catOrder.map(k => k === rn ? name : k))]; saveCatOrder(); }
+          renameSubOverrideKey(rn, name);
+          if (openSubs.has(rn)) { openSubs.delete(rn); openSubs.add(name); }
+          if (cat === rn) cat = name;
+          await reloadAfter('分类已改名');
+        } catch (error) { ctx.notify(error.message, {error: true}); }
       } else if (rm) {
         if (!await ctx.confirm(`移除「${rm}」这个分类？`, '里面的衣服不会被删掉：风格类衣服会取消这个风格标签，其他衣服会移入「未分类」。', {over: true})) return;
         try {
@@ -1875,21 +2201,19 @@ export function wardrobeApp(ctx, hooks = {}) {
           const ix = extraCats.indexOf(rm);
           if (ix >= 0) { extraCats.splice(ix, 1); saveExtraCats(); }
           if (catOrder.includes(rm)) { catOrder = catOrder.filter(k => k !== rm); saveCatOrder(); }
-          if (cat === rm) { cat = ''; sub = ''; }
+          dropSubOverrideKey(rm);
+          openSubs.delete(rm);
+          if (cat === rm) { cat = ''; sub = ''; accSub = ''; }
           await reloadAfter('分类已移除，衣服都还在');
         } catch (error) { ctx.notify(error.message, {error: true}); }
       }
     });
-    d.overlay.querySelector('[data-sheet-add]')?.addEventListener('click', () => {
-      const nd = ctx.dialog('新建大类', `<div class="wd-sheet">${field('大类名称', input('catNewName', '', 'text', 'maxlength="20" required placeholder="例如：森系、复古"'))}<div class="actions"><button type="button" class="primary" data-action="ok">创建</button></div></div>`, {over: true});
-      nd.body.addEventListener('click', ev => {
-        if (!ev.target.closest('[data-action=ok]')) return;
-        const name = nd.body.querySelector('[data-field=catNewName]').value.trim();
-        if (!name) { ctx.notify('写一下分类名字', {error: true}); return; }
-        if (!extraCats.includes(name)) extraCats.push(name);
-        saveExtraCats(); nd.close(); drawList();
-        render(); ctx.notify(`已创建「${name}」，点它进去就能添加衣服`);
-      });
+    d.overlay.querySelector('[data-sheet-add]')?.addEventListener('click', async () => {
+      const name = await askCatsText('新建大类', '大类名称', '', '例如：森系、复古', '', '创建');
+      if (!name) return;
+      if (!extraCats.includes(name)) extraCats.push(name);
+      saveExtraCats(); if (d.live) drawKeepScroll();
+      refreshCatsRail(); ctx.notify(`已创建「${name}」，点它进去就能添加衣服`);
     });
     drawList();
   }
@@ -1999,6 +2323,16 @@ export function wardrobeApp(ctx, hooks = {}) {
         break;
       }
       case 'lib-clear-pick': picked.clear(); refreshMultiUI(); break;
+      case 'lib-select-all': {
+        const list = filteredItems();
+        const allOn = list.length > 0 && list.every(x => picked.has(x.id));
+        if (allOn) for (const x of list) picked.delete(x.id);
+        else for (const x of list) picked.add(x.id);
+        refreshMultiUI();
+        break;
+      }
+      case 'lib-bulk-tag': openBulkTagDialog(); break;
+      case 'lib-bulk-del': await bulkDeletePicked(); break;
       case 'ai-pick': await aiPickFlow(); break;
       case 'adopt-pieces': await v.busy(el, adoptPieces); break;
       case 'menu': await wardrobeMenu(); break;
