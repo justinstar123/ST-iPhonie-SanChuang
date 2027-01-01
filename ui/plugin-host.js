@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.61';
+import {APPS} from './apps.js?v=4.9.62';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.61');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.62');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.61').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.62').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -352,6 +352,18 @@ export function oracleApp(ctx) {
 const R3_HOST = 'bbi-app-host';
 let r3Loading = null;
 
+// 二创：柏宝绘的影子树里原本用 <link> 引样式。跨文档把宿主元素搬进小手机 iframe 后（尤其 iOS Safari），
+// 影子树里的 <link> 不会重新加载，页面就变成没样式的白屏/卡死。改成把样式读成文字塞进 <style>，搬来搬去都有效。
+const r3CssCache = new Map();
+async function r3CssText(href) {
+  if (r3CssCache.has(href)) return r3CssCache.get(href);
+  const res = await fetch(href, {credentials: 'same-origin'});
+  if (!res.ok) throw Error('样式加载失败 ' + res.status);
+  const text = await res.text();
+  r3CssCache.set(href, text);
+  return text;
+}
+
 /**
  * 柏宝绘为了划线生图 / 楼层卡片，脚本是加载到「酒馆主页面」里跑的，它启动时会顺手往酒馆的魔棒菜单
  * 塞一个入口（#bbi-menu-item）。现在入口已经是小手机里的「柏宝绘」App 了，这条就藏起来不再重复出现；
@@ -412,19 +424,58 @@ export function baibaiApp(ctx) {
     try { sr?.querySelectorAll('.bbi-overlay').forEach(el => el.style.setProperty('display', 'none', 'important')); } catch { /* 忽略 */ }
   }
 
-  function ensureSkin(h) {
+  /** 把小手机皮肤样式也内联进影子树（不用跨文档后可能失效的 <link>）。 */
+  async function ensureSkin(h) {
     const sr = h?.shadowRoot;
-    if (!sr || sr.querySelector('link[data-st-iphone-skin]')) return;
-    const link = doc.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = new URL('../plugins/r3/phone-skin.css?v=20261225c', location.href).href;
-    link.dataset.stIphoneSkin = '';
-    sr.append(link);
+    if (!sr || sr.querySelector('style[data-st-iphone-skin], link[data-st-iphone-skin]')) return;
+    const href = new URL('../plugins/r3/phone-skin.css?v=20261225c', location.href).href;
+    try {
+      const text = await r3CssText(href);
+      if (!h.isConnected || h.shadowRoot !== sr) return;
+      if (sr.querySelector('style[data-st-iphone-skin], link[data-st-iphone-skin]')) return;
+      const style = doc.createElement('style');
+      style.dataset.stIphoneSkin = '';
+      style.textContent = text;
+      sr.append(style);
+    } catch {
+      const link = doc.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.dataset.stIphoneSkin = '';
+      sr.append(link);
+    }
+  }
+
+  /** 把影子树里的样式表 <link> 全部换成内联 <style>（内容读一次缓存住，跨文档搬动/重进都稳）。 */
+  async function inlineShadowStyles(h) {
+    const sr = h?.shadowRoot;
+    if (!sr) return;
+    for (const link of [...sr.querySelectorAll('link[rel="stylesheet"]')]) {
+      const href = link.href || link.getAttribute('href');
+      if (!href) continue;
+      try {
+        const text = await r3CssText(href);
+        if (!link.isConnected) continue;
+        const style = (h.ownerDocument || doc).createElement('style');
+        for (const attr of [...link.attributes]) if (attr.name.startsWith('data-')) style.setAttribute(attr.name, attr.value);
+        style.dataset.stInlinedHref = href;
+        style.textContent = text;
+        link.replaceWith(style);
+      } catch { /* 读不到就先留着原 link，不阻断打开 */ }
+    }
+  }
+
+  /** 柏宝绘自己用内联 display:none !important 藏过浮层：进小手机/重开面板前把这些残留清掉。 */
+  function clearOverlayHiding(h) {
+    try { h?.shadowRoot?.querySelectorAll('.bbi-overlay').forEach(el => el.style.removeProperty('display')); } catch { /* 忽略 */ }
   }
 
   async function attach() {
     const h = hostEl();
     if (!h) throw Error('柏宝绘没启动起来');
+    // 先趁它还在酒馆页面里把样式读成文字（内联后跨文档搬动不再丢样式、不再闪白）。
+    await inlineShadowStyles(h);
+    await ensureSkin(h);
     if (!mount().contains(h)) {
       mount().replaceChildren();
       mount().append(h);            // 从酒馆页面「借」过来（同源，直接搬）
@@ -435,13 +486,12 @@ export function baibaiApp(ctx) {
       h.removeAttribute('data-sttts-panel-hidden');
       for (const prop of ['content-visibility', 'visibility', 'opacity', 'pointer-events']) h.style.removeProperty(prop);
     } catch { /* 忽略 */ }
-    try { overlayOf(h)?.style.removeProperty('display'); } catch { /* 忽略 */ }
+    clearOverlayHiding(h);
     h.classList.add('in-phone');
-    ensureSkin(h);
     if (!panelOpen()) {
       const menu = topDoc()?.getElementById('bbi-menu-item');
       menu?.click();
-      await waitFor(() => panelOpen(), 8000, '柏宝绘的面板没能打开').catch(() => {});
+      await waitFor(() => { clearOverlayHiding(h); return panelOpen(); }, 8000, '柏宝绘的面板没能打开').catch(() => {});
       if (!panelOpen()) throw Error('柏宝绘的面板没能打开');
     }
     phase = 'ready';
@@ -455,11 +505,7 @@ export function baibaiApp(ctx) {
     h.classList.remove('in-phone');
     const td = topDoc();
     if (td?.body && h.ownerDocument !== td) td.body.append(h);   // 搬回酒馆页面
-    // 搬回酒馆页面后：① 样式表若因跨文档搬动失效就补一份，② 万一浮层还残留（关闭被延后 / 被过渡卡住）再收一次，绝不漏到酒馆页面上。
-    try {
-      const link = h.shadowRoot?.querySelector('link[href*="/r3/index.css"]');
-      if (link && !link.sheet) link.replaceWith(link.cloneNode(true));
-    } catch { /* 忽略 */ }
+    // 样式已经是内联 <style>，搬回酒馆页面照常生效；万一浮层还残留（关闭被延后 / 被过渡卡住）再收一次。
     const again = () => {
       if (!h.isConnected || h.classList.contains('in-phone')) return;
       if (overlayOf(h)) shutPanel(h);
