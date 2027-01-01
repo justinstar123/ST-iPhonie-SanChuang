@@ -3,6 +3,7 @@
 // matching backend-draw.js and backend-song.js).
 import { inSpace } from './chat.js';
 import { cleanItem, cleanSet, cleanWear, sameWardrobeDrawing, WARDROBE_LIMITS, CATEGORY_DOC, categoryName, wardrobeCategories, wardrobeRefs, candidateRefs, nextWardrobePhotos, wardrobePhotos, MEMBERS_DOC } from './wardrobe.js';
+import { cleanGarageCar, cleanGarageDrive, GARAGE_LIMITS } from './garage.js';
 
 let _wardrobePack = null;
 const loadWardrobePack = () => (_wardrobePack ||= import('./wardrobe-pack.js'));
@@ -354,6 +355,71 @@ class WardrobeMethods {
         await this.appsMutate('wardrobe', () => this.apps.transformKinds(['wardrobe-wear'], rows => {
             pending = rows.filter(row => row.pending && inSpace(row, here));
             return rows.map(row => pending.includes(row) ? {...row, pending:false, updatedAt:Date.now()} : row);
+        }));
+        return pending;
+    }
+
+    // ---------- 车库（车辆目录与「正在开」状态，与衣柜同级文档库） ----------
+    /** 车库里收进来的车和每个人「正在开」的记录（只当前分区）。 */
+    async garage() {
+        this.assertOpen();
+        const here = this.here();
+        const rows = await this.apps.listFrom('garage:');
+        const visible = rows.filter(d => d.kind === 'garage-car' || d.kind === 'garage-drive');
+        const newest = (a, b) => (b.at || b.updatedAt || 0) - (a.at || a.updatedAt || 0);
+        return {
+            cars: visible.filter(d => d.kind === 'garage-car').sort(newest).slice(0, GARAGE_LIMITS.cars),
+            drives: visible.filter(d => d.kind === 'garage-drive' && inSpace(d, here)),
+        };
+    }
+    /** 收一辆车进车库（内置车型只带 id 也可，自定义车型可带完整参数）。 */
+    async saveGarageCar(car) {
+        this.assertOpen();
+        const doc = cleanGarageCar({ ...car, ...this.spaceTag() });
+        if (!doc) throw Error('先写一下车名');
+        const out = await this.appsMutate('garage', () => this.apps.put([doc]));
+        return (out && out[0]) || doc;
+    }
+    /** 从车库移走若干辆车。 */
+    async deleteGarageCar(ids) {
+        this.assertOpen();
+        const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean).map(String).slice(0, GARAGE_LIMITS.cars);
+        if (!list.length) return false;
+        await this.appsMutate('garage', () => this.apps.removeMany(list));
+        return true;
+    }
+    /** 给某人设「正在开」的车：写入后待下一条正文代入一次。 */
+    async setGarageDrive({ owner, text, cars, from = 'phone' } = {}) {
+        this.assertOpen();
+        const here = this.here(), key = this.spaceKey();
+        let saved = null;
+        await this.appsMutate('garage', () => this.apps.transformKinds(['garage-drive'], rows => {
+            const previous = rows.filter(row => row.owner === owner && inSpace(row, here)).sort((a, b) => b.at - a.at);
+            saved = cleanGarageDrive({ owner, text, cars, from, pending: from !== 'story', ...this.spaceTag(), key });
+            if (!saved && from !== 'story') throw Error('先写一下开的是什么车');
+            const oldIds = new Set(previous.map(row => row.id));
+            return [...rows.filter(row => !oldIds.has(row.id)), ...(saved ? [saved] : [])];
+        }));
+        return saved;
+    }
+    /** 清除某人的「正在开」。 */
+    async clearGarageDrive(owner) {
+        this.assertOpen();
+        const here = this.here();
+        const rows = await this.apps.listFrom('garage:');
+        const ids = rows.filter(row => row.kind === 'garage-drive' && row.owner === owner && inSpace(row, here)).map(row => row.id);
+        if (!ids.length) return false;
+        await this.appsMutate('garage', () => this.apps.removeMany(ids));
+        return true;
+    }
+    /** 正文开始生成时取走待代入的「正在开」，只说一次。 */
+    async takeGarageDrive() {
+        this.assertOpen();
+        const here = this.here();
+        let pending = [];
+        await this.appsMutate('garage', () => this.apps.transformKinds(['garage-drive'], rows => {
+            pending = rows.filter(row => row.pending && inSpace(row, here));
+            return rows.map(row => pending.includes(row) ? { ...row, pending: false, updatedAt: Date.now() } : row);
         }));
         return pending;
     }

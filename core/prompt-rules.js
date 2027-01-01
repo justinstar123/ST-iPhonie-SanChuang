@@ -1,7 +1,7 @@
 // 系统提示词: the blocks of core/prompt-rule-defaults.js, with what the user changed (settings.promptRules), filled in.
 // settings.promptRules: {[block id]: {enabled?, parts: {[part key]: text}}, legacy?: [{id, text, enabled}]} — legacy keeps
 // what was changed in the sentence-by-sentence rules of 0.8.0–0.8.22, which no longer apply, so it can be copied over.
-import {PROMPT_BLOCKS} from './prompt-rule-defaults.js?v=4.9.66';
+import {PROMPT_BLOCKS} from './prompt-rule-defaults.js?v=4.9.67';
 export {PROMPT_BLOCKS};
 
 const BLOCKS = new Map(PROMPT_BLOCKS.map(b => [b.id, b]));
