@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.56';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.57';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 7 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -1350,19 +1350,24 @@ export function wardrobeApp(ctx, hooks = {}) {
 
   async function addFiles(files, batchSize, pin) {
     const name = fileSafe(who()), ids = [];
+    let dups = 0, err = '';
     if (files.length > AT_ONCE) ctx.notify(`一次最多放 ${AT_ONCE} 件，先放前 ${AT_ONCE} 件`);
     try {
       for (const [i, file] of files.slice(0, AT_ONCE).entries()) {
         const photo = await api.addPhoto({name: `衣柜-${name}-${Date.now()}${i ? '-' + i : ''}.${extOf(file)}`, blob: file});
-        ids.push((await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, ...pinFields(pin)})).id);
+        const saved = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, ...pinFields(pin)});
+        // 防重复：同一张图衣柜里已经有了 → 跳过，删掉刚上传的多余照片
+        if (saved?.deduped) { dups++; try { await api.deletePhoto?.(photo.id); } catch { /* ignore */ } continue; }
+        ids.push(saved.id);
       }
     } catch (error) {
-      ctx.notify(error.message, {error: true});
-    } finally {
-      await joinCurrentWardrobe(ids);
-      if (ids.length && batchSize) await recognizeAll(ids, {batchSize, pin});
-      else if (ids.length) { ctx.notify(`已放进衣柜库，也加入${who()}的衣柜`); await load(); }
+      err = error.message;
     }
+    await joinCurrentWardrobe(ids);
+    if (ids.length && batchSize) await recognizeAll(ids, {batchSize, pin, dups});
+    else if (ids.length) { ctx.notify(`已放进衣柜库，也加入${who()}的衣柜` + (dups ? `（另有 ${dups} 张衣柜里已经有了，自动跳过）` : '')); await load(); }
+    else if (dups) { await load(); ctx.notify(`这 ${dups} 张图衣柜里已经有了，没有重复添加`); }
+    if (err) ctx.notify(err, {error: true});
   }
 
   async function pickFromAlbum(batchSize, pin) {
@@ -1370,18 +1375,25 @@ export function wardrobeApp(ctx, hooks = {}) {
     const selection = await pickReplacement(ctx, api, {title: '从相册选衣服', device: false, exclude, multiple: AT_ONCE, confirmLabel: '放进衣柜', unit: '件'});
     if (!selection?.length || v.disposed) return;
     const ids = [];
+    let dups = 0, err = '';
     try {
-      for (const photoId of selection) ids.push((await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId, ...pinFields(pin)})).id);
+      for (const photoId of selection) {
+        const saved = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId, ...pinFields(pin)});
+        // 防重复：这张图的画面已经在衣柜里了 → 跳过（相册里这张图保留不动）
+        if (saved?.deduped) { dups++; continue; }
+        ids.push(saved.id);
+      }
     } catch (error) {
-      ctx.notify(error.message, {error: true});
-    } finally {
-      await joinCurrentWardrobe(ids);
-      if (ids.length && batchSize) await recognizeAll(ids, {batchSize, pin});
-      else if (ids.length) { ctx.notify(`已放进衣柜库，也加入${who()}的衣柜`); await load(); }
+      err = error.message;
     }
+    await joinCurrentWardrobe(ids);
+    if (ids.length && batchSize) await recognizeAll(ids, {batchSize, pin, dups});
+    else if (ids.length) { ctx.notify(`已放进衣柜库，也加入${who()}的衣柜` + (dups ? `（另有 ${dups} 张衣柜里已经有了，自动跳过）` : '')); await load(); }
+    else if (dups) { await load(); ctx.notify(`这 ${dups} 张图衣柜里已经有了，没有重复添加`); }
+    if (err) ctx.notify(err, {error: true});
   }
 
-  async function recognizeAll(ids, {onlyEmpty = true, batchSize = 1, pin = null} = {}) {
+  async function recognizeAll(ids, {onlyEmpty = true, batchSize = 1, pin = null, dups = 0} = {}) {
     if (batchSize > 1 && ids.length > 1 && !api.wardrobeRecognizeBatch) {
       ctx.notify('当前版本不支持批量识图，已先放入衣柜');
       batchSize = 1;
@@ -1410,8 +1422,9 @@ export function wardrobeApp(ctx, hooks = {}) {
       } catch { /* keep what recognition saved */ }
     }
     await load();
-    if (count < ids.length) ctx.notify(`已放入 ${ids.length} 件，识别完成 ${count} 件，其余可点「⋯」手动写描述。${failed ? '（' + failed + '）' : ''}`, {error: !!failed});
-    else ctx.notify(`已放进 ${ids.length} 件衣服并识别好了`);
+    const dupTxt = dups ? `（另有 ${dups} 张衣柜里已经有了，自动跳过）` : '';
+    if (count < ids.length) ctx.notify(`已放入 ${ids.length} 件，识别完成 ${count} 件，其余可点「⋯」手动写描述。${failed ? '（' + failed + '）' : ''}${dupTxt}`, {error: !!failed});
+    else ctx.notify(`已放进 ${ids.length} 件衣服并识别好了${dupTxt}`);
   }
 
   // ---------- 多图编辑组件 ----------
@@ -1675,6 +1688,14 @@ export function wardrobeApp(ctx, hooks = {}) {
               cut: value('cut'), age: value('age'),
               recognized: recognizedDescription !== null && description === recognizedDescription,
             });
+            // 防重复：这张图衣柜里已经有了 → 不新建，删掉刚上传的图并提示
+            if (!old && saved?.deduped) {
+              for (const id of photoIds) { try { await api.deletePhoto?.(id); } catch { /* ignore */ } }
+              d.close(); await load();
+              try { await onChanged?.(); } catch { /* ignore */ }
+              ctx.notify('这张图衣柜里已经有了，没有重复添加');
+              return;
+            }
             if (!old && saved?.id) await writeMembers(owner, [...memberRefs(owner), saved.id]);
             d.close();
             await load();

@@ -57,7 +57,7 @@ import { Providers, buildRequest } from './providers.js';
 import { AudioCache } from './cache.js';
 import { installDrawSettings, sweepRoleRefs } from './backend-draw.js';
 import { installSongs, songFacade } from './backend-song.js';
-import { installWardrobe } from './backend-wardrobe.js?v=4.9.23';
+import { installWardrobe } from './backend-wardrobe.js?v=4.9.57';
 import {BookshelfStore} from './bookshelf.js';
 import { SONG_KEYS } from './song-engines.js';
 import { createStorageBudget } from './storage-budget.js';

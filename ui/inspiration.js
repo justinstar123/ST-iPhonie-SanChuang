@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.56';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.56';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.57';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.57';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -953,7 +953,7 @@ export function inspirationApp(ctx, hooks = {}) {
       const forOwner = ownerVal;
       const fields = pinFields();
       const ids = [], newSaved = [];
-      let downloadedFail = 0;
+      let downloadedFail = 0, dupSkipped = 0;
       try {
         for (let i = 0; i < idxs.length; i++) {
           const im = images[idxs[i]];
@@ -965,6 +965,8 @@ export function inspirationApp(ctx, hooks = {}) {
           const ext = extOf(blob);
           const photo = await api.addPhoto({name: `服装店-${fileSafe(nameInput || target.title)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
           const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, ...fields, ...(nameInput ? {name: nameInput} : {})});
+          // 防重复：同一张图衣柜里已经有了 → 跳过，删掉刚上传的多余照片
+          if (item?.deduped) { dupSkipped++; try { await api.deletePhoto?.(photo.id); } catch { /* ignore */ } continue; }
           ids.push(item.id);
           newSaved.push({
             itemId: item.id, noteId: target.noteId || '', cover: target.cover || im.thumb || im.full,
@@ -974,8 +976,8 @@ export function inspirationApp(ctx, hooks = {}) {
             at: Date.now(),
           });
         }
-        if (!ids.length) throw Error(lastErrMsg || '图片下载失败，请换一张或检查伴侣后端连接');
-        if (forOwner) {
+        if (!ids.length && !dupSkipped) throw Error(lastErrMsg || '图片下载失败，请换一张或检查伴侣后端连接');
+        if (forOwner && ids.length) {
           try {
             const doc = (preWardrobe.members || []).find(m => m.owner === forOwner);
             await api.setWardrobeMembers(forOwner, [...new Set([...(doc?.refs || []), ...ids])]);
@@ -983,7 +985,7 @@ export function inspirationApp(ctx, hooks = {}) {
         }
 
         let recCount = 0;
-        if (autoRec) {
+        if (autoRec && ids.length) {
           let batchSize = 1;
           try { batchSize = Math.min(4, Math.max(1, Number(localStorage.getItem(REC_BATCH_KEY)) || 1)); } catch { batchSize = 1; }
           if (batchSize > 1 && ids.length > 1 && !api.wardrobeRecognizeBatch) batchSize = 1;
@@ -1028,9 +1030,14 @@ export function inspirationApp(ctx, hooks = {}) {
         try { onSaved?.(); } catch { /* ignore */ }
         multi = false; picked.clear();
         render();
+        if (!ids.length) {
+          ctx.notify(`这 ${dupSkipped} 张图衣柜里已经有了，没有重复添加`);
+          return;
+        }
         const whoLabel = forOwner === '' ? '衣柜库' : forOwner === 'me' ? userLabel : String(forOwner).replace(/^role:/, '');
         const doneText = `已放进衣柜库 ${ids.length} 件衣服（${pin.cat || '衣柜'}${forOwner ? ` · 也放进了${whoLabel}的衣柜` : ''}）。`
           + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。')
+          + (dupSkipped ? `（另有 ${dupSkipped} 张衣柜里已经有了，自动跳过）` : '')
           + (downloadedFail ? `（另有 ${downloadedFail} 张图下载失败未保存）` : '');
         showAddedDone(doneText);
       } catch (e) {
@@ -1138,7 +1145,7 @@ export function inspirationApp(ctx, hooks = {}) {
       const setTxt = t => { if (txt) txt.textContent = t; };
       if (addBtn) addBtn.disabled = true;
       root?.querySelectorAll('[data-cart-clear],[data-cart-rm]').forEach(b => { b.disabled = true; });
-      const added = [], failed = [];
+      const added = [], failed = [], dups = [];
       let recDone = 0;
       try {
         for (let i = 0; i < entries.length; i++) {
@@ -1151,12 +1158,14 @@ export function inspirationApp(ctx, hooks = {}) {
             const photo = await api.addPhoto({name: `服装店-${fileSafe(nm)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
             const f = e.fields || {};
             const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, category: f.category || '', collections: [...(f.collections || [])], subCategory: f.subCategory || '', ...(e.name ? {name: e.name} : {})});
+            // 防重复：同一张图衣柜里已经有了 → 跳过（同时从购物车清掉），删掉刚上传的多余照片
+            if (item?.deduped) { dups.push(e); try { await api.deletePhoto?.(photo.id); } catch { /* ignore */ } continue; }
             added.push({entry: e, item});
           } catch (err) {
             failed.push(e.name || e.itemTitle || '衣服');
           }
         }
-        if (!added.length) throw Error('图片都没下载下来，请稍后再试');
+        if (!added.length && !dups.length) throw Error('图片都没下载下来，请稍后再试');
 
         // 放进对应角色的衣柜（只进衣柜库的不动 members）
         try {
@@ -1211,7 +1220,7 @@ export function inspirationApp(ctx, hooks = {}) {
           for (const rec of newSaved) { const cur = latest.find(x => x.id === rec.itemId); if (cur?.name) rec.title = cur.name; }
         } catch { /* ignore */ }
 
-        const doneIds = new Set(added.map(a => a.entry.id));
+        const doneIds = new Set([...added.map(a => a.entry.id), ...dups.map(e => e.id)]);
         cartItems = cartItems.filter(x => !doneIds.has(x.id));
         savedItems = [...newSaved.reverse(), ...savedItems].slice(0, 400);
         saveArr(LS.saved, savedItems);
@@ -1221,10 +1230,15 @@ export function inspirationApp(ctx, hooks = {}) {
         d.close();
         multi = false; picked.clear();
         render();
+        if (!added.length) {
+          ctx.notify(`这 ${dups.length} 件衣服衣柜里已经有了，没有重复添加`);
+          return;
+        }
         const recTotal = added.filter(a => a.entry.autoRec).length;
         const recTxt = recTotal ? (recDone === recTotal ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recDone}/${recTotal} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '';
+        const dupTxt = dups.length ? `（另有 ${dups.length} 件衣柜里已经有了，自动跳过）` : '';
         const failTxt = failed.length ? `（有 ${failed.length} 件没保存成功：${failed.slice(0, 3).join('、')}${failed.length > 3 ? '…' : ''}，已留在购物车里，可稍后再试）` : '';
-        showAddedDone(`已从购物车加进衣柜库 ${added.length} 件衣服。` + recTxt + failTxt);
+        showAddedDone(`已从购物车加进衣柜库 ${added.length} 件衣服。` + recTxt + dupTxt + failTxt);
       } catch (e) {
         busy = false;
         const root2 = d.body.querySelector('[data-cart-root]');

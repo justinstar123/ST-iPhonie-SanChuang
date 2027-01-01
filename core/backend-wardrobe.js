@@ -2,7 +2,7 @@
 // wardrobe packs. Methods of TTSBackend kept in a module of their own (installWardrobe puts them on its prototype,
 // matching backend-draw.js and backend-song.js).
 import { inSpace } from './chat.js';
-import { cleanItem, cleanSet, cleanWear, sameWardrobeDrawing, WARDROBE_LIMITS, CATEGORY_DOC, categoryName, wardrobeCategories, wardrobeRefs, candidateRefs, nextWardrobePhotos, MEMBERS_DOC } from './wardrobe.js';
+import { cleanItem, cleanSet, cleanWear, sameWardrobeDrawing, WARDROBE_LIMITS, CATEGORY_DOC, categoryName, wardrobeCategories, wardrobeRefs, candidateRefs, nextWardrobePhotos, wardrobePhotos, MEMBERS_DOC } from './wardrobe.js';
 
 let _wardrobePack = null;
 const loadWardrobePack = () => (_wardrobePack ||= import('./wardrobe-pack.js'));
@@ -199,6 +199,30 @@ class WardrobeMethods {
             return [...rows.filter(row => row.id !== docId), {id:docId, kind:'wardrobe-candidates', owner:key, refs:[...refs], at:prior?.at || now, updatedAt:now}];
         }));
     }
+    /** 同一张图（照片内容完全一样）是不是已经在衣柜库某件衣服上：是就返回那件（添加新衣服时防重复用）。 */
+    async findWardrobeDupeByPhoto(photoId) {
+        const id = String(photoId || '');
+        if (!id) return null;
+        const photo = await this.library.getPhoto(id), blob = photo?.blob;
+        if (!blob || blob.size <= 0 || typeof blob.arrayBuffer !== 'function') return null;
+        const size = blob.size, type = blob.type || photo.type || '';
+        const meta = new Map((await this.library.listPhotos()).map(row => [row.id, row]));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const same = async pid => {
+            if (!pid || pid === id) return false;
+            const m = meta.get(pid);
+            if (!m || Number(m.size) !== size || (type && m.type && m.type !== type)) return false;
+            const ob = (await this.library.getPhoto(pid))?.blob;
+            if (!ob || ob.size !== size || typeof ob.arrayBuffer !== 'function') return false;
+            const other = new Uint8Array(await ob.arrayBuffer());
+            if (other.length !== bytes.length) return false;
+            for (let i = 0; i < bytes.length; i++) if (bytes[i] !== other[i]) return false;
+            return true;
+        };
+        const {items} = await this.wardrobe();
+        for (const item of items) for (const pid of wardrobePhotos(item)) if (await same(pid)) return item;
+        return null;
+    }
     /** A piece of clothing, new or changed (kept where it was made: its card, with 分区). */
     async saveWardrobeItem(item) {
         this.assertOpen();
@@ -217,6 +241,11 @@ class WardrobeMethods {
             if (!doc.shared) delete row.shared;
             Object.assign(row, doc);
         }));
+        // 添加时防重复：同一张图已经在衣柜库里 → 不再新建一件，把已有的那件带 deduped 标回去
+        if (item?.photoId) {
+            const dupe = await this.findWardrobeDupeByPhoto(item.photoId);
+            if (dupe) return {...dupe, deduped: true};
+        }
         const doc = cleanItem({...this.spaceTag(), ...item, updatedAt:Date.now()});
         if ((await this.wardrobe()).items.length >= WARDROBE_LIMITS.items) throw Error(`衣柜库最多放 ${WARDROBE_LIMITS.items} 件`);
         return (await this.appsMutate('wardrobe', () => this.apps.put([doc])))[0];
