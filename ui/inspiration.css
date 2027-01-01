@@ -867,3 +867,21 @@ html:root .store-cart-fab .wd-fab-ic .icon { stroke-width: 2; }
 .view[data-app=inspiration].store-multi-on .store-cart-fab { bottom: 76px; }
 :root[data-theme=dark] .ins-cart-thumb { background: var(--card, #1c1c1e); }
 :root[data-theme=dark] .ins-cart-rm { background: rgba(255,255,255,.12) !important; color: #c7c7cc !important; }
+
+/* ---------- v4.9.55 不感兴趣（删除）：卡片左上角按钮 + 详情页底部按钮 ---------- */
+html:root .store-card .store-dislike {
+  position: absolute; top: 5px; left: 5px; z-index: 3;
+  width: 22px; height: 22px; min-width: 0; min-height: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 50% !important;
+  background: rgba(0,0,0,.4) !important; color: #fff !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,.16) !important;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+html:root .store-card .store-dislike .icon { width: 12px; height: 12px; stroke-width: 2.6; color: #fff; }
+html:root .store-card .store-dislike:active { background: rgba(0,0,0,.62) !important; }
+.view[data-app=inspiration].store-multi-on .store-dislike { display: none !important; }
+html:root .store-cta-sub.store-cta-dislike {
+  background: rgba(0,0,0,.06) !important; color: var(--ink2, #6c6c70) !important;
+  font-weight: 600 !important; white-space: nowrap; padding: 0 10px !important;
+}
+:root[data-theme=dark] .store-cta-sub.store-cta-dislike { background: rgba(255,255,255,.1) !important; color: #c7c7cc !important; }

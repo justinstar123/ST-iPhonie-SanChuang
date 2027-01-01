@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.54';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.54';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.55';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.55';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -28,6 +28,7 @@ export function inspirationApp(ctx, hooks = {}) {
   const LS = {
     saved: `sttts-insp-saved:${scope}`,
     cart: `sttts-insp-cart:${scope}`,
+    dislike: `sttts-insp-dislike:${scope}`,
   };
 
   let selSeason = 'all';            // 三级筛选：季节（all = 不限）
@@ -57,6 +58,9 @@ export function inspirationApp(ctx, hooks = {}) {
   const noteDone = new Set();       // 已经尝试拉过整篇原图的商品 id
 
   let savedItems = readJson(LS.saved, []);
+  // 不感兴趣（v4.9.55）：点过的衣服直接从货架删掉（本地记住 + 同步删服务器图池），刷新/换设备也不再出现
+  const rawDislike = readJson(LS.dislike, []);
+  let disliked = new Set(Array.isArray(rawDislike) ? rawDislike.filter(x => typeof x === 'string' && x) : []);
   // 购物车（v4.9.54）：在「放进衣柜」面板里选好分类先加购物车，之后在购物车一次批量加进衣柜
   let cartItems = (() => {
     const arr = readJson(LS.cart, []);
@@ -93,6 +97,24 @@ export function inspirationApp(ctx, hooks = {}) {
     syncCartLabels();
   }
 
+  // 不感兴趣（删除）：本地立即隐藏并记住，同时通知服务器把它从图池里删掉
+  function dislikeItem(it) {
+    if (!it || !it.id) return;
+    const id = String(it.id);
+    disliked.add(id);
+    while (disliked.size > 6000) disliked.delete(disliked.values().next().value);
+    saveArr(LS.dislike, [...disliked]);
+    poolMap.delete(id);
+    picked.delete(id);
+    const inDetail = openItemId === id;
+    if (inDetail) { openItemId = ''; curSlide = 0; }
+    if (inDetail) render(); else refreshGridOnly(false);
+    ctx.notify('已移除 · 这件不再出现在货架上');
+    try {
+      Promise.resolve(api.companionRequest?.('/xhs-comments/store-clean', {method: 'POST', body: {ids: [id]}, timeoutMs: 15000})).catch(() => {});
+    } catch { /* 离线时只在本机隐藏，联网后刷新也不会再出现 */ }
+  }
+
   function isSaved(item) {
     if (!item) return false;
     return savedNoteIds.has(item.id) || savedCovers.has(item.cover);
@@ -100,7 +122,7 @@ export function inspirationApp(ctx, hooks = {}) {
 
   function mergeItems(list) {
     for (const raw of list || []) {
-      if (!raw || !raw.id) continue;
+      if (!raw || !raw.id || disliked.has(raw.id)) continue;
       const prev = poolMap.get(raw.id);
       if (prev) {
         poolMap.set(raw.id, {
@@ -478,6 +500,7 @@ export function inspirationApp(ctx, hooks = {}) {
         <span class="wd-name">${esc(name)}</span>
         ${sub ? `<span class="store-card-sub${shop || isTb ? ' is-shop' : ''}" title="${esc(shop ? '来源：淘宝热店/品牌 · ' + shop : '来源：淘宝热店精选')}">${esc(sub)}</span>` : ''}
       </button>
+      <button type="button" class="store-dislike" data-act="dislike" data-id="${id}" title="不感兴趣（删除）" aria-label="不感兴趣（删除这件）">${icon('close')}</button>
       <button type="button" class="wd-more store-quick-add" data-act="quick-add" data-id="${id}" aria-label="把这件放进衣柜">${icon('add')}</button>
     </div>`;
   }
@@ -570,7 +593,7 @@ export function inspirationApp(ctx, hooks = {}) {
   function detailStatusHtml(it) {
     const n = detailImgs(it).length;
     if (noteBusy.has(it.id)) return isUr(it) ? '正在整理 UR 官方旗舰店模特图…' : (isPureTb(it) ? '正在从淘宝取这件的高清模特图与颜色图…' : '正在从小红书取这篇的全部高清原图（大概几秒）…');
-    if (it.noteLoaded && n > 1) return `已取到本篇全部 ${n} 张图，滑动或用下方小图切换，可整篇打包放进衣柜`;
+    if (it.noteLoaded && n > 1) return `已取到本篇全部 ${n} 张图，滑动或用下方小图切换，看中哪张就点下面放进衣柜`;
     if (it.noteLoaded || noteDone.has(it.id)) return n > 1 ? `本篇共 ${n} 张图` : '当前为封面高清图，可直接放进衣柜';
     if (it.noteErr) return '高清原图这次没取到，可以先用封面入柜';
     return '';
@@ -608,7 +631,7 @@ export function inspirationApp(ctx, hooks = {}) {
         </div>
       </div>
       <div class="store-cta">
-        <button type="button" class="store-cta-sub" data-act="detail-add-all">${icon('hanger')}整篇 ${imgs.length} 张入柜</button>
+        <button type="button" class="store-cta-sub store-cta-dislike" data-act="dislike" data-id="${esc(it.id)}">${icon('close')}不感兴趣（删除）</button>
         <button type="button" class="store-cta-main" data-act="detail-add">${icon('add')}放进衣柜（当前这张）</button>
       </div>
     </div>`;
@@ -1341,9 +1364,14 @@ export function inspirationApp(ctx, hooks = {}) {
     if (act === 'back') { openItemId = ''; render(); return; }
     if (act === 'prev-slide') { goSlide(-1); return; }
     if (act === 'next-slide') { goSlide(1); return; }
-    if (act === 'detail-add' || act === 'detail-add-all') {
+    if (act === 'detail-add') {
       const it = findItem(openItemId); if (!it) return;
-      openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: pinHintForCat()}, {focusIdx: act === 'detail-add-all' ? 0 : curSlide, selectAll: act === 'detail-add-all'});
+      openWardrobeSheet({title: it.title, desc: it.desc, images: itemImagesForSheet(it), noteId: it.id, cover: it.cover, pinHint: pinHintForCat()}, {focusIdx: curSlide});
+      return;
+    }
+    if (act === 'dislike') {
+      const it = findItem(btn.dataset.id) || findItem(openItemId);
+      if (it) dislikeItem(it);
       return;
     }
     if (act === 'restock') { doRestock({}); return; }
