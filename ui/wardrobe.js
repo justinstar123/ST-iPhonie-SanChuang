@@ -11,7 +11,7 @@ import {openImageViewer} from '../image-viewer.js';
 import {genderOf} from '../core/draw.js';
 import {SHARED_OWNER, WARDROBE_RECOGNITION_BATCH, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, WARDROBE_LIMITS, ownerKey, ownerName, wardrobePhotos, validClothingTags} from '../core/wardrobe.js';
 import {sharedWardrobeMenu} from './wardrobe-manage.js';
-import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.60';
+import {STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, storeItemTierMeta, currentSeasonId, guessAccessorySub, guessWardrobePin} from '../core/inspiration.js?v=4.9.61';
 
 // 和服装店同一套分类（core/inspiration.js）：风格 11 类、部位（普通 5 类 / 功能性专属 7 类）、季节 4 档。
 export const WD_STYLE_ORDER = Object.freeze(STORE_STYLES.filter(x => x.id !== 'all').map(x => x.name));
@@ -490,12 +490,24 @@ export function wardrobeApp(ctx, hooks = {}) {
       const key = ownerKey(name);
       if (!list.some(o => o.key === key)) list.push({key, name, engine, pic});
     };
-    try {
-      for (const c of (api.chatContacts?.() || [])) if (c.source === 'role' || c.role) add(c.name, c.engine || 'none', c.name);
-    } catch { /* ignore */ }
-    for (const w of all.wears) if (String(w.owner).startsWith('role:')) add(w.owner.slice(5));
-    for (const m of all.members || []) if (String(m.owner).startsWith('role:')) add(m.owner.slice(5));
+    // v4.9.61：角色名单只认「当前这张角色卡 / 当前聊天」里的角色（chatContacts 已按分区过滤）。
+    // 以前还会把 wears / members 里所有旧角色（旧卡留下的）挂上来，换了卡旧角色一直不走、还被默认选中。
+    // 旧角色的衣柜数据不动，切回旧卡时还能看到。
+    let contacts = null;
+    try { contacts = api.chatContacts ? (api.chatContacts() || []) : null; } catch { contacts = null; }
+    if (contacts) {
+      for (const c of contacts) if (c.source === 'role' || c.role) add(c.name, c.engine || 'none', c.name);
+    } else {
+      // 老后端没有 chatContacts 时退回「角色」App 的全部角色
+      try { for (const r of (api.rolesHere?.() || [])) if (r?.name) add(r.name, r.engine || 'none', r.name); } catch { /* ignore */ }
+    }
     return list;
+  }
+
+  /** 上次选的人不在了（换了角色卡 / 人设）时的默认：优先看当前聊天的角色，没有才看「我」。 */
+  function fallbackOwner(list = owners()) {
+    const role = list.find(o => o.key !== 'me');
+    return role ? role.key : 'me';
   }
 
   function filteredItems() {
@@ -512,7 +524,7 @@ export function wardrobeApp(ctx, hooks = {}) {
 
   // ---------- HTML 片段 ----------
   function peopleHtml(list = owners()) {
-    if (!list.some(o => o.key === owner)) { owner = 'me'; }
+    if (!list.some(o => o.key === owner)) owner = fallbackOwner(list);
     const people = list.map(o => {
       const w = all.wears.find(x => x.owner === o.key);
       return `<button type="button" class="wd-person" data-owner="${esc(o.key)}" aria-pressed="${o.key === owner}" aria-label="给 ${esc(o.name)} 搭配">
@@ -1199,7 +1211,7 @@ export function wardrobeApp(ctx, hooks = {}) {
     if (v.disposed) return;
     const lib = inLib();
     const list = owners();
-    if (!list.some(o => o.key === owner)) owner = 'me';
+    if (!list.some(o => o.key === owner)) owner = fallbackOwner(list);
     try { win.localStorage.setItem(LAST_OWNER_KEY, owner); } catch { /* ignore */ }
     if (cat) {
       const allKeys = catsRailKeys();
