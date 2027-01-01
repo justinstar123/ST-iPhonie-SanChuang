@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.64';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.65';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.64';
+import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.65';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -29,10 +29,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.64').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.64').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.64').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.65').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.65').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.65').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.64').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.65').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -40,15 +40,15 @@ const LOADERS = {
   picbook: () => import('./book.js').then(m => m.bookApp), indie: () => import('./indie.js').then(m => m.indieApp),
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
-  wardrobe: () => import('./wardrobe-shell.js?v=4.9.64').then(m => m.wardrobeApp),
-  inspiration: () => import('./wardrobe-shell.js?v=4.9.64').then(m => m.shopApp),
+  wardrobe: () => import('./wardrobe-shell.js?v=4.9.65').then(m => m.wardrobeApp),
+  inspiration: () => import('./wardrobe-shell.js?v=4.9.65').then(m => m.shopApp),
   generator: () => import('./generator.js?v=4.9.16').then(m => m.generatorApp),
   oracle: () => import('./plugin-host.js?v=20270101b').then(m => m.oracleApp),
   baibai: () => import('./plugin-host.js?v=20270101b').then(m => m.baibaiApp),
   wings: () => import('./plugin-host.js?v=20270101b').then(m => m.wingsApp),
   gaga: () => import('./plugin-host.js?v=20270101b').then(m => m.gagaApp),
   probe: () => import('./plugin-host.js?v=20270101b').then(m => m.probeApp),
-  store: () => import('./appstore.js?v=4.9.64').then(m => m.storeApp)
+  store: () => import('./appstore.js?v=4.9.65').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -59,15 +59,15 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: [['wardrobe.css?v=4.9.64', true], ['inspiration.css?v=4.9.64', false]],
-  inspiration: [['wardrobe.css?v=4.9.64', true], ['inspiration.css?v=4.9.64', false]],
-  generator: ['generator.css?v=4.9.64', false],
-  gaga: [['../plugins/gaga/style.css?v=4.9.64', false], ['../plugins/gaga/phone-skin.css?v=4.9.64', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=4.9.64', false],
-  store: ['appstore.css?v=4.9.64', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.64', false],
-  baibai: ['../plugins/r3/phone-skin.css?v=4.9.64', false],
-  wings: ['../plugins/bcw/phone-skin.css?v=4.9.64', false],
+  wardrobe: [['wardrobe.css?v=4.9.65', true], ['inspiration.css?v=4.9.65', false]],
+  inspiration: [['wardrobe.css?v=4.9.65', true], ['inspiration.css?v=4.9.65', false]],
+  generator: ['generator.css?v=4.9.65', false],
+  gaga: [['../plugins/gaga/style.css?v=4.9.65', false], ['../plugins/gaga/phone-skin.css?v=4.9.65', false]],
+  probe: ['../plugins/probe/phone-skin.css?v=4.9.65', false],
+  store: ['appstore.css?v=4.9.65', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.65', false],
+  baibai: ['../plugins/r3/phone-skin.css?v=4.9.65', false],
+  wings: ['../plugins/bcw/phone-skin.css?v=4.9.65', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -89,7 +89,7 @@ const APP_STYLES = {
 const APP_STYLE_TIMEOUT_MS = 2500;
 const APP_STYLE_RETRY_MS = 2000;
 const APP_STYLE_STATE = new WeakMap();
-const IOS_THEME_HREF = 'ios-theme.css?v=4.9.64';
+const IOS_THEME_HREF = 'ios-theme.css?v=4.9.65';
 /** iOS 总皮肤始终放在 <head> 最后，确保后插入的 App/插件样式不会把它顶回圆润风。 */
 function keepIosThemeLast(doc) {
   const head = doc?.head;
@@ -726,7 +726,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     for (const page of pages) page.toggleAttribute('data-in', page === shown);
     void screen.offsetWidth;
     screen.dataset.homeIn = '';
-    homeTimer = win.setTimeout(() => delete screen.dataset.homeIn, 800);
+    homeTimer = win.setTimeout(() => { delete screen.dataset.homeIn; for (const p of doc.querySelectorAll('.home-page[data-in]')) p.removeAttribute('data-in'); }, 800);
   }
   function back() {
     hideFastScroll();
@@ -857,13 +857,13 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   const customTheme = phone => phone?.customTheme || deriveTheme(DEFAULT_THEME_SOURCE);
   // sidePreview: the side of a 自定义主题 being edited, shown whatever the 日夜 setting says, until the editing is over.
   let sidePreview = null;
-  function applyThemeMode() {
-    const mode = preferences?.theme || api.getState().theme;
+  function applyThemeMode(p = preferences) {
+    const mode = p?.theme || api.getState().theme;
     doc.documentElement.dataset.ios = '1';
     keepIosThemeLast(doc);
     doc.documentElement.dataset.theme = sidePreview || (mode === 'system' ? (media.matches ? 'dark' : 'light') : mode);
-    doc.documentElement.dataset.skin = preferences?.skin || 'sky';
-    paintTheme(doc, preferences?.skin === 'custom' ? customTheme(preferences) : null);
+    doc.documentElement.dataset.skin = p?.skin || 'sky';
+    paintTheme(doc, p?.skin === 'custom' ? customTheme(p) : null);
     keepIosThemeLast(doc);
   }
   function previewSide(side) { sidePreview = side; applyThemeMode(); if (preferences) run(() => appearance(preferences)); }
@@ -945,24 +945,46 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       .filter(({ids, index}) => index === 0 || ids.length)
       .map(({ids}) => ids);
   }
+  const homeHTMLCache = new WeakMap();
+  const pageInnerHTML = (ids, withClock) => (withClock
+    ? '<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div>'
+    : '') + `<div class="apps-grid">${ids.map(appIcon).join('')}</div>`;
+  function setHomeHTML(el, html) {
+    // 关键防闪：内容没变就完全不碰 DOM（不重建 <img>、不重排、不重播动画）
+    if (!el || homeHTMLCache.get(el) === html) return;
+    homeHTMLCache.set(el, html);
+    el.innerHTML = html;
+  }
+  function fillHomePage(page, ids, withClock) {
+    const grids = page.querySelectorAll('.apps-grid'), clocks = page.querySelectorAll('.clock-block');
+    if (grids.length === 1 && clocks.length === (withClock ? 1 : 0) && page.children.length === (withClock ? 2 : 1)) {
+      setHomeHTML(grids[0], pageInnerHTML(ids, withClock));
+    } else {
+      setHomeHTML(page, pageInnerHTML(ids, withClock));
+    }
+  }
   function renderHome() {
     // 二创：等外观（主题/壁纸/图标顺序）准备好再画桌面，避免刚打开时先画一遍默认桌面再跳成保存的样子。
     if (!appearanceKey) return;
     const shown = layoutPages();
     const dockIds = dockApps();
-    const pages = shown.map((ids, index) => `<div class="home-page">${index === 0
-      ? `<div class="clock-block"><p class="home-date" data-clock="date"></p><p class="home-clock" data-clock="large"></p></div>`
-      : ''}<div class="apps-grid">${ids.map(appIcon).join('')}</div></div>`).join('');
-    const pagesEl = $('.home-pages'), made = doc.createElement('template'), coming = [...pagesEl.querySelectorAll('.home-page')].findIndex(p => p.hasAttribute('data-in'));
-    // 重画桌面时留在原来那一页（拖动排版保存后不跳页）。
-    const keepPage = pagesEl.children.length ? Math.round(pagesEl.scrollLeft / (pagesEl.clientWidth || 1)) : 0;
-    made.innerHTML = pages;
-    if (coming >= 0) made.content.children[coming]?.toggleAttribute('data-in', true);
-    pagesEl.replaceChildren(...made.content.children);
-    if (keepPage > 0) pagesEl.scrollLeft = keepPage * (pagesEl.clientWidth || 1);
-    $('.dots').innerHTML = shown.length > 1 ? shown.map((_, i) => `<i${i === pageNow() ? ' data-on' : ''}></i>`).join('') : '';
+    const pagesEl = $('.home-pages'), existing = [...pagesEl.children];
+    if (existing.length === shown.length && existing.every(el => el.classList?.contains('home-page'))) {
+      // 页数没变：逐页复用原节点（scrollLeft 也自然保留），哪页图标变了才更新哪页
+      shown.forEach((ids, index) => fillHomePage(existing[index], ids, index === 0));
+    } else {
+      // 页数变了才重建页面骨架；绝不加 data-in（入场弹入动画只由 homeIn 在真正回桌面时播放）
+      const made = doc.createElement('template');
+      made.innerHTML = shown.map((ids, index) => `<div class="home-page">${pageInnerHTML(ids, index === 0)}</div>`).join('');
+      pagesEl.replaceChildren(...made.content.children);
+      [...pagesEl.children].forEach((page, index) => {
+        const grid = page.querySelector('.apps-grid');
+        if (grid) homeHTMLCache.set(grid, pageInnerHTML(shown[index], index === 0));
+      });
+    }
+    setHomeHTML($('.dots'), shown.length > 1 ? shown.map((_, i) => `<i${i === pageNow() ? ' data-on' : ''}></i>`).join('') : '');
     const dockEl = $('.phone-dock');
-    dockEl.innerHTML = dockIds.map(appIcon).join('');
+    setHomeHTML(dockEl, dockIds.map(appIcon).join(''));
     dockEl.hidden = false;
     clock();
     renderWidgets();
@@ -1061,13 +1083,12 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   }
 
   async function appearance(phone) {
-    preferences = phone;
-    applyThemeMode();
+    applyThemeMode(phone);
     const dark = isDark();
     const activeWall = (dark && phone.wallpaperNight) || phone.wallpaper || {kind: 'builtin', key: 'sky'};
     const key = JSON.stringify([phone.wallpaper, phone.wallpaperNight || null, phone.icons, phone.iconStyle, phone.monoHue, phone.skin, phone.skin === 'custom' || activeWall.key === 'custom' ? phone.customTheme : null, dark, phone.look?.at, phone.home || null, phone.hiddenApps || null]);
     const ticket = ++appearanceEpoch;
-    if (key === appearanceKey) return;
+    if (key === appearanceKey) { preferences = phone; return; }
     // The wallpaper is the photo itself; an icon, a few dozen pixels wide, the photo's small picture (ui/thumbs.js).
     const iconIds = [...new Set(Object.values(phone.icons).filter(x => x?.kind === 'photo').map(x => x.photoId))];
     const [wall, ...pictures] = await Promise.all([activeWall.kind === 'photo' ? api.getPhoto(activeWall.photoId).then(r => r?.blob) : null, ...iconIds.map(id => thumbBlob(api, {id}))]);
@@ -1101,6 +1122,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
       ? {'--wall': `linear-gradient(#0000001f,#0000001f),url("${photo}")`, '--wall-size': 'cover', '--wall-pos': 'center', '--wall-ink': '#fff', '--label-halo': '#000'}
       : {'--wall': look.background, '--wall-size': look.size || 'auto', '--wall-pos': look.pos || 'center', '--wall-ink': look.ink, '--clock-stroke': look.stroke, '--clock-shadow': look.shadow || look.stroke, '--label-halo': look.halo};
     for (const [name, value] of Object.entries(vars)) screen.style.setProperty(name, value);
+    preferences = phone;
     screen.dataset.clockStyle = photo ? 'shade' : look.clock;
     screen.dataset.iconStyle = phone.iconStyle;
     const hue = phone.iconStyle === 'mono' ? monoHue(phone) : null;
