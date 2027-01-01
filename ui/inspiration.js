@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.53';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.53';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.54';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.54';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -27,6 +27,7 @@ export function inspirationApp(ctx, hooks = {}) {
   const scope = String(api.getState?.().scope || 'default');
   const LS = {
     saved: `sttts-insp-saved:${scope}`,
+    cart: `sttts-insp-cart:${scope}`,
   };
 
   let selSeason = 'all';            // 三级筛选：季节（all = 不限）
@@ -56,6 +57,11 @@ export function inspirationApp(ctx, hooks = {}) {
   const noteDone = new Set();       // 已经尝试拉过整篇原图的商品 id
 
   let savedItems = readJson(LS.saved, []);
+  // 购物车（v4.9.54）：在「放进衣柜」面板里选好分类先加购物车，之后在购物车一次批量加进衣柜
+  let cartItems = (() => {
+    const arr = readJson(LS.cart, []);
+    return Array.isArray(arr) ? arr.filter(x => x && x.id && x.image && (x.image.thumb || x.image.full)) : [];
+  })();
   let savedNoteIds = new Set(), savedCovers = new Set();
   function rebuildSavedSets() {
     savedNoteIds = new Set(savedItems.map(s => s.noteId || s.postId).filter(Boolean));
@@ -68,6 +74,24 @@ export function inspirationApp(ctx, hooks = {}) {
 
   const saveArr = (key, arr) => { try { localStorage.setItem(key, JSON.stringify(arr)); } catch { /* quota */ } };
   const findItem = id => poolMap.get(id) || null;
+  const cartCount = () => cartItems.length;
+  function syncCartBadges() {
+    const fab = v.root.querySelector('[data-cart-fab]');
+    if (!fab) return;
+    const n = cartCount();
+    fab.dataset.on = n > 0 ? '1' : '0';
+    const b = fab.querySelector('.wd-fab-badge');
+    if (b) { b.textContent = String(n); b.hidden = !n; }
+    fab.setAttribute('aria-label', n ? `购物车 ${n} 件，点击查看` : '购物车是空的，点击查看');
+  }
+  function syncCartLabels() {
+    try { ctx.doc.querySelectorAll('[data-p-cart-count]').forEach(el => { el.textContent = String(cartItems.length); }); } catch { /* ignore */ }
+  }
+  function saveCart() {
+    saveArr(LS.cart, cartItems);
+    syncCartBadges();
+    syncCartLabels();
+  }
 
   function isSaved(item) {
     if (!item) return false;
@@ -485,6 +509,14 @@ export function inspirationApp(ctx, hooks = {}) {
     </div>`;
   }
 
+  function cartFabHtml() {
+    const n = cartCount();
+    return `<button type="button" class="wd-fab store-cart-fab" data-cart-fab data-on="${n ? 1 : 0}" aria-label="${n ? `购物车 ${n} 件，点击查看` : '购物车是空的，点击查看'}">
+      <span class="wd-fab-ic">${icon('bag')}</span>
+      <span class="wd-fab-badge"${n ? '' : ' hidden'}>${n}</span>
+    </button>`;
+  }
+
   function homeHtml() {
     const list = filteredItems();
     const headTitle = activeSearch ? `搜索「${esc(activeSearch)}」` : '服装店';
@@ -515,6 +547,7 @@ export function inspirationApp(ctx, hooks = {}) {
         </section>
       </div>
       <div data-bar-slot>${selectBarHtml()}</div>
+      ${cartFabHtml()}
     </div>`;
   }
 
@@ -732,6 +765,16 @@ export function inspirationApp(ctx, hooks = {}) {
     return d;
   }
 
+  function showAddedDone(doneText) {
+    const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p class="store-done-text">${esc(doneText)}</p>
+      <div class="store-done-acts">
+        <button type="button" class="store-done-btn is-ghost" data-d-close>继续逛购物</button>
+        <button type="button" class="store-done-btn is-main" data-d-go>去衣柜穿</button>
+      </div>`, {over: true});
+    doneDlg.body.querySelector('[data-d-close]')?.addEventListener('click', () => doneDlg.close());
+    doneDlg.body.querySelector('[data-d-go]')?.addEventListener('click', () => { doneDlg.close(); ctx.open('wardrobe'); });
+  }
+
   // ---------- 放进衣柜确认面板（沿用衣柜大类、细分、归属与识图） ----------
   function wardrobeMeta() {
     const extraCats = (() => { try { return JSON.parse(localStorage.getItem(EXTRA_CATS_KEY) || '[]').filter(x => typeof x === 'string' && x.trim()); } catch { return []; } })();
@@ -761,7 +804,8 @@ export function inspirationApp(ctx, hooks = {}) {
 
     const catKeys = () => {
       const keys = wdOrderedCatKeys(preWardrobe.items, extraCats, customOrder);
-      return [...keys, ...WD_ACCESSORY_ORDER.filter(k => !keys.includes(k))];
+      // 11 个风格类别和单品配饰始终列出来（衣柜库还空着、或某风格一件都没有时也能选）
+      return [...new Set([...keys, ...WD_STYLE_ORDER, ...WD_ACCESSORY_ORDER])];
     };
 
     const contacts = (() => { try { return api.chatContacts?.() || []; } catch { return []; } })();
@@ -781,6 +825,37 @@ export function inspirationApp(ctx, hooks = {}) {
     };
 
     const d = ctx.dialog('放进衣柜', `<div class="ins-add-sheet" data-sheet-root>${sheetHtml()}</div>`, {over: true});
+
+    function addPickedToCart() {
+      const root = d.body.querySelector('[data-sheet-root]');
+      const nameInput = root?.querySelector('[data-p-name]')?.value?.trim() || '';
+      const idxs = [...pickedImgs].sort((a, b) => a - b);
+      if (!idxs.length) { ctx.notify('先勾选至少一张图', {error: true}); return; }
+      const fields = pinFields();
+      const now = Date.now();
+      const entries = idxs.map((i, k) => {
+        const im = images[i];
+        const thumb = im.thumb || im.full, full = im.full || im.thumb;
+        return {
+          id: `cart:${now}:${k}:${Math.random().toString(36).slice(2, 7)}`,
+          noteId: target.noteId || '',
+          itemTitle: target.title || '衣服',
+          shop: target.shop || '',
+          image: {thumb, full},
+          cover: target.cover || thumb,
+          name: nameInput,
+          fields: {collections: [...(fields.collections || [])], category: fields.category || '', subCategory: fields.subCategory || ''},
+          pin: {cat: pin.cat || '衣柜', isStyle: !!pin.isStyle, sub: pin.sub || ''},
+          owner: ownerVal,
+          autoRec: !!autoRec,
+          at: now,
+        };
+      });
+      cartItems.unshift(...entries);
+      saveCart();
+      ctx.notify(`已放进购物车（${entries.length} 件），可继续逛，回头在购物车批量加进衣柜`);
+      refreshSheetDom();
+    }
 
     function sheetHtml() {
       const keys = catKeys();
@@ -820,8 +895,14 @@ export function inspirationApp(ctx, hooks = {}) {
         </label>
 
         <div class="ins-add-foot">
-          <button type="button" class="ins-add-main" data-p-submit>${icon('hanger')}<span data-p-submit-txt>加进衣柜${selCount > 1 ? `（${selCount} 件）` : ''}</span></button>
-          <button type="button" class="ins-add-sub" data-p-close>先不加，返回</button>
+          <div class="ins-add-row">
+            <button type="button" class="ins-add-main" data-p-submit>${icon('hanger')}<span data-p-submit-txt>加进衣柜${selCount > 1 ? `（${selCount} 件）` : ''}</span></button>
+            <button type="button" class="ins-add-cart" data-p-cart-add>${icon('bag')}<span>加入购物车</span></button>
+          </div>
+          <div class="ins-add-links">
+            <button type="button" class="ins-add-cartlink" data-p-cart-open>${icon('bag')}<span>购物车（<span data-p-cart-count>${cartCount()}</span>）</span></button>
+            <button type="button" class="ins-add-sub" data-p-close>先不加，返回</button>
+          </div>
         </div>`;
     }
 
@@ -927,13 +1008,7 @@ export function inspirationApp(ctx, hooks = {}) {
         const doneText = `已放进衣柜库 ${ids.length} 件衣服（${pin.cat || '衣柜'}${forOwner ? ` · 也放进了${whoLabel}的衣柜` : ''}）。`
           + (autoRec ? (recCount === ids.length ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recCount}/${ids.length} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '可去衣柜里查看。')
           + (downloadedFail ? `（另有 ${downloadedFail} 张图下载失败未保存）` : '');
-        const doneDlg = ctx.dialog('已加进衣柜 ✅', `<p class="store-done-text">${esc(doneText)}</p>
-          <div class="store-done-acts">
-            <button type="button" class="store-done-btn is-ghost" data-d-close>继续逛购物</button>
-            <button type="button" class="store-done-btn is-main" data-d-go>去衣柜穿</button>
-          </div>`, {over: true});
-        doneDlg.body.querySelector('[data-d-close]')?.addEventListener('click', () => doneDlg.close());
-        doneDlg.body.querySelector('[data-d-go]')?.addEventListener('click', () => { doneDlg.close(); ctx.open('wardrobe'); });
+        showAddedDone(doneText);
       } catch (e) {
         busyAdd = false;
         mainBtn.disabled = false;
@@ -969,6 +1044,8 @@ export function inspirationApp(ctx, hooks = {}) {
       const ps = e.target.closest('[data-psub]');
       if (ps) { pin.sub = ps.dataset.psub || ''; refreshSheetDom(); return; }
       if (e.target.closest('[data-p-close]')) { if (!busyAdd) d.close(); return; }
+      if (e.target.closest('[data-p-cart-add]')) { if (!busyAdd) addPickedToCart(); return; }
+      if (e.target.closest('[data-p-cart-open]')) { if (!busyAdd) openCartDialog(); return; }
       if (e.target.closest('[data-p-submit]')) submitAdd();
     });
     d.body.addEventListener('change', e => {
@@ -976,6 +1053,176 @@ export function inspirationApp(ctx, hooks = {}) {
       if (e.target.matches('[data-p-rec]')) autoRec = e.target.checked;
     });
     return d;
+  }
+
+  // ---------- 购物车弹窗（v4.9.54）：列出先放购物车的衣服，可单件移除/清空，一键全部加进衣柜 ----------
+  function cartOwnerLabel(owner, userLabel, contacts) {
+    if (!owner) return '衣柜库';
+    if (owner === 'me') return userLabel;
+    const nm = String(owner).replace(/^role:/, '');
+    return (contacts || []).find(c => c?.name === nm)?.name || nm;
+  }
+  function cartTagText(e) {
+    const p = e.pin || {};
+    const head = p.cat || '衣柜', sub = p.sub || '';
+    return sub ? `${head} · ${sub}` : head;
+  }
+
+  function openCartDialog() {
+    let busy = false;
+    const contacts = (() => { try { return api.chatContacts?.() || []; } catch { return []; } })();
+    const userLabel = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
+    const d = ctx.dialog('购物车', `<div class="ins-cart-sheet" data-cart-root>${cartHtml()}</div>`, {over: true});
+    d.body.addEventListener('error', onImgError, true);
+    d.onClose?.(() => { syncCartBadges(); syncCartLabels(); });
+
+    function cartHtml() {
+      if (!cartItems.length) {
+        return `<div class="ins-cart-empty">${icon('bag')}<p>购物车还是空的</p><small>在「放进衣柜」面板里选好分类，点「加入购物车」就能先放这里，攒够一次批量加进衣柜。</small></div>`;
+      }
+      const rows = cartItems.map(e => {
+        const src = e.image?.thumb || e.image?.full || '';
+        const ownerTxt = e.owner ? `放进${cartOwnerLabel(e.owner, userLabel, contacts)}的衣柜` : '只进衣柜库';
+        return `<div class="ins-cart-row" data-cart-row="${esc(e.id)}">
+          <span class="ins-cart-thumb"><img src="${esc(imgUrl(src))}" data-orig="${esc(String(src).replace(/^http:/, 'https:'))}" referrerpolicy="no-referrer" alt=""></span>
+          <span class="ins-cart-info"><strong>${esc(e.name || e.itemTitle || '衣服')}</strong><small>${esc(cartTagText(e))} · ${esc(ownerTxt)}${e.autoRec ? ' · 自动识图' : ''}</small></span>
+          <button type="button" class="ins-cart-rm" data-cart-rm="${esc(e.id)}" aria-label="移出购物车">${icon('close')}</button>
+        </div>`;
+      }).join('');
+      return `<div class="ins-cart-tip">购物车里有 ${cartItems.length} 件 · 都带着你选好的分类和归属</div>
+        <div class="ins-cart-list">${rows}</div>
+        <div class="ins-cart-foot">
+          <button type="button" class="ins-cart-clear" data-cart-clear>清空</button>
+          <button type="button" class="ins-add-main ins-cart-addall" data-cart-addall><span data-cart-addall-txt>全部加进衣柜（${cartItems.length} 件）</span></button>
+        </div>`;
+    }
+    function redraw() {
+      const root = d.body.querySelector('[data-cart-root]');
+      if (root) root.innerHTML = cartHtml();
+      syncCartBadges();
+      syncCartLabels();
+    }
+
+    async function addAll() {
+      if (busy) return;
+      const entries = [...cartItems];
+      if (!entries.length) return;
+      busy = true;
+      const root = d.body.querySelector('[data-cart-root]');
+      const addBtn = root?.querySelector('[data-cart-addall]');
+      const txt = root?.querySelector('[data-cart-addall-txt]');
+      const setTxt = t => { if (txt) txt.textContent = t; };
+      if (addBtn) addBtn.disabled = true;
+      root?.querySelectorAll('[data-cart-clear],[data-cart-rm]').forEach(b => { b.disabled = true; });
+      const added = [], failed = [];
+      let recDone = 0;
+      try {
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          try {
+            setTxt(`正在保存 ${i + 1}/${entries.length}…`);
+            const blob = await normalizeBlob(await fetchImageBlob(e.image || {}));
+            const ext = extOf(blob);
+            const nm = e.name || e.itemTitle || '衣服';
+            const photo = await api.addPhoto({name: `服装店-${fileSafe(nm)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
+            const f = e.fields || {};
+            const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, category: f.category || '', collections: [...(f.collections || [])], subCategory: f.subCategory || '', ...(e.name ? {name: e.name} : {})});
+            added.push({entry: e, item});
+          } catch (err) {
+            failed.push(e.name || e.itemTitle || '衣服');
+          }
+        }
+        if (!added.length) throw Error('图片都没下载下来，请稍后再试');
+
+        // 放进对应角色的衣柜（只进衣柜库的不动 members）
+        try {
+          const owners = [...new Set(added.map(a => a.entry.owner).filter(Boolean))];
+          if (owners.length) {
+            const w0 = await api.wardrobe();
+            for (const o of owners) {
+              const ids = added.filter(a => a.entry.owner === o).map(a => a.item.id);
+              const doc = (w0.members || []).find(m => m.owner === o);
+              await api.setWardrobeMembers(o, [...new Set([...(doc?.refs || []), ...ids])]);
+            }
+          }
+        } catch (error) { ctx.notify('衣服已存进衣柜库，但没能放进对应角色的衣柜：' + error.message, {error: true}); }
+
+        // 自动识图
+        for (let i = 0; i < added.length; i++) {
+          const a = added[i];
+          if (!a.entry.autoRec) continue;
+          setTxt(`正在识图 ${i + 1}/${added.length}…`);
+          try { await api.wardrobeRecognize(a.item.id, {onlyEmpty: !a.entry.name}); recDone++; } catch { /* 识图失败保留衣服本体 */ }
+        }
+
+        // 记进「已入柜」列表 + 保持用户选的分类（识图后把分类钉回去）
+        const newSaved = added.map(a => ({
+          itemId: a.item.id,
+          noteId: a.entry.noteId || '',
+          cover: a.entry.cover || a.entry.image?.thumb || a.entry.image?.full,
+          title: a.entry.name || String(a.entry.itemTitle || '衣服').slice(0, 24),
+          thumb: a.entry.image?.thumb || a.entry.image?.full,
+          full: a.entry.image?.full || a.entry.image?.thumb,
+          cat: a.entry.pin?.cat || '衣柜',
+          owner: a.entry.owner || SHARED_OWNER,
+          ownerLabel: cartOwnerLabel(a.entry.owner, userLabel, contacts),
+          at: Date.now(),
+        }));
+        try {
+          let latest = (await api.wardrobe()).items || [];
+          for (const a of added) {
+            const cur = latest.find(x => x.id === a.item.id);
+            if (!cur) continue;
+            const p = a.entry.pin || {}, f = a.entry.fields || {};
+            const next = {category: f.category || '', collections: [...(f.collections || [])], subCategory: f.subCategory || ''};
+            if (p.isStyle && !p.sub && cur.category) next.category = cur.category;
+            const nextSub = p.isStyle ? '' : (next.subCategory || '');
+            const changed = cur.category !== (next.category || cur.category)
+              || JSON.stringify(cur.collections || []) !== JSON.stringify(next.collections)
+              || (p.isStyle ? '' : String(cur.subCategory || '')) !== nextSub
+              || (a.entry.name && cur.name !== a.entry.name);
+            if (changed) await api.saveWardrobeItem({...cur, category: next.category || cur.category, collections: next.collections, ...(p.isStyle ? {} : {subCategory: nextSub}), ...(a.entry.name ? {name: a.entry.name} : {}), keepNaiTags: true});
+          }
+          latest = (await api.wardrobe()).items || [];
+          for (const rec of newSaved) { const cur = latest.find(x => x.id === rec.itemId); if (cur?.name) rec.title = cur.name; }
+        } catch { /* ignore */ }
+
+        const doneIds = new Set(added.map(a => a.entry.id));
+        cartItems = cartItems.filter(x => !doneIds.has(x.id));
+        savedItems = [...newSaved.reverse(), ...savedItems].slice(0, 400);
+        saveArr(LS.saved, savedItems);
+        rebuildSavedSets();
+        saveCart();
+        if (disposed) { d.close(); return; }
+        d.close();
+        multi = false; picked.clear();
+        render();
+        const recTotal = added.filter(a => a.entry.autoRec).length;
+        const recTxt = recTotal ? (recDone === recTotal ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recDone}/${recTotal} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '';
+        const failTxt = failed.length ? `（有 ${failed.length} 件没保存成功：${failed.slice(0, 3).join('、')}${failed.length > 3 ? '…' : ''}，已留在购物车里，可稍后再试）` : '';
+        showAddedDone(`已从购物车加进衣柜库 ${added.length} 件衣服。` + recTxt + failTxt);
+      } catch (e) {
+        busy = false;
+        const root2 = d.body.querySelector('[data-cart-root]');
+        if (root2) root2.innerHTML = cartHtml();
+        syncCartBadges();
+        ctx.notify(e.message || '加进衣柜失败，请稍后再试', {error: true});
+      }
+    }
+
+    d.body.addEventListener('click', async e => {
+      if (busy) return;
+      const rm = e.target.closest('[data-cart-rm]');
+      if (rm) { cartItems = cartItems.filter(x => x.id !== rm.dataset.cartRm); saveCart(); redraw(); return; }
+      if (e.target.closest('[data-cart-clear]')) {
+        if (!cartItems.length) return;
+        const ok = ctx.confirm ? await ctx.confirm('清空购物车？', `购物车里的 ${cartItems.length} 件会全部移除（不会加进衣柜）。`, {over: true}) : true;
+        if (!ok) return;
+        cartItems = []; saveCart(); redraw();
+        return;
+      }
+      if (e.target.closest('[data-cart-addall]')) { await addAll(); return; }
+    });
   }
 
   function openStoreMenu() {
@@ -1019,6 +1266,7 @@ export function inspirationApp(ctx, hooks = {}) {
   });
 
   v.root.addEventListener('click', e => {
+    if (e.target.closest('[data-cart-fab]')) { openCartDialog(); return; }
     const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf], button[data-wd-tab], button[data-wd-scope], button[data-clear-f]');
     if (btn && btn.dataset.clearF) {
       const k = btn.dataset.clearF;
