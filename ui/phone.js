@@ -1,13 +1,13 @@
 import {installDiagnostics} from '../core/runtime-diagnostics.js';
 import '../core/compat.js';
 import {installHomeSwipe} from './home-swipe.js';
-import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.63';
+import {installHomeDrag, MAX_DOCK} from './home-drag.js?v=4.9.64';
 import {findRoute} from '../core/routes.js';
 import {connectBackend} from './backend-client.js';
 import {glyph, icon, spark, wave} from './icons.js';
 import {esc, avatar, plate, setAvatarPictures, setAvatarBuiltinConfig} from './common.js';
 import {builtinAvatarUrl} from '../core/builtin-avatars.js';
-import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.63';
+import {APPS, HOME, SLOT, TTS_APP_IDS, MERGED_APP_IDS} from './apps.js?v=4.9.64';
 import {wallpaperLook, customWallpaper, motionLayer, skins} from './wallpapers.js';
 import {deriveTheme, paintTheme, wheelHue, DEFAULT_THEME_SOURCE} from '../core/theme-colors.js';
 import {momentsNew, momentsSeen} from './moments-seen.js';
@@ -29,10 +29,10 @@ const LOADERS = {
   bookshelf: () => import('./bookshelf.js').then(m => m.bookshelfApp),
   story: () => import('./story.js').then(m => m.storyApp),
   journal: () => import('./journal.js').then(m => m.journalApp),
-  roles: () => import('./roles.js?v=4.9.63').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.63').then(m => m.enginesApp),
-  presets: () => import('./presets.js?v=4.9.63').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
+  roles: () => import('./roles.js?v=4.9.64').then(m => m.rolesApp), engines: () => import('./engines.js?v=4.9.64').then(m => m.enginesApp),
+  presets: () => import('./presets.js?v=4.9.64').then(m => m.presetsApp), library: () => import('./media-apps.js').then(m => m.libraryApp),
   gallery: () => import('./gallery.js').then(m => m.galleryApp), notes: () => import('./media-apps.js').then(m => m.notesApp),
-  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.63').then(m => m.settingsApp),
+  listen: () => import('./media-apps.js').then(m => m.listenApp), settings: () => import('./settings.js?v=4.9.64').then(m => m.settingsApp),
   draw: () => import('./draw.js').then(m => m.drawApp), chat: () => import('./chat.js').then(m => m.chatApp),
   forum: () => import('./forum.js').then(m => m.forumApp), peek: () => import('./peek.js').then(m => m.peekApp),
   sounds: () => import('./sounds.js').then(m => m.soundsApp), assistant: () => import('./assistant.js').then(m => m.assistantApp),
@@ -40,15 +40,15 @@ const LOADERS = {
   picbook: () => import('./book.js').then(m => m.bookApp), indie: () => import('./indie.js').then(m => m.indieApp),
   paint: () => import('./paint.js').then(m => m.paintApp), vn: () => import('./vn.js').then(m => m.vnApp), logs: () => import('./logs.js').then(m => m.logsApp),
   ledger: () => import('./ledger.js').then(m => m.ledgerApp),
-  wardrobe: () => import('./wardrobe-shell.js?v=4.9.63').then(m => m.wardrobeApp),
-  inspiration: () => import('./wardrobe-shell.js?v=4.9.63').then(m => m.shopApp),
+  wardrobe: () => import('./wardrobe-shell.js?v=4.9.64').then(m => m.wardrobeApp),
+  inspiration: () => import('./wardrobe-shell.js?v=4.9.64').then(m => m.shopApp),
   generator: () => import('./generator.js?v=4.9.16').then(m => m.generatorApp),
   oracle: () => import('./plugin-host.js?v=20270101b').then(m => m.oracleApp),
   baibai: () => import('./plugin-host.js?v=20270101b').then(m => m.baibaiApp),
   wings: () => import('./plugin-host.js?v=20270101b').then(m => m.wingsApp),
   gaga: () => import('./plugin-host.js?v=20270101b').then(m => m.gagaApp),
   probe: () => import('./plugin-host.js?v=20270101b').then(m => m.probeApp),
-  store: () => import('./appstore.js?v=4.9.63').then(m => m.storeApp)
+  store: () => import('./appstore.js?v=4.9.64').then(m => m.storeApp)
 };
 const FACTORIES = {}, loading = {};
 // App-only stylesheets: omitted from index.html so first paint only waits on the 6 core shell sheets.
@@ -59,15 +59,15 @@ const APP_STYLES = {
   peek: [['peek-shell.css', 'phone'], ['peek-apps.css', true]],
   draw: [['draw-app.css', 'phone'], ['draw-nai.css', true], ['draw-artist-lab.css', false]],
   picbook: [['reading-app.css', 'phone'], ['book.css', true]],
-  wardrobe: [['wardrobe.css?v=4.9.63', true], ['inspiration.css?v=4.9.63', false]],
-  inspiration: [['wardrobe.css?v=4.9.63', true], ['inspiration.css?v=4.9.63', false]],
-  generator: ['generator.css?v=4.9.63', false],
-  gaga: [['../plugins/gaga/style.css?v=4.9.63', false], ['../plugins/gaga/phone-skin.css?v=4.9.63', false]],
-  probe: ['../plugins/probe/phone-skin.css?v=4.9.63', false],
-  store: ['appstore.css?v=4.9.63', false],
-  oracle: ['../plugins/so/phone-skin.css?v=4.9.63', false],
-  baibai: ['../plugins/r3/phone-skin.css?v=4.9.63', false],
-  wings: ['../plugins/bcw/phone-skin.css?v=4.9.63', false],
+  wardrobe: [['wardrobe.css?v=4.9.64', true], ['inspiration.css?v=4.9.64', false]],
+  inspiration: [['wardrobe.css?v=4.9.64', true], ['inspiration.css?v=4.9.64', false]],
+  generator: ['generator.css?v=4.9.64', false],
+  gaga: [['../plugins/gaga/style.css?v=4.9.64', false], ['../plugins/gaga/phone-skin.css?v=4.9.64', false]],
+  probe: ['../plugins/probe/phone-skin.css?v=4.9.64', false],
+  store: ['appstore.css?v=4.9.64', false],
+  oracle: ['../plugins/so/phone-skin.css?v=4.9.64', false],
+  baibai: ['../plugins/r3/phone-skin.css?v=4.9.64', false],
+  wings: ['../plugins/bcw/phone-skin.css?v=4.9.64', false],
   bookshelf: [['reading-app.css', 'phone'], ['chat-app.css', 'phone'], ['chat-plus.css', true], ['bookshelf.css', false]],
   browser: ['browser.css', false],
   music: [['music-app.css', 'phone'], ['music.css', false]],
@@ -89,7 +89,7 @@ const APP_STYLES = {
 const APP_STYLE_TIMEOUT_MS = 2500;
 const APP_STYLE_RETRY_MS = 2000;
 const APP_STYLE_STATE = new WeakMap();
-const IOS_THEME_HREF = 'ios-theme.css?v=4.9.63';
+const IOS_THEME_HREF = 'ios-theme.css?v=4.9.64';
 /** iOS 总皮肤始终放在 <head> 最后，确保后插入的 App/插件样式不会把它顶回圆润风。 */
 function keepIosThemeLast(doc) {
   const head = doc?.head;
@@ -1596,6 +1596,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     for (const url of [...assets.values(), wallURL]) if (url) win.URL.revokeObjectURL(url);
     assets.clear(); wallURL = '';
     win.clearInterval(clockTimer); clockTimer = 0;
+    win.clearTimeout(unveilTimer);
     win.clearTimeout(toastTimer);
     win.clearTimeout(openTimer);
     win.clearTimeout(unreadTimer); win.clearTimeout(freshTimer);
@@ -1610,6 +1611,25 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     if (win.stTtsBack) delete win.stTtsBack;
   }
   win.addEventListener('pagehide', dispose, {signal});
+  let unveiled = false, unveilTimer = 0;
+  const panelIsOpen = () => { try { return !!win.parent.document.getElementById('sttts-panel')?.open; } catch { return panelVisible && !doc.hidden; } };
+  function unveil() {
+    if (unveiled || disposed) return;
+    unveiled = true;
+    win.clearTimeout(unveilTimer);
+    const drop = () => {
+      if (disposed) return;
+      delete doc.documentElement.dataset.booting;
+      doc.documentElement.style.removeProperty('--boot-bg');
+    };
+    // 后台预热时直接备好，用户点开时看到的就是成品；前台打开时等浏览器把成品帧画出来再揭幕
+    if (!panelIsOpen()) { win.setTimeout(drop, 40); return; }
+    let done = false;
+    const once = () => { if (done) return; done = true; drop(); };
+    win.requestAnimationFrame(() => win.requestAnimationFrame(once));
+    win.setTimeout(once, 90);
+  }
+  unveilTimer = win.setTimeout(unveil, 1800);
   applyThemeMode();
   renderHome();
   let clockTimer = 0;
@@ -1631,7 +1651,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   const ready = api.getPhone().then(async p => {
     if (disposed) return;
     preferences = p;
-    theme();
+    applyThemeMode();
     await appearance(p);
     if (disposed) return;
     const pending = api.pendingRole();
@@ -1640,10 +1660,18 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     else if (takeThread()) { /* opened from a message card */ }
     else if (takeApp()) { /* opened from the music island */ }
     else if (p.lockOnOpen) lock();
+    // 首开若直达某个 App 且模块/样式还在下载（wanted 非空），等它切进 App 后再揭开，不先闪一下桌面
+    const navStart = Date.now();
+    const waitWanted = () => {
+      if (disposed || unveiled) return;
+      if (!panelIsOpen() || !wanted || Date.now() - navStart >= 1200) { unveil(); return; }
+      win.setTimeout(waitWanted, 40);
+    };
+    waitWanted();
   }).catch(error => {
     if (disposed) return;
     notify(error.message, {error: true});
-    return appearance(fallback);
+    return Promise.resolve(appearance(fallback)).catch(() => {}).then(unveil);
   });
   // Once the phone is up, warm dock apps in idle moments while visible (pauses when closed/hidden/locked).
   ready.then(() => { if (disposed) return; readyDone = true; schedulePreload(600); });
@@ -1653,6 +1681,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
 if (typeof window !== 'undefined' && window.document.getElementById('root')) {
   try { window.stTtsPhone = createPhoneApp({window, api: connectBackend()}); }
   catch (error) {
+    window.document.documentElement.removeAttribute('data-booting');
     const el = window.document.querySelector('.startup');
     if (el) { el.textContent = error.message; el.setAttribute('role', 'alert'); }
   }
