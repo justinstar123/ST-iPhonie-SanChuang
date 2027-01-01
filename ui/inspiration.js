@@ -4,8 +4,8 @@
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {companionEndpoint} from '../core/companion.js';
-import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.57';
-import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.57';
+import {wdOrderedCatKeys, isWardrobeStyleCat, wdIsAccessoryCat, WD_STYLE_ORDER, WD_ACCESSORY_ORDER, WD_ACCESSORY_SUBS, WD_SUB_SUGGESTIONS, wdPartOptionsFor, wdScopeSwitchHtml, wdStoreBtnHtml, wdModeSwitchHtml, wdAccFallback} from './wardrobe.js?v=4.9.58';
+import {guessWardrobePin, guessAccessorySub, STORE_CATEGORIES, storeCategory, seededShuffle, itemChannels, storeTrendKeywords, STORE_SEASONS, STORE_STYLES, STORE_PARTS, STORE_FUNCTIONAL_PARTS, STORE_SHOP_NONE, storeShopOf, itemMatchesShop, currentSeasonId, itemMatchesTier, storeTierLabels} from '../core/inspiration.js?v=4.9.58';
 
 const SHARED_OWNER = 'shared';
 const XHS_REFERER = 'https://www.xiaohongshu.com/';
@@ -19,6 +19,35 @@ const extOf = blob => /png/.test(blob?.type || '') ? 'png' : /webp/.test(blob?.t
 
 function readJson(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || ''); return v ?? fallback; } catch { return fallback; }
+}
+
+// ---------- 购物车批量加柜进度（v4.9.58） ----------
+// 放在模块级 + localStorage：关掉小手机/重开服装店回来，也能看出「还在传」还是「已经断了、断在哪」
+const cartJob = {running: false, scope: '', total: 0, cur: 0, ok: 0, phase: '', name: '', recTotal: 0, startedAt: 0, owner: null, lastSummary: '', summaryAt: 0, summaryShown: false};
+const cartJobSubs = new Set();     // 各服装店实例的刷新回调
+const jobNotified = new Set();     // 同一次会话里「上次没加完」只提示一次
+const cartLs = sc => `sttts-insp-cart:${sc}`;
+const jobLs = sc => `sttts-insp-cartjob:${sc}`;
+function readCartFor(sc) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(cartLs(sc)) || '[]');
+    return Array.isArray(arr) ? arr.filter(x => x && x.id && x.image && (x.image.thumb || x.image.full)) : [];
+  } catch { return []; }
+}
+function writeCartFor(sc, arr) { try { localStorage.setItem(cartLs(sc), JSON.stringify(arr)); } catch { /* quota */ } }
+function readJobSnap(sc) { try { return JSON.parse(localStorage.getItem(jobLs(sc)) || 'null'); } catch { return null; } }
+function writeJobSnap(sc, snap) {
+  try {
+    if (snap) localStorage.setItem(jobLs(sc), JSON.stringify(snap));
+    else localStorage.removeItem(jobLs(sc));
+  } catch { /* ignore */ }
+}
+function notifyCartJobSubs() { for (const fn of cartJobSubs) { try { fn(); } catch { /* ignore */ } } }
+function emitCartJob() {
+  if (cartJob.running) {
+    writeJobSnap(cartJob.scope, {running: true, scope: cartJob.scope, total: cartJob.total, cur: cartJob.cur, ok: cartJob.ok, phase: cartJob.phase, name: cartJob.name, recTotal: cartJob.recTotal || 0, startedAt: cartJob.startedAt, at: Date.now()});
+  }
+  notifyCartJobSubs();
 }
 
 export function inspirationApp(ctx, hooks = {}) {
@@ -62,10 +91,7 @@ export function inspirationApp(ctx, hooks = {}) {
   const rawDislike = readJson(LS.dislike, []);
   let disliked = new Set(Array.isArray(rawDislike) ? rawDislike.filter(x => typeof x === 'string' && x) : []);
   // 购物车（v4.9.54）：在「放进衣柜」面板里选好分类先加购物车，之后在购物车一次批量加进衣柜
-  let cartItems = (() => {
-    const arr = readJson(LS.cart, []);
-    return Array.isArray(arr) ? arr.filter(x => x && x.id && x.image && (x.image.thumb || x.image.full)) : [];
-  })();
+  let cartItems = readCartFor(scope);
   let savedNoteIds = new Set(), savedCovers = new Set();
   function rebuildSavedSets() {
     savedNoteIds = new Set(savedItems.map(s => s.noteId || s.postId).filter(Boolean));
@@ -92,9 +118,123 @@ export function inspirationApp(ctx, hooks = {}) {
     try { ctx.doc.querySelectorAll('[data-p-cart-count]').forEach(el => { el.textContent = String(cartItems.length); }); } catch { /* ignore */ }
   }
   function saveCart() {
-    saveArr(LS.cart, cartItems);
+    writeCartFor(scope, cartItems);
+    if (!cartItems.length && !(cartJob.running && cartJob.scope === scope)) writeJobSnap(scope, null);
     syncCartBadges();
     syncCartLabels();
+  }
+
+  // ---------- 批量加柜进度（v4.9.58）：逐件落盘 + 首页/购物车里都能看到「在传/中断」 ----------
+  let cartDlgLive = null;            // 当前开着的购物车弹窗刷新钩子
+  const instToken = {};              // 当前服装店实例的身份（判断「这批是不是我发起的」）
+  let jobWasRunning = false;
+  function jobState() {
+    if (cartJob.running && cartJob.scope === scope) {
+      return {mode: 'running', total: cartJob.total, cur: cartJob.cur, ok: cartJob.ok, phase: cartJob.phase, name: cartJob.name, recTotal: cartJob.recTotal};
+    }
+    let snap = readJobSnap(scope);
+    if (!snap) return null;
+    if (snap.running) {
+      // 记着「在跑」但其实没有任务在跑 = 上次被打断了（关了小手机 / 刷新页面）
+      snap = {running: false, scope, total: snap.total || 0, cur: snap.total || 0, ok: snap.ok || 0, stopped: true, at: snap.at || Date.now()};
+      writeJobSnap(scope, snap);
+    }
+    if (snap.stopped) return {mode: 'interrupted', total: snap.total || 0, cur: snap.cur || 0, ok: snap.ok || 0};
+    if (snap.done) return snap.shown ? null : {mode: 'done', total: snap.total || 0, ok: snap.ok || 0, summary: snap.summary || ''};
+    return null;
+  }
+  function markJobNoteShown() {
+    const snap = readJobSnap(scope);
+    if (snap && snap.done && !snap.shown) { snap.shown = true; writeJobSnap(scope, snap); }
+  }
+  function jobText(st) {
+    if (!st) return '';
+    if (st.mode === 'running') {
+      if (st.phase === 'rec') {
+        const rt = st.recTotal || 1;
+        return `正在识图 ${Math.min((st.cur || 0) + 1, rt)}/${rt}${st.name ? ' · ' + st.name : ''}`;
+      }
+      if (st.phase === 'role') return '正在放进对应角色的衣柜…';
+      return `正在加进衣柜 ${Math.min((st.cur || 0) + 1, st.total)}/${st.total}${st.name ? ' · ' + st.name : ''}`;
+    }
+    if (st.mode === 'done') return `上次加的 ${st.ok || 0} 件衣服已经进衣柜了`;
+    const left = cartItems.length;
+    return `上次没加完（成功 ${st.ok || 0}/${st.total || 0}）${left ? `，还剩 ${left} 件在购物车` : ''}`;
+  }
+  function cartAddBtnText() {
+    const st = jobState(), n = cartItems.length;
+    if (st?.mode === 'running') return `正在加进衣柜 ${Math.min((st.cur || 0) + 1, st.total)}/${st.total}…`;
+    if (st?.mode === 'interrupted') return `继续加进衣柜（${n} 件）`;
+    return `全部加进衣柜（${n} 件）`;
+  }
+  function jobPillHtml(st) {
+    if (!st) return '';
+    return `<button type="button" class="store-job-pill" data-job-pill data-mode="${st.mode}" aria-label="查看购物车与加柜进度">${st.mode === 'running' ? '<span class="store-job-spin"></span>' : ''}<span class="store-job-txt" data-job-txt>${esc(jobText(st))}</span></button>`;
+  }
+  function jobProgressHtml(st) {
+    if (!st) return '';
+    if (st.mode === 'running') {
+      const pct = st.total ? Math.max(0, Math.min(100, Math.round(((st.phase === 'save' ? (st.cur || 0) : st.ok || 0) / st.total) * 100))) : 0;
+      return `<div class="ins-cart-prog is-run"><span class="ins-cart-prog-row"><span class="store-job-spin"></span><span data-job-txt>${esc(jobText(st))}</span></span><span class="ins-cart-bar"><i style="width:${pct}%"></i></span></div>`;
+    }
+    if (st.mode === 'done') return `<div class="ins-cart-prog is-stop"><span data-job-txt>${esc(jobText(st))}</span></div>`;
+    return `<div class="ins-cart-prog is-stop"><span data-job-txt>${esc(jobText(st))}</span><small>再点一次「继续加进衣柜」接着加就行：已经进衣柜的会自动跳过，不会重复。</small></div>`;
+  }
+  function syncJobUi() {
+    const st = jobState();
+    if (v.root.querySelector('.wd-store-shell')) {
+      let pill = v.root.querySelector('[data-job-pill]');
+      if (!st) { if (pill) pill.remove(); }
+      else {
+        if (!pill) {
+          const fab = v.root.querySelector('.store-cart-fab');
+          if (fab) { fab.insertAdjacentHTML('beforebegin', jobPillHtml(st)); pill = v.root.querySelector('[data-job-pill]'); }
+        }
+        if (pill) pill.outerHTML = jobPillHtml(st);   // 模式/文字都可能变（在跑↔没加完↔已加完），整颗重画
+      }
+    }
+    const fab = v.root.querySelector('.store-cart-fab');
+    if (fab) fab.classList.toggle('is-busy', Boolean(st && st.mode === 'running'));
+    try { cartDlgLive?.paint?.(); } catch { /* ignore */ }
+  }
+  function removeCartEntries(ids) {
+    const drop = new Set(ids);
+    const left = readCartFor(scope).filter(x => !drop.has(x.id));
+    writeCartFor(scope, left);
+    cartItems = left;
+    syncCartBadges();
+    syncCartLabels();
+  }
+  function markCartEntry(id, patch) {
+    const cur = readCartFor(scope);
+    let hit = false;
+    const next = cur.map(x => { if (x.id !== id) return x; hit = true; return {...x, ...patch}; });
+    if (hit) { writeCartFor(scope, next); cartItems = next; }
+  }
+  function finishCartJob(okCount) {
+    const left = Math.max(0, cartJob.total - okCount);
+    cartJob.running = false; cartJob.phase = ''; cartJob.name = '';
+    if (left > 0) writeJobSnap(scope, {running: false, scope, total: cartJob.total, cur: cartJob.total, ok: okCount, phase: '', name: '', at: Date.now(), stopped: true});
+    else writeJobSnap(scope, {done: true, scope, ok: okCount, total: cartJob.total, at: Date.now(), summary: cartJob.lastSummary || '', shown: false});
+    notifyCartJobSubs();
+  }
+  function onCartJobChange() {
+    const wasRunning = jobWasRunning;
+    jobWasRunning = cartJob.running && cartJob.scope === scope;
+    if (cartJob.scope === scope) {
+      const fresh = readCartFor(scope);
+      cartItems = fresh;
+    }
+    syncCartBadges();
+    syncCartLabels();
+    syncJobUi();
+    // 这批不是我在这个窗口点的（原来那个窗口已经关了）→ 跑完了在这里说一声
+    if (!cartJob.running && cartJob.summaryAt && cartJob.owner !== instToken && !cartJob.summaryShown && !v.disposed) {
+      cartJob.summaryShown = true;
+      markJobNoteShown();
+      ctx.notify(cartJob.lastSummary);
+      syncJobUi();
+    }
   }
 
   // 不感兴趣（删除）：本地立即隐藏并记住，同时通知服务器把它从图池里删掉
@@ -184,7 +324,7 @@ export function inspirationApp(ctx, hooks = {}) {
   }
   v.root.addEventListener('error', onImgError, true);
 
-  async function fetchImageBlob(im) {
+  async function fetchImageBlob(im, signal = ac.signal) {
     const tryUrls = [...new Set([im.full, im.thumb].filter(Boolean))];
     let lastErr = null;
     if (api.companionRequest && proxyReady) {
@@ -197,7 +337,7 @@ export function inspirationApp(ctx, hooks = {}) {
     }
     for (const u of tryUrls) {
       try {
-        const res = await fetch(u, {referrerPolicy: 'no-referrer', credentials: 'omit', signal: ac.signal});
+        const res = await fetch(u, {referrerPolicy: 'no-referrer', credentials: 'omit', signal: signal || undefined});
         if (res.ok) {
           const b = await res.blob();
           if (b && b.size > 500) return new Blob([b], {type: b.type.startsWith('image/') ? b.type : 'image/jpeg'});
@@ -571,6 +711,7 @@ export function inspirationApp(ctx, hooks = {}) {
         </section>
       </div>
       <div data-bar-slot>${selectBarHtml()}</div>
+      ${jobPillHtml(jobState())}
       ${cartFabHtml()}
     </div>`;
   }
@@ -651,6 +792,7 @@ export function inspirationApp(ctx, hooks = {}) {
     v.draw(homeHtml(), root => {
       if (multi || picked.size) root.classList.add('store-multi-on');
     });
+    syncJobUi();
   }
 
   function bindTrack(root, setInitial) {
@@ -1087,6 +1229,7 @@ export function inspirationApp(ctx, hooks = {}) {
   }
 
   // ---------- 购物车弹窗（v4.9.54）：列出先放购物车的衣服，可单件移除/清空，一键全部加进衣柜 ----------
+  // v4.9.58：批量加柜逐件落盘 + 进度一直在（关掉小手机回来也能看出还在跑、还是断在哪、还剩几件）
   function cartOwnerLabel(owner, userLabel, contacts) {
     if (!owner) return '衣柜库';
     if (owner === 'me') return userLabel;
@@ -1100,74 +1243,111 @@ export function inspirationApp(ctx, hooks = {}) {
   }
 
   function openCartDialog() {
-    let busy = false;
+    cartItems = readCartFor(scope);
+    if (jobState()?.mode === 'done') markJobNoteShown();
     const contacts = (() => { try { return api.chatContacts?.() || []; } catch { return []; } })();
     const userLabel = (() => { try { return api.userName?.() || '我'; } catch { return '我'; } })();
     const d = ctx.dialog('购物车', `<div class="ins-cart-sheet" data-cart-root>${cartHtml()}</div>`, {over: true});
     d.body.addEventListener('error', onImgError, true);
-    d.onClose?.(() => { syncCartBadges(); syncCartLabels(); });
+    const rootInit = d.body.querySelector('[data-cart-root]');
+    if (rootInit) rootInit.dataset.sig = cartSig();
+    const live = {paint};
+    cartDlgLive = live;
+    d.onClose?.(() => { if (cartDlgLive === live) cartDlgLive = null; syncCartBadges(); syncCartLabels(); syncJobUi(); });
 
-    function cartHtml() {
-      if (!cartItems.length) {
-        return `<div class="ins-cart-empty">${icon('bag')}<p>购物车还是空的</p><small>在「放进衣柜」面板里选好分类，点「加入购物车」就能先放这里，攒够一次批量加进衣柜。</small></div>`;
-      }
-      const rows = cartItems.map(e => {
+    function cartSig() { return cartItems.map(x => `${x.id}${x.fail ? '*' : ''}`).join(','); }
+    function cartRowsHtml() {
+      return cartItems.map(e => {
         const src = e.image?.thumb || e.image?.full || '';
         const ownerTxt = e.owner ? `放进${cartOwnerLabel(e.owner, userLabel, contacts)}的衣柜` : '只进衣柜库';
         return `<div class="ins-cart-row" data-cart-row="${esc(e.id)}">
           <span class="ins-cart-thumb"><img src="${esc(imgUrl(src))}" data-orig="${esc(String(src).replace(/^http:/, 'https:'))}" referrerpolicy="no-referrer" alt=""></span>
-          <span class="ins-cart-info"><strong>${esc(e.name || e.itemTitle || '衣服')}</strong><small>${esc(cartTagText(e))} · ${esc(ownerTxt)}${e.autoRec ? ' · 自动识图' : ''}</small></span>
+          <span class="ins-cart-info"><strong>${esc(e.name || e.itemTitle || '衣服')}</strong><small>${esc(cartTagText(e))} · ${esc(ownerTxt)}${e.autoRec ? ' · 自动识图' : ''}${e.fail ? ' · <em class="ins-cart-fail">上次没保存成功</em>' : ''}</small></span>
           <button type="button" class="ins-cart-rm" data-cart-rm="${esc(e.id)}" aria-label="移出购物车">${icon('close')}</button>
         </div>`;
       }).join('');
-      return `<div class="ins-cart-tip">购物车里有 ${cartItems.length} 件 · 都带着你选好的分类和归属</div>
-        <div class="ins-cart-list">${rows}</div>
+    }
+    function cartHtml() {
+      const st = jobState(), running = st?.mode === 'running';
+      const prog = `<div class="ins-cart-progress" data-cart-progress>${jobProgressHtml(st)}</div>`;
+      if (!cartItems.length) {
+        return `${prog}<div class="ins-cart-empty">${icon('bag')}<p>购物车还是空的</p><small>在「放进衣柜」面板里选好分类，点「加入购物车」就能先放这里，攒够一次批量加进衣柜。</small></div>`;
+      }
+      return `${prog}<div class="ins-cart-tip">购物车里有 ${cartItems.length} 件 · 都带着你选好的分类和归属</div>
+        <div class="ins-cart-list">${cartRowsHtml()}</div>
         <div class="ins-cart-foot">
-          <button type="button" class="ins-cart-clear" data-cart-clear>清空</button>
-          <button type="button" class="ins-add-main ins-cart-addall" data-cart-addall><span data-cart-addall-txt>全部加进衣柜（${cartItems.length} 件）</span></button>
+          <button type="button" class="ins-cart-clear" data-cart-clear ${running ? 'disabled' : ''}>清空</button>
+          <button type="button" class="ins-add-main ins-cart-addall" data-cart-addall ${running || !cartItems.length ? 'disabled' : ''}><span data-cart-addall-txt>${esc(cartAddBtnText())}</span></button>
         </div>`;
+    }
+    // 进度刷新：购物车条目变了（成功一件拿掉一件）就整块重画，否则只更新进度文字/按钮
+    function paint() {
+      const root = d.body.querySelector('[data-cart-root]');
+      if (!root) return;
+      if (root.dataset.sig !== cartSig()) { root.innerHTML = cartHtml(); root.dataset.sig = cartSig(); return; }
+      const st = jobState(), running = st?.mode === 'running';
+      root.classList.toggle('is-busy', running);
+      const pr = root.querySelector('[data-cart-progress]');
+      if (pr) pr.innerHTML = jobProgressHtml(st);
+      const t = root.querySelector('[data-cart-addall-txt]');
+      if (t) t.textContent = cartAddBtnText();
+      const btn = root.querySelector('[data-cart-addall]');
+      if (btn) btn.disabled = running || !cartItems.length;
+      root.querySelectorAll('[data-cart-clear],[data-cart-rm]').forEach(b => { b.disabled = running; });
     }
     function redraw() {
       const root = d.body.querySelector('[data-cart-root]');
-      if (root) root.innerHTML = cartHtml();
+      if (root) { root.innerHTML = cartHtml(); root.dataset.sig = cartSig(); }
       syncCartBadges();
       syncCartLabels();
     }
 
     async function addAll() {
-      if (busy) return;
+      if (cartJob.running) { ctx.notify('上一批还在加进衣柜，等它跑完再点'); return; }
       const entries = [...cartItems];
       if (!entries.length) return;
-      busy = true;
-      const root = d.body.querySelector('[data-cart-root]');
-      const addBtn = root?.querySelector('[data-cart-addall]');
-      const txt = root?.querySelector('[data-cart-addall-txt]');
-      const setTxt = t => { if (txt) txt.textContent = t; };
-      if (addBtn) addBtn.disabled = true;
-      root?.querySelectorAll('[data-cart-clear],[data-cart-rm]').forEach(b => { b.disabled = true; });
+      // 开跑：写进度（模块级 + localStorage），关掉小手机回来也能看出在跑
+      cartJob.running = true; cartJob.scope = scope; cartJob.total = entries.length; cartJob.cur = 0; cartJob.ok = 0;
+      cartJob.phase = 'save'; cartJob.name = entries[0] ? (entries[0].name || entries[0].itemTitle || '衣服') : '';
+      cartJob.recTotal = 0; cartJob.startedAt = Date.now();
+      cartJob.owner = instToken; cartJob.lastSummary = ''; cartJob.summaryAt = 0; cartJob.summaryShown = false;
+      jobWasRunning = true;
+      emitCartJob();
       const added = [], failed = [], dups = [];
       let recDone = 0;
       try {
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i];
+          const nm = e.name || e.itemTitle || '衣服';
+          cartJob.cur = i; cartJob.name = nm; cartJob.ok = added.length + dups.length;
+          emitCartJob();
           try {
-            setTxt(`正在保存 ${i + 1}/${entries.length}…`);
-            const blob = await normalizeBlob(await fetchImageBlob(e.image || {}));
+            // 传 null：批量加柜是后台任务，关掉小手机/退出服装店也不能被顺手掐断（进度和断点另有记录）
+            const blob = await normalizeBlob(await fetchImageBlob(e.image || {}, null));
             const ext = extOf(blob);
-            const nm = e.name || e.itemTitle || '衣服';
             const photo = await api.addPhoto({name: `服装店-${fileSafe(nm)}-${Date.now()}${i ? '-' + i : ''}.${ext}`, blob});
             const f = e.fields || {};
             const item = await api.saveWardrobeItem({owner: SHARED_OWNER, shared: true, photoId: photo.id, category: f.category || '', collections: [...(f.collections || [])], subCategory: f.subCategory || '', ...(e.name ? {name: e.name} : {})});
             // 防重复：同一张图衣柜里已经有了 → 跳过（同时从购物车清掉），删掉刚上传的多余照片
-            if (item?.deduped) { dups.push(e); try { await api.deletePhoto?.(photo.id); } catch { /* ignore */ } continue; }
+            if (item?.deduped) {
+              dups.push(e);
+              try { await api.deletePhoto?.(photo.id); } catch { /* ignore */ }
+              removeCartEntries([e.id]); cartJob.ok = added.length + dups.length; emitCartJob();
+              continue;
+            }
             added.push({entry: e, item});
+            // 这件已经进衣柜了 → 立刻从购物车拿掉并落盘（就算中途退出，也不会再看到它留在车里）
+            removeCartEntries([e.id]); cartJob.ok = added.length + dups.length; emitCartJob();
           } catch (err) {
-            failed.push(e.name || e.itemTitle || '衣服');
+            failed.push(nm);
+            markCartEntry(e.id, {fail: 1});
+            cartJob.ok = added.length + dups.length; emitCartJob();
           }
         }
         if (!added.length && !dups.length) throw Error('图片都没下载下来，请稍后再试');
 
         // 放进对应角色的衣柜（只进衣柜库的不动 members）
+        cartJob.phase = 'role'; cartJob.name = ''; emitCartJob();
         try {
           const owners = [...new Set(added.map(a => a.entry.owner).filter(Boolean))];
           if (owners.length) {
@@ -1181,10 +1361,12 @@ export function inspirationApp(ctx, hooks = {}) {
         } catch (error) { ctx.notify('衣服已存进衣柜库，但没能放进对应角色的衣柜：' + error.message, {error: true}); }
 
         // 自动识图
-        for (let i = 0; i < added.length; i++) {
-          const a = added[i];
-          if (!a.entry.autoRec) continue;
-          setTxt(`正在识图 ${i + 1}/${added.length}…`);
+        const recList = added.filter(a => a.entry.autoRec);
+        cartJob.recTotal = recList.length;
+        if (recList.length) { cartJob.phase = 'rec'; cartJob.cur = 0; cartJob.name = recList[0].entry.name || recList[0].entry.itemTitle || '衣服'; emitCartJob(); }
+        for (let i = 0; i < recList.length; i++) {
+          const a = recList[i];
+          cartJob.cur = i; cartJob.name = a.entry.name || a.entry.itemTitle || '衣服'; emitCartJob();
           try { await api.wardrobeRecognize(a.item.id, {onlyEmpty: !a.entry.name}); recDone++; } catch { /* 识图失败保留衣服本体 */ }
         }
 
@@ -1220,43 +1402,44 @@ export function inspirationApp(ctx, hooks = {}) {
           for (const rec of newSaved) { const cur = latest.find(x => x.id === rec.itemId); if (cur?.name) rec.title = cur.name; }
         } catch { /* ignore */ }
 
-        const doneIds = new Set([...added.map(a => a.entry.id), ...dups.map(e => e.id)]);
-        cartItems = cartItems.filter(x => !doneIds.has(x.id));
+        cartItems = readCartFor(scope);
         savedItems = [...newSaved.reverse(), ...savedItems].slice(0, 400);
         saveArr(LS.saved, savedItems);
         rebuildSavedSets();
-        saveCart();
-        if (disposed) { d.close(); return; }
-        d.close();
-        multi = false; picked.clear();
-        render();
-        if (!added.length) {
-          ctx.notify(`这 ${dups.length} 件衣服衣柜里已经有了，没有重复添加`);
-          return;
-        }
         const recTotal = added.filter(a => a.entry.autoRec).length;
         const recTxt = recTotal ? (recDone === recTotal ? '自动识图也完成了，名字和描述都写好了。' : `自动识图完成 ${recDone}/${recTotal} 件，没识别上的可在衣柜里点「⋯」补描述。`) : '';
         const dupTxt = dups.length ? `（另有 ${dups.length} 件衣柜里已经有了，自动跳过）` : '';
         const failTxt = failed.length ? `（有 ${failed.length} 件没保存成功：${failed.slice(0, 3).join('、')}${failed.length > 3 ? '…' : ''}，已留在购物车里，可稍后再试）` : '';
-        showAddedDone(`已从购物车加进衣柜库 ${added.length} 件衣服。` + recTxt + dupTxt + failTxt);
+        const doneText = added.length ? (`已从购物车加进衣柜库 ${added.length} 件衣服。` + recTxt + dupTxt + failTxt) : `这 ${dups.length} 件衣服衣柜里已经有了，没有重复添加`;
+        cartJob.lastSummary = doneText; cartJob.summaryAt = Date.now();
+        saveCart();
+        finishCartJob(added.length + dups.length);
+        markJobNoteShown();
+        try { if (d.live) d.close(); } catch { /* ignore */ }
+        if (v.disposed) return;
+        multi = false; picked.clear();
+        render();
+        if (!added.length) { ctx.notify(doneText); return; }
+        showAddedDone(doneText);
       } catch (e) {
-        busy = false;
-        const root2 = d.body.querySelector('[data-cart-root]');
-        if (root2) root2.innerHTML = cartHtml();
+        cartItems = readCartFor(scope);
+        finishCartJob(added.length + dups.length);
         syncCartBadges();
+        syncCartLabels();
+        try { cartDlgLive?.paint?.(); } catch { /* ignore */ }
         ctx.notify(e.message || '加进衣柜失败，请稍后再试', {error: true});
       }
     }
 
     d.body.addEventListener('click', async e => {
-      if (busy) return;
+      if (cartJob.running) return;
       const rm = e.target.closest('[data-cart-rm]');
-      if (rm) { cartItems = cartItems.filter(x => x.id !== rm.dataset.cartRm); saveCart(); redraw(); return; }
+      if (rm) { cartItems = readCartFor(scope).filter(x => x.id !== rm.dataset.cartRm); saveCart(); redraw(); return; }
       if (e.target.closest('[data-cart-clear]')) {
         if (!cartItems.length) return;
         const ok = ctx.confirm ? await ctx.confirm('清空购物车？', `购物车里的 ${cartItems.length} 件会全部移除（不会加进衣柜）。`, {over: true}) : true;
         if (!ok) return;
-        cartItems = []; saveCart(); redraw();
+        cartItems = []; saveCart(); writeJobSnap(scope, null); notifyCartJobSubs(); redraw();
         return;
       }
       if (e.target.closest('[data-cart-addall]')) { await addAll(); return; }
@@ -1425,6 +1608,10 @@ export function inspirationApp(ctx, hooks = {}) {
   });
 
   v.root.addEventListener('click', e => {
+    if (e.target.closest('[data-job-pill]')) {
+      if (jobState()?.mode === 'done') { markJobNoteShown(); syncJobUi(); return; }
+      openCartDialog(); return;
+    }
     if (e.target.closest('[data-cart-fab]')) { openCartDialog(); return; }
     const btn = e.target.closest('button[data-act], button[data-thumb], button[data-zoom], button[data-tier], button[data-vf], button[data-wd-tab], button[data-wd-scope], button[data-clear-f]');
     if (btn && btn.dataset.clearF) {
@@ -1565,9 +1752,31 @@ export function inspirationApp(ctx, hooks = {}) {
   v.refresh = () => loadPool();
   v.leave = () => {};
   const baseDispose = v.dispose;
-  v.dispose = () => { ac.abort(); baseDispose(); };
+  v.dispose = () => {
+    cartJobSubs.delete(onCartJobChange);
+    if (cartDlgLive) cartDlgLive = null;
+    ac.abort();
+    baseDispose();
+  };
 
+  cartJobSubs.add(onCartJobChange);
   render();
   loadPool();
+  // 上次批量加柜被打断（关了小手机/刷新）→ 回到服装店时说一声，并留着悬浮提示
+  setTimeout(() => {
+    if (v.disposed) return;
+    const st = jobState();
+    if (st?.mode === 'interrupted' && cartItems.length) {
+      const k = `${scope}:${st.total}:${st.ok}:${cartItems.length}`;
+      if (!jobNotified.has(k)) {
+        jobNotified.add(k);
+        ctx.notify(`上次批量加进衣柜没做完，还剩 ${cartItems.length} 件在购物车里（点右下角购物车接着加）`);
+      }
+    } else if (st?.mode === 'done') {
+      markJobNoteShown();
+      ctx.notify(st.summary || `上次加的 ${st.ok || 0} 件衣服已经进衣柜了`);
+      syncJobUi();
+    }
+  }, 500);
   return v;
 }

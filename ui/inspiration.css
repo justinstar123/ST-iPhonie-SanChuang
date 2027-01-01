@@ -907,3 +907,39 @@ html:root .store-select-bar .wd-link-btn { padding: 0 2px !important; font-size:
 .ins-bcart-cancel { width: 100% !important; height: 34px !important; min-height: 0 !important; border: 0 !important; border-radius: 17px !important; background: transparent !important; color: var(--ink2, #8e8e93) !important; box-shadow: none !important; font-size: 12.5px !important; }
 :root[data-theme=dark] .ins-bcart-thumb { background: var(--card, #1c1c1e); }
 :root[data-theme=dark] .ins-bcart-sel { background: var(--card, #1c1c1e) !important; }
+
+/* ---------- v4.9.58 批量加柜进度：首页悬浮胶囊 + 购物车弹窗进度条（关掉小手机回来也知道在跑还是断了） ---------- */
+html:root .store-job-pill {
+  position: absolute; right: 14px; bottom: 76px; z-index: 8;
+  max-width: 216px; height: auto !important; min-height: 0 !important; padding: 7px 11px !important;
+  display: inline-flex; align-items: center; gap: 6px; border: 0 !important; border-radius: 15px !important;
+  background: rgba(28,28,30,.86) !important; color: #fff !important;
+  font-size: 11.5px; font-weight: 600; line-height: 1.35; text-align: left;
+  box-shadow: 0 6px 18px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+html:root .store-job-pill[data-mode=running] { background: #4f7bff !important; box-shadow: 0 6px 20px rgba(79,123,255,.4) !important; }
+html:root .store-job-pill[data-mode=interrupted] { background: rgba(28,28,30,.88) !important; }
+.store-job-txt { display: block; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.store-job-spin {
+  flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.34); border-top-color: #fff;
+  animation: storeJobSpin .8s linear infinite;
+}
+@keyframes storeJobSpin { to { transform: rotate(360deg); } }
+html:root .store-cart-fab.is-busy { box-shadow: 0 0 0 4px rgba(79,123,255,.2), 0 6px 20px rgba(79,123,255,.36) !important; }
+.view[data-app=inspiration].store-multi-on .store-job-pill { bottom: 136px; }
+.ins-cart-progress:empty { display: none; }
+.ins-cart-prog { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px; border-radius: 11px; font-size: 12px; line-height: 1.45; }
+.ins-cart-prog.is-run { background: rgba(79,123,255,.1); color: #3a63d8; font-weight: 600; }
+.ins-cart-prog-row { display: flex; align-items: center; gap: 6px; }
+.ins-cart-prog .store-job-spin { width: 12px; height: 12px; border-color: rgba(79,123,255,.24); border-top-color: #4f7bff; }
+.ins-cart-bar { display: block; height: 4px; border-radius: 2px; background: rgba(79,123,255,.16); overflow: hidden; }
+.ins-cart-bar i { display: block; height: 100%; border-radius: 2px; background: #4f7bff; transition: width .25s ease; }
+.ins-cart-prog.is-stop { background: rgba(28,28,30,.06); color: var(--ink, #1c1c1e); font-weight: 600; }
+.ins-cart-prog.is-stop small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 1.55; color: var(--ink2, #8e8e93); }
+.ins-cart-fail { font-style: normal; color: #d9534f; }
+:root[data-theme=dark] .ins-cart-prog.is-run { background: rgba(79,123,255,.18); color: #9db8ff; }
+:root[data-theme=dark] .ins-cart-prog.is-stop { background: rgba(255,255,255,.08); color: #f2f2f7; }
+:root[data-theme=dark] .ins-cart-prog .store-job-spin { border-color: rgba(157,184,255,.3); border-top-color: #9db8ff; }
+:root[data-theme=dark] .ins-cart-fail { color: #ff8a80; }
