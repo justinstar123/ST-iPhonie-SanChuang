@@ -1,7 +1,7 @@
 // ST-iPhonie floating entry（v4.9.11 起精简为纯三灯指示列）：
 // 原来的小手机圆球 / 细竖条悬浮窗按用户要求撤掉（和状态灯列重叠、已无必要），屏幕上只保留三颗竖排指示灯胶囊。
 // 保留原有对外接口（update / cover / setMode / animate / applyTheme / closeStatusCard / destroy），方便 index.js 无感调用。
-import {createLauncherStatus} from './launcher-status.js?v=4.9.15';
+import {createLauncherStatus} from './launcher-status.js?v=4.9.72';
 
 const STYLE_ID = 'sttts-floating-style';
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));

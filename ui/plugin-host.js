@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.71';
+import {APPS} from './apps.js?v=4.9.72';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.71');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.72');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.71').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.72').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -386,6 +386,17 @@ function hideHostWandEntry(top) {
   } catch { /* 忽略 */ }
 }
 
+/** 把柏宝绘自己的「划线生图」白色队列小窗隐藏（DOM 保留在页面里供小手机集成生图窗和三灯指示灯读取），同一份任务只出下面那个小手机的窗。 */
+function ensureSqMerged(sr) {
+  try {
+    if (!sr || sr.querySelector('style#st-iphonie-merge-sq')) return;
+    const st = (sr.ownerDocument || document).createElement('style');
+    st.id = 'st-iphonie-merge-sq';
+    st.textContent = '.bbi-sq-wrap{display:none!important}';
+    sr.append(st);
+  } catch { /* 忽略 */ }
+}
+
 /** 把柏宝绘三创的脚本加载到「酒馆主页面」里跑（它的划线生图 / 楼层卡片 / 队列浮窗都要跟酒馆聊天在同一个页面）。 */
 function loadBaibai(ctx) {
   const top = TOP();
@@ -411,7 +422,7 @@ function loadBaibai(ctx) {
       const started = Date.now();
       const tick = () => {
         try {
-          if (hostReady()) { hideHostWandEntry(top); resolve(); return; }
+          if (hostReady()) { hideHostWandEntry(top); ensureSqMerged(top.document.getElementById(R3_HOST)?.shadowRoot); resolve(); return; }
         } catch { /* 忽略读取异常 */ }
         if (importErr) { reject(importErr); return; }
         if (Date.now() - started > 45000) { reject(Error('柏宝绘没能启动起来')); return; }
@@ -622,6 +633,7 @@ export function baibaiApp(ctx) {
     }
     h.dataset.bbiR3 = '1';
     try { h.shadowRoot?.querySelector('.bbi-root')?.parentElement?.setAttribute('data-st-bbi-main', '1'); } catch { /* 忽略 */ }
+    ensureSqMerged(h.shadowRoot);
     h.classList.add('in-phone');
     ensureGuard(h);
     makeHostVisible(h);

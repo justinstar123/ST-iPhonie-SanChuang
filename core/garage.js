@@ -394,7 +394,7 @@ export function garageDriveText(drives, user = '我', nameOf = null) {
 export function garagePhotoOf(car, idx = 1) {
   const id = String(car?.id || '').replace(/^cat:/, '');
   if (!car?.catalog || !/^[a-z0-9-]+$/i.test(id)) return '';
-  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.71`;
+  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.72`;
 }
 
 /** 干净的矢量车型侧影卡（照片缺失时兜底，零联网、不裂图，蓝色系为主，不用橙黄）。 */

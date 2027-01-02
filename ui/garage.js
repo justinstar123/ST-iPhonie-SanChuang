@@ -8,8 +8,8 @@ import {
   GARAGE_BRAND_GROUPS, GARAGE_BRANDS,
   garageIsNewEnergy, garagePowerName, garageFindCatalog, garageMatches,
   garageConditionOf, garageCarArt, garagePhotoOf, priceRange,
-} from '../core/garage.js?v=4.9.71';
-import {GARAGE_PHOTO_MAP} from '../core/garage-photos.js?v=4.9.71';
+} from '../core/garage.js?v=4.9.72';
+import {GARAGE_PHOTO_MAP} from '../core/garage-photos.js?v=4.9.72';
 
 const PAGE_SIZE = 48;
 const photoCount = c => GARAGE_PHOTO_MAP?.[String(c?.id || '').replace(/^cat:/, '')] || 0;

@@ -1,7 +1,7 @@
 // 衣柜, tavern side (core/wardrobe.js): a photo of clothes recognized by a model that sees, an outfit put together, a
 // 试穿图 drawn (paid only when the phone asked), what was put on told to the next story reply once, and the story's
 // hidden <outfit> lines followed (who wears what now), with no request of their own.
-import {recognizeRequest, parseRecognition, recognizeBatchRequest, parseRecognitionBatch, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, wardrobePhotos, wornClothingTags, suggestRequest, cleanOutfit, splitRequest, parseSplit, wearText, outfitRule, parseOutfits, ownerKey, ownerName, sameWardrobeDrawing, WARDROBE_DRAW_MAX, WARDROBE_LIMITS, detailedOutfitRule, detailedOutfits, applyDetailedOutfit, clothing, pickRequest, parsePick, closetRule} from './core/wardrobe.js?v=4.9.71';
+import {recognizeRequest, parseRecognition, recognizeBatchRequest, parseRecognitionBatch, WARDROBE_RECOGNITION_MAX, WARDROBE_PHOTO_MAX, wardrobePhotos, wornClothingTags, suggestRequest, cleanOutfit, splitRequest, parseSplit, wearText, outfitRule, parseOutfits, ownerKey, ownerName, sameWardrobeDrawing, WARDROBE_DRAW_MAX, WARDROBE_LIMITS, detailedOutfitRule, detailedOutfits, applyDetailedOutfit, clothing, pickRequest, parsePick, closetRule} from './core/wardrobe.js?v=4.9.72';
 import {genderOf, pictureInputs, photoPicture, descriptionTagsRequest, englishTagsAnswer, hasEnglishTags, tagTextAnswer} from './core/draw.js';
 import {findRoute} from './core/routes.js';
 import {plainStory} from './core/chat.js';
@@ -9,7 +9,7 @@ import {activeText} from './core/llm.js';
 import {requestAssistantText, hasCompletionService, loadCompletionModule} from './host-assistant.js';
 import {pictureUrl} from './host-chat.js';
 import {naiFeatures} from './core/novelai.js';
-import {garageDriveText} from './core/garage.js?v=4.9.71';
+import {garageDriveText} from './core/garage.js?v=4.9.72';
 
 // onChange (0.9.35, 衣柜 × 聊天): told whose clothes a story reply changed ([{name, text}], roles only), after they are kept.
 export function createWardrobeHost({context, settings, backend, notice = () => {}, ask = requestAssistantText, loadCompletion = loadCompletionModule, picture = pictureUrl, onChange = () => {}, cutout = async blob => (await import('./ui/cutout-editor.js')).automaticCutout(blob)}) {

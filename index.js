@@ -14,10 +14,10 @@ import {withRoles, isNonStoryRole} from './core/routes.js';
 import {roleInSpace} from './core/chat.js';
 import {readingPlan,browserSpeech,NARRATOR} from './core/narration.js';
 import {createNoteIsland,watchMoments} from './note-island.js';
-import { TTSBackend } from './core/backend.js?v=4.9.71';
+import { TTSBackend } from './core/backend.js?v=4.9.72';
 import { modelRules, NAMESPACE } from './core/state.js';
 import { DEFAULT_FORMAT, parseDialogue, renderDialogue, plainDialogue, promptPlan, isPlaceholderRole, knownFormats, dialogueProblems, escapeHTML, unwaveFramed, markDialogue, waveMarks, unmark, KEEP_REPLY } from './core/protocol.js';
-import { FloatingPlayer } from './core/floating.js?v=4.9.15';
+import { FloatingPlayer } from './core/floating.js?v=4.9.72';
 import { renderPictures, parsePictures, markPictures, pictureMarks, unmarkPictures, unframePictures, withoutPictures, hasSavedPicture, drawPromptPlan, tavernPicture } from './core/draw.js';
 import { outgoingChat, storyReply, unbakeStaleDom } from './core/outgoing.js';
 import {renderPhoneNotes} from './core/phone-tags.js';
@@ -25,7 +25,7 @@ import { createPictureHost } from './host-pictures.js';
 import { audioPlanRule } from './core/voice-plan.js';
 import {publicApi, closePublicApi, registerDrawCommand} from './host-public.js';
 import { createChatHost } from './host-chat.js';
-import { createMomentsHost } from './host-moments.js'; import { createWardrobeHost } from './host-wardrobe.js?v=4.9.71'; import { withoutOutfits } from './core/wardrobe.js?v=4.9.71'; import { createGeneratorHost } from './host-generator.js';
+import { createMomentsHost } from './host-moments.js'; import { createWardrobeHost } from './host-wardrobe.js?v=4.9.72'; import { withoutOutfits } from './core/wardrobe.js?v=4.9.72'; import { createGeneratorHost } from './host-generator.js';
 import { loreBooks, loreNames } from './host-lore.js';
 import { createAppsHost } from './host-apps.js';
 import { createAssistantHost } from './host-assistant.js';
@@ -824,7 +824,7 @@ function createPanel(){panel=document.createElement('dialog');
   const d=panel;Object.defineProperty(d,'open',{get:()=>d.hasAttribute('open')});
   d.show=()=>{d.setAttribute('open','');};d.close=()=>{if(!d.open)return;d.removeAttribute('open');d.dispatchEvent(new window.Event('close'));};
  }
- panel.id='sttts-panel';panel.setAttribute('aria-label','ST-iPhonie');panel.setAttribute('role','dialog');frame=document.createElement('iframe');frame.title='ST-iPhonie';frame.allow='microphone; on-device-speech-recognition; fullscreen; autoplay; picture-in-picture';frame.allowFullscreen=true;frame.src=new URL('ui/index.html?v=4.9.71',base).href;
+ panel.id='sttts-panel';panel.setAttribute('aria-label','ST-iPhonie');panel.setAttribute('role','dialog');frame=document.createElement('iframe');frame.title='ST-iPhonie';frame.allow='microphone; on-device-speech-recognition; fullscreen; autoplay; picture-in-picture';frame.allowFullscreen=true;frame.src=new URL('ui/index.html?v=4.9.72',base).href;
  // Made ahead and still closed: the phone is told it is not on screen yet, so opening it comes in the usual way.
  frame.addEventListener('load',()=>{
   try{
