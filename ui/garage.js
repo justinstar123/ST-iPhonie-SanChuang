@@ -1,5 +1,5 @@
-// 车库 App（v4.9.67）：参考衣柜/服装店合并模式，顶部切「车型库 / 我的车库」。
-// 车型库内置 322 款真实主流车型（燃油 / 混动 / 纯电 / 电动自行车 / 电动摩托车），含指导价、落地价估算、
+// 车库 App（v4.9.69）：参考衣柜/服装店合并模式，顶部切「车型库 / 我的车库」。
+// 车型库内置 159 款精选车型（经济热销 / 豪华 / 超跑超豪华 / 18 款颜值两轮 / 13 款概念车），含指导价、落地价估算、
 // 买车条件、主要参数；纯本地零联网。看中哪辆收进我的车库、给角色开、并把车写进下一条正文。
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
@@ -8,7 +8,7 @@ import {
   GARAGE_POWER, GARAGE_BODY, GARAGE_PRICE, GARAGE_CATALOG, GARAGE_LIMITS,
   garageIsNewEnergy, garagePowerName, garageFindCatalog, garageMatches,
   garageConditionOf, garageCarArt, priceRange,
-} from '../core/garage.js?v=4.9.68';
+} from '../core/garage.js?v=4.9.69';
 
 const PAGE_SIZE = 48;
 
@@ -346,7 +346,7 @@ export function garageApp(ctx) {
 
   function openMenu() {
     const d = ctx.dialog('车库说明', `<div class="gd-sheet">
-      <p class="gd-sheet-hint">车型库内置 322 款常见车型（燃油、混动、纯电、电动自行车、电动摩托车），价格和买车条件都是参考估算，实际以当地门店和交管部门为准。</p>
+      <p class="gd-sheet-hint">车型库内置 159 款精选车型：经济热销款、豪华主力、当代超跑与超豪华、18 款高颜值两轮电动车、13 款概念车，价格和买车条件都是参考估算，实际以当地门店和交管部门为准。</p>
       <p class="gd-sheet-hint">看中的车点「收进我的车库」，再点「给角色开」，下一次聊天正文就会带上这辆车。目录里没有的款式点右上角「添车」自己补录。</p>
       <p class="gd-sheet-hint">全部数据只存在本机，不联网抓网站，不会把酒馆服务器拖卡。</p>
       <div class="gd-sheet-acts"><button type="button" class="gd-btn-primary" data-gd="close">知道了</button></div>
