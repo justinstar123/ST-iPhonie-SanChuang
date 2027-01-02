@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.74';
+import {APPS} from './apps.js?v=4.9.75';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.74');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.75');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.74').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.75').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -386,11 +386,14 @@ function hideHostWandEntry(top) {
   } catch { /* 忽略 */ }
 }
 
-/** 恢复三创自己的独立「划线生图」小悬浮窗：清掉 v4.9.72 合并时注入的隐藏样式，让划线小窗按原样独立弹出。 */
-function unmergeSqFloat(sr) {
+/** 隐藏三创原白框的视觉显示但保留 DOM：划线任务统一由小手机融合生图小窗（蓝主题+三创排版）单窗弹出提醒。 */
+function ensureSqDomOnly(sr) {
   try {
-    if (!sr) return;
-    sr.querySelector('style#st-iphonie-merge-sq')?.remove();
+    if (!sr || sr.querySelector('style#st-iphonie-merge-sq')) return;
+    const st = (sr.ownerDocument || document).createElement('style');
+    st.id = 'st-iphonie-merge-sq';
+    st.textContent = '.bbi-sq-wrap{display:none!important}';
+    sr.append(st);
   } catch { /* 忽略 */ }
 }
 
@@ -419,7 +422,7 @@ function loadBaibai(ctx) {
       const started = Date.now();
       const tick = () => {
         try {
-          if (hostReady()) { hideHostWandEntry(top); unmergeSqFloat(top.document.getElementById(R3_HOST)?.shadowRoot); resolve(); return; }
+          if (hostReady()) { hideHostWandEntry(top); ensureSqDomOnly(top.document.getElementById(R3_HOST)?.shadowRoot); resolve(); return; }
         } catch { /* 忽略读取异常 */ }
         if (importErr) { reject(importErr); return; }
         if (Date.now() - started > 45000) { reject(Error('柏宝绘没能启动起来')); return; }
@@ -630,7 +633,7 @@ export function baibaiApp(ctx) {
     }
     h.dataset.bbiR3 = '1';
     try { h.shadowRoot?.querySelector('.bbi-root')?.parentElement?.setAttribute('data-st-bbi-main', '1'); } catch { /* 忽略 */ }
-    unmergeSqFloat(h.shadowRoot);
+    ensureSqDomOnly(h.shadowRoot);
     h.classList.add('in-phone');
     ensureGuard(h);
     makeHostVisible(h);
