@@ -51,32 +51,10 @@ function readDrawerItems(doc) {
   return out;
 }
 
-/** 读柏宝绘「划线生图队列」（.bbi-sq-wrap）的明细；小框被隐藏也能照常从 DOM 读到阶段与划线摘要。 */
-function readSqItems(doc) {
-  const out = [];
-  try {
-    let host = doc.getElementById('bbi-app-host');
-    if (!host) { try { host = (doc.defaultView?.top?.document || doc).getElementById('bbi-app-host'); } catch { /* 忽略 */ } }
-    const sq = host?.shadowRoot?.querySelector('.bbi-sq-wrap');
-    if (!sq) return out;
-    for (const li of sq.querySelectorAll('.bbi-sq-item')) {
-      const cm = String(li.className || '').match(/\bis-([a-z]+)\b/);
-      const stage = cm ? cm[1] : '';
-      const active = ['queued', 'tagging', 'waiting', 'drawing'].includes(stage) || (!stage && !/已完成|失败/.test(li.textContent || ''));
-      const label = (li.querySelector('.bbi-sq-label')?.textContent || li.textContent || '').replace(/\s+/g, ' ').trim();
-      let sub = String(li.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
-      sub = sub.replace(/^第\d+张\s*划线：/, '划线：').replace(/^第\d+张/, '');
-      if (sub.length > 30) sub = sub.slice(0, 30) + '…';
-      if (label) out.push({ label, sub, stage, active });
-    }
-  } catch { /* 忽略 */ }
-  return out;
-}
-
 export function createDrawFloat({ doc, openPhone, anchorRect }) {
   const win = doc.defaultView || window;
   let open = false, disposed = false, reading = false, weOpenedDrawer = false, lastReadAt = 0, posTimer = 0;
-  let r3Items = [], sqItems = [];
+  let r3Items = [];
   let lastDraw = { busy: false, text: '生图空闲' };
 
   const el = doc.createElement('div');
@@ -169,24 +147,18 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
   head.addEventListener('pointerup', onHeadUp);
   head.addEventListener('pointercancel', onHeadUp);
 
-  /** 合并计算「有效忙碌」：只要划线生图队列或原生抽屉或小手机队列任一在跑，就算忙碌，圆点/徽标/进度条同步亮起。 */
+  /** 有效状态：只给简单阶段与忙碌标志，不把划线原文或排队统计塞进集成小窗。 */
   function effDraw(draw) {
     const d = draw || lastDraw || {};
-    const sqActive = sqItems.filter(it => it.active);
-    const busy = !!(d.busy || sqActive.length > 0);
-    const activeLabels = sqActive.map(it => it.label).join('，');
-    const sqSummary = sqActive.length ? `划线生图 ${sqActive.length} 张：${activeLabels}` : '';
-    const text = d.busy ? (d.text || d.breakdown || '生图进行中') : (busy ? sqSummary : '生图空闲');
-    const stateLabel = busy
-      ? (d.busy && d.stateLabel && d.stateLabel !== '空闲' ? d.stateLabel : (sqActive.some(it => it.stage === 'drawing') ? '画图中' : '生成tag'))
-      : '空闲';
-    return { ...d, busy, text, breakdown: (d.busy && d.breakdown) ? d.breakdown : (d.busy && d.breakdown === '' ? '' : (d.breakdown || sqSummary)), stateLabel };
+    const busy = !!d.busy;
+    const stateLabel = busy ? (d.stateLabel && d.stateLabel !== '空闲' ? d.stateLabel : '绘图中') : '空闲';
+    const text = busy ? (d.text && d.text !== '生图空闲' ? d.text : stateLabel) : '生图空闲';
+    return { ...d, busy, text, breakdown: busy ? (stateLabel || '') : '', stateLabel };
   }
 
   /** 刷新明细：划线队列直接读 DOM；主面板原生抽屉只在它自己在忙（qbarBusy）且没展开时短暂展开读取，绝不被划线任务误触发弹开。 */
   function refreshItems(draw, force = false) {
     if (disposed) return;
-    sqItems = readSqItems(doc);
     const host = doc.getElementById('bbi-app-host');
     const sr = host?.shadowRoot;
     const drawerOpen = !!sr?.querySelector('.bbi-qbar-drawer');
@@ -222,7 +194,7 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
     }, 170);
   }
 
-  const STATE_CN = { waiting: '排队中', spacing: '间隔等待', remote: '云端排队', busy: '限流重试', running: '绘制中' };
+  const STATE_CN = { waiting: '准备中', spacing: '间隔等待', remote: '等待出图', busy: '限流重试', running: '绘制中' };
 
   function renderList(draw) {
     const listEl = el.querySelector('[data-dw-list]');
@@ -231,14 +203,13 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
     const d = effDraw(draw);
     const rows = [];
     for (const j of (d?.phoneJobs || [])) rows.push({ label: j.label || '小手机生图任务', sub: (STATE_CN[j.state] || j.state || '排队中') + (j.attempt > 1 ? ` ${j.attempt}` : '') });
-    for (const it of sqItems) rows.push({ label: it.label, sub: it.active ? (it.sub || '进行中') : (it.stage === 'done' ? '已完成' : it.stage === 'error' ? '失败' : '') });
     for (const it of r3Items) rows.push(it);
     if (!rows.length) {
       subhead.textContent = d?.busy ? '状态明细' : '在途明细';
       if (d?.busy && d.breakdown) {
         listEl.innerHTML = d.breakdown.split(' · ').filter(Boolean).slice(0, 8).map(b => `<li class="dw-item"><span class="dw-i-label">${esc(b)}</span><span class="dw-i-sub">进行中</span></li>`).join('');
       } else {
-        listEl.innerHTML = `<li class="dw-empty">${d?.busy ? '任务正在推进，点「刷新明细」看在途列表' : '当前没有排队或绘制中的任务'}</li>`;
+        listEl.innerHTML = `<li class="dw-empty">${d?.busy ? '任务正在推进，点「刷新明细」看在途列表' : '当前没有进行中的生图任务'}</li>`;
       }
       return;
     }
@@ -251,7 +222,6 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
   function update(draw) {
     if (disposed) return;
     lastDraw = draw || lastDraw;
-    sqItems = readSqItems(doc);
     if (!open) return;
     const d = effDraw(lastDraw);
     el.dataset.theme = doc.querySelector('#sttts-float-pop')?.dataset.theme || el.dataset.theme || 'light';
@@ -260,7 +230,7 @@ export function createDrawFloat({ doc, openPhone, anchorRect }) {
     const sum = el.querySelector('[data-dw-summary]');
     if (badge) { badge.textContent = d.stateLabel || (d.busy ? '进行中' : '空闲'); badge.classList.toggle('on', !!d.busy); }
     if (hdot) hdot.classList.toggle('on', !!d.busy);
-    if (sum) sum.textContent = d.busy ? (d.breakdown || d.text || '生图进行中') : '生图空闲 · 没有排队的任务';
+    if (sum) sum.textContent = d.busy ? (d.breakdown || d.text || '生图进行中') : '生图空闲';
     const bar = el.querySelector('[data-dw-bar]');
     const barI = el.querySelector('[data-dw-bar-i]');
     if (bar && barI) {

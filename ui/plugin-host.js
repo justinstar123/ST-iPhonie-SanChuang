@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.73';
+import {APPS} from './apps.js?v=4.9.74';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.73');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.74');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.73').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.74').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -386,14 +386,11 @@ function hideHostWandEntry(top) {
   } catch { /* 忽略 */ }
 }
 
-/** 把柏宝绘自己的「划线生图」白色队列小窗隐藏（DOM 保留在页面里供小手机集成生图窗和三灯指示灯读取），同一份任务只出下面那个小手机的窗。 */
-function ensureSqMerged(sr) {
+/** 恢复三创自己的独立「划线生图」小悬浮窗：清掉 v4.9.72 合并时注入的隐藏样式，让划线小窗按原样独立弹出。 */
+function unmergeSqFloat(sr) {
   try {
-    if (!sr || sr.querySelector('style#st-iphonie-merge-sq')) return;
-    const st = (sr.ownerDocument || document).createElement('style');
-    st.id = 'st-iphonie-merge-sq';
-    st.textContent = '.bbi-sq-wrap{display:none!important}';
-    sr.append(st);
+    if (!sr) return;
+    sr.querySelector('style#st-iphonie-merge-sq')?.remove();
   } catch { /* 忽略 */ }
 }
 
@@ -409,7 +406,7 @@ function loadBaibai(ctx) {
     return !!(isR3Host(h) && h.shadowRoot && h.shadowRoot.querySelector('[data-v-app]') && h.shadowRoot.querySelector('.bbi-root'));
   };
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js?v=20270102b', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20270102d', import.meta.url).href;
     r3Loading = new Promise((resolve, reject) => {
       let importErr = null;
       // 注意：只看 #bbi-app-host 是否存在不够（官方同名脚本可能先建了空宿主）；R3 没接管就必须导入 R3 模块
@@ -422,7 +419,7 @@ function loadBaibai(ctx) {
       const started = Date.now();
       const tick = () => {
         try {
-          if (hostReady()) { hideHostWandEntry(top); ensureSqMerged(top.document.getElementById(R3_HOST)?.shadowRoot); resolve(); return; }
+          if (hostReady()) { hideHostWandEntry(top); unmergeSqFloat(top.document.getElementById(R3_HOST)?.shadowRoot); resolve(); return; }
         } catch { /* 忽略读取异常 */ }
         if (importErr) { reject(importErr); return; }
         if (Date.now() - started > 45000) { reject(Error('柏宝绘没能启动起来')); return; }
@@ -633,7 +630,7 @@ export function baibaiApp(ctx) {
     }
     h.dataset.bbiR3 = '1';
     try { h.shadowRoot?.querySelector('.bbi-root')?.parentElement?.setAttribute('data-st-bbi-main', '1'); } catch { /* 忽略 */ }
-    ensureSqMerged(h.shadowRoot);
+    unmergeSqFloat(h.shadowRoot);
     h.classList.add('in-phone');
     ensureGuard(h);
     makeHostVisible(h);

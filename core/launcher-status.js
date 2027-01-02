@@ -5,7 +5,7 @@
 //         · 探针：标题进探针 App；只显示正文生成状态，不留按键
 //         · 生图：标题进柏宝绘 App；下方「打开/收起生图小浮窗」按钮
 //         · 静音保活：标题打开小手机；下方 Silence Player 后台保活开关（与小手机内开关同一单例实时同步）
-import { createDrawFloat } from './draw-float.js?v=4.9.73';
+import { createDrawFloat } from './draw-float.js?v=4.9.74';
 import { silencePlayer } from './silence-player.js?v=20261229c';
 
 const SEQ_KEY = 'storyOracle_seq';
@@ -255,31 +255,21 @@ export function createLauncherStatus(floating, opts = {}) {
       if (m) progress = m[1].replace(/\s+/g, '');
     }
 
-    // 划线生图队列（.bbi-sq-wrap，已隐藏视觉显示但保留在 DOM 中）：把它的排队/tag生成中/画图中也算进生图忙碌
-    const sqItems = [];
+    // 划线生图队列（.bbi-sq-wrap 已恢复独立小窗显示）：这里只读忙碌阶段点亮三灯指示灯与徽标，不读划线原文、不塞排队明细
+    let sqActiveCount = 0, nTag = 0, nDraw = 0;
     try {
       for (const li of sr?.querySelectorAll('.bbi-sq-wrap .bbi-sq-item') || []) {
         const cm = String(li.className || '').match(/\bis-([a-z]+)\b/);
         const stage = cm ? cm[1] : '';
-        const label = (li.querySelector('.bbi-sq-label')?.textContent || li.textContent || '').replace(/\s+/g, ' ').trim();
-        const title = String(li.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
-        const active = ['queued', 'tagging', 'waiting', 'drawing'].includes(stage) || (!stage && !/已完成|失败/.test(label));
-        sqItems.push({ stage, label: label || '划线任务', title, active });
+        if (stage === 'done' || stage === 'error') continue;
+        if (!stage && /已完成|失败/.test(li.textContent || '')) continue;
+        sqActiveCount++;
+        if (stage === 'tagging') nTag++;
+        else if (stage === 'drawing') nDraw++;
       }
     } catch { /* 忽略 */ }
-    const sqActive = sqItems.filter(it => it.active);
-    const sqBusy = sqActive.length > 0;
-    let nTag = 0, nDraw = 0, nQueue = 0;
-    for (const it of sqActive) {
-      if (it.stage === 'tagging') nTag++;
-      else if (it.stage === 'drawing') nDraw++;
-      else nQueue++;
-    }
-    const sqBits = [];
-    if (nTag) sqBits.push(`${nTag} 张构思 tag`);
-    if (nDraw) sqBits.push(`${nDraw} 张画图中`);
-    if (nQueue) sqBits.push(`${nQueue} 张排队中`);
-    const sqBreak = sqBusy ? `划线生图 ${sqActive.length} 张（${sqBits.join(' · ') || '进行中'}）` : '';
+    const sqBusy = sqActiveCount > 0;
+    const sqStateLabel = !sqBusy ? '' : (nDraw ? '画图中' : (nTag ? '生成tag' : '准备中'));
 
     let phoneJobs = [];
     try { phoneJobs = (opts.backend?.()?.drawQueue?.list?.() || []).slice(0, 20); } catch { /* 忽略 */ }
@@ -287,19 +277,14 @@ export function createLauncherStatus(floating, opts = {}) {
     const r3Busy = qbarBusy || sqBusy;
     const busy = r3Busy || phoneCount > 0;
 
-    const segs = [];
-    if (qbarBusy) segs.push(qbarBreak ? `${qbarLabel || '柏宝绘生图中'} · ${qbarBreak}` : (qbarLabel || '柏宝绘出图中'));
-    if (sqBusy) segs.push(sqBreak);
-    if (phoneCount > 0) segs.push(`小手机生图中 · 队列 ${phoneCount} 张`);
-    const text = busy ? segs.join(' · ') : '生图空闲';
-    const breakdown = segs.join(' · ');
     let stateLabel = '空闲';
-    if (busy) {
-      if (qbarBusy) stateLabel = qbarLabel || '绘图中';
-      else if (sqBusy) stateLabel = nDraw ? '画图中' : (nTag ? '生成tag' : '排队中');
-      else stateLabel = '手机生图';
-    }
-    return { busy, text, stateLabel, breakdown, progress, hasTrigger: !!trig, r3Busy, qbarBusy, sqBusy, sqCount: sqActive.length, sqItems, phoneCount, phoneJobs };
+    if (qbarBusy) stateLabel = (/排队/.test(qbarLabel) || !qbarLabel) ? '绘图中' : qbarLabel;
+    else if (sqBusy) stateLabel = sqStateLabel;
+    else if (phoneCount > 0) stateLabel = '手机生图';
+
+    const text = busy ? stateLabel : '生图空闲';
+    const breakdown = busy ? stateLabel : '';
+    return { busy, text, stateLabel, breakdown, progress, hasTrigger: !!trig, r3Busy, qbarBusy, sqBusy, sqCount: sqActiveCount, phoneCount, phoneJobs };
   }
 
   let lastCardSig = '', lastPosKey = '';
