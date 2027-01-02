@@ -40,6 +40,7 @@ export const GARAGE_BRAND_GROUPS = Object.freeze([
   {name: '大众主流', brands: ['丰田', '大众', '本田', '日产', '别克', '福特', '比亚迪', '吉利', '长安', '哈弗', '坦克', '欧拉', '五菱']},
   {name: '两轮电动车', brands: ['九号', '小牛', '五羊-本田', '雅迪', '爱玛', '台铃', '绿源']},
 ]);
+export const GARAGE_BRANDS = Object.freeze(GARAGE_BRAND_GROUPS.flatMap(g => g.brands));
 
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const isTwo = p => p === 'ebike' || p === 'emoto';
@@ -394,7 +395,7 @@ export function garageDriveText(drives, user = '我', nameOf = null) {
 export function garagePhotoOf(car, idx = 1) {
   const id = String(car?.id || '').replace(/^cat:/, '');
   if (!car?.catalog || !/^[a-z0-9-]+$/i.test(id)) return '';
-  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.72`;
+  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.73`;
 }
 
 /** 干净的矢量车型侧影卡（照片缺失时兜底，零联网、不裂图，蓝色系为主，不用橙黄）。 */

@@ -2,8 +2,8 @@
 // 桌面只有「衣柜」一个图标，进去后顶部左侧切「角色衣柜 / 衣柜库」，右上角「购物」进购物页。
 // 两/三个页面还是各自独立渲染的老模块（wardrobe.js / inspiration.js），这里只负责摆放和切换，互不干扰。
 import {createView} from './common.js';
-import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.72';
-import {inspirationApp as storePane} from './inspiration.js?v=4.9.72';
+import {wardrobeApp as wardrobePane} from './wardrobe.js?v=4.9.73';
+import {inspirationApp as storePane} from './inspiration.js?v=4.9.73';
 
 function mergedApp(ctx, startTab = 'wardrobe') {
   const view = createView(ctx, 'wardrobe');

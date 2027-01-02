@@ -5,7 +5,7 @@
 //         · 探针：标题进探针 App；只显示正文生成状态，不留按键
 //         · 生图：标题进柏宝绘 App；下方「打开/收起生图小浮窗」按钮
 //         · 静音保活：标题打开小手机；下方 Silence Player 后台保活开关（与小手机内开关同一单例实时同步）
-import { createDrawFloat } from './draw-float.js?v=4.9.72';
+import { createDrawFloat } from './draw-float.js?v=4.9.73';
 import { silencePlayer } from './silence-player.js?v=20261229c';
 
 const SEQ_KEY = 'storyOracle_seq';
