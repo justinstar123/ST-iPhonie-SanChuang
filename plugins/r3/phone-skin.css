@@ -4,7 +4,8 @@
  */
 
 /* 宿主元素 display:contents，把里面那层容器撑满 App 页（挂到 App 页上，绝对定位铺满它） */
-:host(.in-phone) > div {
+/* 只铺「主挂载容器」（带 data-st-bbi-main 标记）；预览/弹窗残留的其它直属 div 绝不撑满全屏挡点击 */
+:host(.in-phone) > div[data-st-bbi-main] {
   position: absolute;
   top: 0;
   right: 0;
@@ -13,6 +14,15 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+:host(.in-phone) > div:not([data-st-bbi-main]) {
+  position: static !important;
+  display: contents !important;
+}
+
+/* App 内若打开模态弹窗（确认框等），给它看得见的底色，绝不出现看不见的透明玻璃板 */
+:host(.in-phone) .bbi-modal-mask {
+  background: rgba(0, 0, 0, 0.34) !important;
 }
 
 /* 颜色令牌 → 小手机主题（从小手机页面的 :root 变量继承进来） */

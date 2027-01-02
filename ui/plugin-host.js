@@ -7,7 +7,7 @@
 //   · 酒馆的扩展列表里不用再单独装同一份（避免两套一起跑）。
 import {createView, esc} from './common.js';
 import {glyph} from './icons.js';
-import {APPS} from './apps.js?v=4.9.69';
+import {APPS} from './apps.js?v=4.9.70';
 
 const TOP = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch { return null; } };
 
@@ -128,9 +128,9 @@ let gagaLoading = null;
 /** 把小手机里的嘎嘎人设生成器启动起来（它的 index.js 自己会 init；等它的面板建出来）。 */
 export async function loadGagaPlugin(ctx) {
   installPluginShims(ctx);
-  ensureStyle('../plugins/gaga/style.css?v=4.9.69');
+  ensureStyle('../plugins/gaga/style.css?v=4.9.70');
   if (!gagaLoading) {
-    gagaLoading = import('../plugins/gaga/index.js?v=4.9.69').catch(error => { gagaLoading = null; throw error; });
+    gagaLoading = import('../plugins/gaga/index.js?v=4.9.70').catch(error => { gagaLoading = null; throw error; });
   }
   await gagaLoading;
   const doc = ctx.doc;
@@ -392,15 +392,17 @@ function loadBaibai(ctx) {
   if (!top) return Promise.reject(Error('现在不是从酒馆里打开的小手机，柏宝绘要跟酒馆聊天一起用'));
   // 以「影子树里 Vue 已挂载（出现 [data-v-app]）」为就绪标准：模块顶层可能还在等文件仓等慢请求，
   // 不傻等 import() 的 Promise（否则面板明明能开，却要陪着慢请求卡在「正在启动…」几分钟）。
+  const isR3Host = (h) => !!h && h.dataset?.bbiR3 === '1' && typeof top.__stBbiClosePanel === 'function';
   const hostReady = () => {
     const h = top.document.getElementById(R3_HOST);
-    return !!(h?.shadowRoot && h.shadowRoot.querySelector('[data-v-app]'));
+    return !!(isR3Host(h) && h.shadowRoot && h.shadowRoot.querySelector('[data-v-app]') && h.shadowRoot.querySelector('.bbi-root'));
   };
   if (!r3Loading) {
-    const url = new URL('../plugins/r3/index.js?v=20270102a', import.meta.url).href;
+    const url = new URL('../plugins/r3/index.js?v=20270102b', import.meta.url).href;
     r3Loading = new Promise((resolve, reject) => {
       let importErr = null;
-      if (!top.document.getElementById(R3_HOST)) {
+      // 注意：只看 #bbi-app-host 是否存在不够（官方同名脚本可能先建了空宿主）；R3 没接管就必须导入 R3 模块
+      if (!isR3Host(top.document.getElementById(R3_HOST)) || typeof top.__stBbiOpenPanel !== 'function') {
         try {
           const p = top.eval(`import(${JSON.stringify(url)})`);
           if (p && typeof p.catch === 'function') p.catch(e => { importErr = e || Error('柏宝绘脚本加载失败'); });
@@ -475,6 +477,8 @@ export function baibaiApp(ctx) {
 
   /** 关闭主面板：只调柏宝绘自己的关闭函数（gt.open=false），不手动改浮层样式、不乱点按钮。 */
   function closePanel() {
+    // 先收掉划线预览（包括点 × 变成「最小化」但没销毁的残留实例与小气泡），避免它的容器跟着搬进小手机挡点击
+    try { TOP()?.__stBbiCloseSelectionPreview?.(); } catch { /* 忽略 */ }
     // 离开 App 时若大图查看器（Lightbox）还开着，先点它自己的关闭钮干净卸载，避免随宿主搬回酒馆后残留遮挡
     try { hostEl()?.shadowRoot?.querySelector('.bbi-lightbox .bbi-lb-btn[title="关闭 (Esc)"]')?.click(); } catch { /* 忽略 */ }
     try { TOP()?.__stBbiClosePanel?.(); } catch { /* 忽略 */ }
@@ -482,18 +486,25 @@ export function baibaiApp(ctx) {
   }
 
   /** 把小手机皮肤样式内联进影子树（不用抽签换文档后可能失效的 <link>）。 */
+  const SKIN_VER = '20270102a';
   async function ensureSkin(h) {
     const sr = h?.shadowRoot;
-    if (!sr || sr.querySelector('style[data-st-iphone-skin], link[data-st-iphone-skin]')) return;
-    const href = new URL('../plugins/r3/phone-skin.css?v=20261225c', location.href).href;
+    if (!sr) return;
+    const cur = sr.querySelector('style[data-st-iphone-skin]');
+    if (cur && cur.dataset.skinVer === SKIN_VER && cur.textContent) return;
+    const href = new URL(`../plugins/r3/phone-skin.css?v=${SKIN_VER}`, location.href).href;
     try {
       const text = await r3CssText(href);
       if (!h.isConnected || h.shadowRoot !== sr) return;
-      if (sr.querySelector('style[data-st-iphone-skin], link[data-st-iphone-skin]')) return;
-      const style = doc.createElement('style');
-      style.dataset.stIphoneSkin = '';
+      let style = sr.querySelector('style[data-st-iphone-skin]');
+      if (!style) {
+        style = doc.createElement('style');
+        style.dataset.stIphoneSkin = '';
+        sr.append(style);
+      }
       style.textContent = text;
-      sr.append(style);
+      style.dataset.skinVer = SKIN_VER;
+      sr.querySelectorAll('link[data-st-iphone-skin]').forEach(l => l.remove());
     } catch {
       if (h.isConnected && h.shadowRoot === sr && !sr.querySelector('link[data-st-iphone-skin]')) {
         const link = doc.createElement('link');
@@ -575,6 +586,13 @@ export function baibaiApp(ctx) {
 
   /** 点一下酒馆的柏宝绘入口（对应它内部的 cu()：幂等地设置 gt.open=true，重复点不会关）。 */
   function triggerOpenMenu() {
+    try {
+      if (typeof TOP()?.__stBbiOpenPanel === 'function') {
+        lastMenuClick = Date.now();
+        TOP().__stBbiOpenPanel();
+        return true;
+      }
+    } catch { /* 忽略 */ }
     const menu = topDoc()?.getElementById('bbi-menu-item');
     if (!menu) return false;
     lastMenuClick = Date.now();
@@ -594,12 +612,16 @@ export function baibaiApp(ctx) {
 
     const m = mount();
     if (!m) return;
+    // 搬进 App 前先把残留的划线预览（含最小化未销毁的容器）彻底卸载，杜绝空容器盖在 App 上挡点击
+    try { TOP()?.__stBbiCloseSelectionPreview?.(); } catch { /* 忽略 */ }
     if (!m.contains(h)) {
       m.replaceChildren();
       m.append(h);                  // 从酒馆页面「借」过来（同源，直接搬）
     } else {
       for (const el of [...m.children]) if (el !== h) el.remove();
     }
+    h.dataset.bbiR3 = '1';
+    try { h.shadowRoot?.querySelector('.bbi-root')?.parentElement?.setAttribute('data-st-bbi-main', '1'); } catch { /* 忽略 */ }
     h.classList.add('in-phone');
     ensureGuard(h);
     makeHostVisible(h);

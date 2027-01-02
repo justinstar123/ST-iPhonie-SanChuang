@@ -8,7 +8,7 @@ import {
   GARAGE_POWER, GARAGE_BODY, GARAGE_PRICE, GARAGE_CATALOG, GARAGE_LIMITS,
   garageIsNewEnergy, garagePowerName, garageFindCatalog, garageMatches,
   garageConditionOf, garageCarArt, priceRange,
-} from '../core/garage.js?v=4.9.69';
+} from '../core/garage.js?v=4.9.70';
 
 const PAGE_SIZE = 48;
 
