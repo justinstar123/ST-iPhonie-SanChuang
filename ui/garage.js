@@ -211,17 +211,12 @@ export function garageApp(ctx) {
         <div class="gd-detail-head">
           <h2>${esc(c.name)}</h2>
           <p>${esc([c.brand, c.body, garagePowerName(c.power)].filter(Boolean).join(' · '))}</p>
-          <div class="gd-detail-price"><span>参考指导价</span><strong>${esc(c.price || priceRange(c.priceMin, c.priceMax))}</strong></div>
+          <div class="gd-detail-price"><span>参考总价</span><strong>${esc(c.price || priceRange(c.priceMin, c.priceMax))}</strong></div>
           ${c.summary ? `<p class="gd-detail-summary">${esc(c.summary)}</p>` : ''}
         </div>
         <section class="gd-sec">
-          <h3>价格与落地价</h3>
-          ${kv('指导价', c.price || priceRange(c.priceMin, c.priceMax))}
-          ${kv('落地价估算', cond.landing)}
-          ${kv('首付参考', cond.down)}
-          ${kv('分期月供', cond.monthly)}
-          ${kv('购置税', cond.tax)}
-          <p class="gd-sec-note">以上为参考估算，实际成交价、保险和金融方案以当地门店为准。</p>
+          <h3>车辆参数</h3>
+          ${specs ? `<ul class="gd-specs">${specs}</ul>` : '<p class="gd-sec-note">这款车暂无预设参数，可在自定义补充里填写。</p>'}
         </section>
         <section class="gd-sec">
           <h3>买车条件</h3>
@@ -231,11 +226,7 @@ export function garageApp(ctx) {
           ${kv('限行提示', cond.limit)}
           ${kv('特别提醒', cond.extra)}
         </section>
-        <section class="gd-sec">
-          <h3>车辆参数</h3>
-          ${specs ? `<ul class="gd-specs">${specs}</ul>` : '<p class="gd-sec-note">这款车暂无预设参数，可在自定义补充里填写。</p>'}
-        </section>
-        <p class="gd-sec-note">${garageIsNewEnergy(c) ? '新能源政策依据：2026~2027 年购置税减半征收，每辆乘用车减税上限 1.5 万元。' : '政策以上牌地交管与税务部门最新规定为准。'}</p>
+        <p class="gd-sec-note">参考总价与参数以品牌官方和当地门店为准；上牌、限行以当地交管部门规定为准。</p>
       </div>
       <div class="gd-cta">
         <button type="button" class="gd-cta-sub" data-act="drive-car" data-id="${esc(c.id)}">${icon('car')}给角色开</button>
