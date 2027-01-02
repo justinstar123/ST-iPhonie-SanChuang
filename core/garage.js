@@ -392,10 +392,12 @@ export function garageDriveText(drives, user = '我', nameOf = null) {
 }
 
 /** 真实车型照片（本地静态图，随扩展发版，零联网）；没有照片时用矢量侧影兜底。 */
+const CAR_IMG_BASE = new URL('../ui/car-img/', import.meta.url).href;
+
 export function garagePhotoOf(car, idx = 1) {
   const id = String(car?.id || '').replace(/^cat:/, '');
   if (!car?.catalog || !/^[a-z0-9-]+$/i.test(id)) return '';
-  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.73`;
+  return `${CAR_IMG_BASE}${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.76`;
 }
 
 /** 干净的矢量车型侧影卡（照片缺失时兜底，零联网、不裂图，蓝色系为主，不用橙黄）。 */

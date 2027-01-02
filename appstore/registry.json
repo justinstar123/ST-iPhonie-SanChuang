@@ -1,11 +1,20 @@
 {
   "schema": 1,
-  "version": "4.9.75",
-  "released": "2027-01-02",
+  "version": "4.9.76",
+  "released": "2027-01-03",
   "repo": "justinstar123/ST-iPhonie-SanChuang",
   "branch": "main",
   "extension": "ST-iPhonie-SanChuang",
   "releases": [
+    {
+      "version": "4.9.76",
+      "date": "2027-01-03",
+      "title": "修复车库车型照片不显示（图片路径找错文件夹）",
+      "notes": [
+        "修复车库卡片和详情照片加载成 404 的问题：图片地址改为按扩展自身位置生成，确保从酒馆首页也能正确找到 ui/car-img 里的 312 张实拍图。",
+        "真实照片、左侧品牌栏、筛选收起展开全部正常显示。"
+      ]
+    },
     {
       "version": "4.9.75",
       "date": "2027-01-02",
