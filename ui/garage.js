@@ -1,27 +1,30 @@
-// 车库 App（v4.9.69）：参考衣柜/服装店合并模式，顶部切「车型库 / 我的车库」。
-// 车型库内置 159 款精选车型（经济热销 / 豪华 / 超跑超豪华 / 18 款颜值两轮 / 13 款概念车），含指导价、落地价估算、
-// 买车条件、主要参数；纯本地零联网。看中哪辆收进我的车库、给角色开、并把车写进下一条正文。
+// 车库 App（v4.9.71）：顶部切「车型库 / 我的车库」，左侧按品牌豪华度排侧边栏，
+// 顶部筛选可收起展开，车型卡片与详情配真实照片（本地静态图，缺图自动回退矢量侧影）。
 import {createView, esc} from './common.js';
 import {icon} from './icons.js';
 import {ownerKey} from '../core/wardrobe.js';
 import {
   GARAGE_POWER, GARAGE_BODY, GARAGE_PRICE, GARAGE_CATALOG, GARAGE_LIMITS,
+  GARAGE_BRAND_GROUPS, GARAGE_BRANDS,
   garageIsNewEnergy, garagePowerName, garageFindCatalog, garageMatches,
-  garageConditionOf, garageCarArt, priceRange,
-} from '../core/garage.js?v=4.9.70';
+  garageConditionOf, garageCarArt, garagePhotoOf, priceRange,
+} from '../core/garage.js?v=4.9.71';
+import {GARAGE_PHOTO_MAP} from '../core/garage-photos.js?v=4.9.71';
 
 const PAGE_SIZE = 48;
+const photoCount = c => GARAGE_PHOTO_MAP?.[String(c?.id || '').replace(/^cat:/, '')] || 0;
+const brandOf = c => c.brand || '其他';
 
 export function garageApp(ctx) {
   const v = createView(ctx, 'garage');
   v.root.classList.add('gd-shell');
   const api = ctx.api || {};
-  const win = ctx.win || window;
   let disposed = false;
 
   let tab = 'catalog';           // 'catalog' 车型库 | 'mine' 我的车库
-  let selPower = 'all', selBody = 'all', selBucket = 'all', query = '', limit = PAGE_SIZE;
-  let openCarId = '', owner = 'me';
+  let selBrand = 'all', selPower = 'all', selBody = 'all', selBucket = 'all', query = '', limit = PAGE_SIZE;
+  let filtersOpen = false;       // 默认收起，省地方；点「筛选」展开
+  let openCarId = '', detailSlide = 0, owner = 'me';
   let myCars = [], drives = [], loaded = false, loadErr = '';
   let fabDlg = null;
 
@@ -35,6 +38,11 @@ export function garageApp(ctx) {
   const findCar = id => allCars().find(c => c.id === id) || null;
   const isOwned = id => myCars.some(c => c.id === id);
   const currentDrive = () => drives.find(d => d.owner === owner) || null;
+  const basePool = () => {
+    const list = allCars();
+    return tab === 'mine' ? list.filter(c => myCars.some(m => m.id === c.id)) : list;
+  };
+  const filterOpts = () => ({brand: selBrand, power: selPower, body: selBody, bucket: selBucket, query});
 
   async function load() {
     try {
@@ -69,22 +77,15 @@ export function garageApp(ctx) {
   const whoName = key => key === 'me' ? (owners()[0]?.name || '我') : String(key || '').replace(/^role:/, '');
 
   function filtered() {
-    const list = allCars();
-    const apply = (c, o) => garageMatches(c, o);
-    const base = tab === 'mine'
-      ? list.filter(c => myCars.some(m => m.id === c.id))
-      : list;
-    return base.filter(c => apply(c, {power: selPower, body: selBody, bucket: selBucket, query}));
+    return basePool().filter(c => garageMatches(c, filterOpts()));
   }
-  const tierCount = (kind, val) => {
-    const list = allCars().filter(c => tab === 'mine' ? isOwned(c.id) : true);
-    return list.filter(c => garageMatches(c, {
-      power: kind === 'power' ? val : selPower,
-      body: kind === 'body' ? val : selBody,
-      bucket: kind === 'bucket' ? val : selBucket,
-      query,
-    })).length;
-  };
+  const tierCount = (kind, val) => basePool().filter(c => garageMatches(c, {
+    brand: selBrand,
+    power: kind === 'power' ? val : selPower,
+    body: kind === 'body' ? val : selBody,
+    bucket: kind === 'bucket' ? val : selBucket,
+    query,
+  })).length;
 
   // ---------- HTML 片段 ----------
   function tabsHtml() {
@@ -94,10 +95,57 @@ export function garageApp(ctx) {
     </div>`;
   }
 
+  /** 左侧品牌栏：按豪华程度从高到低，越豪华越靠上；分组小标题沿用衣柜侧栏样式。 */
+  function brandRailHtml() {
+    const pool = basePool();
+    const counts = new Map();
+    for (const c of pool) {
+      const b = brandOf(c);
+      counts.set(b, (counts.get(b) || 0) + 1);
+    }
+    const known = new Set(GARAGE_BRANDS);
+    const extras = [...counts.keys()].filter(b => !known.has(b)).sort();
+    const allCount = pool.filter(c => garageMatches(c, {
+      power: selPower, body: selBody, bucket: selBucket, query,
+    })).length;
+    const groups = [
+      {name: '', brands: ['all']},
+      ...GARAGE_BRAND_GROUPS.map(g => ({name: g.name, brands: g.brands.filter(b => counts.has(b))})),
+      ...(extras.length ? [{name: '自定义品牌', brands: extras}] : []),
+    ];
+    return groups.map(g => {
+      const btns = g.brands.map(b => {
+        const n = b === 'all' ? allCount : (counts.get(b) || 0);
+        return `<button type="button" class="gd-cat-btn" data-act="brand" data-brand="${esc(b)}" aria-pressed="${selBrand === b}">
+          <span class="gd-cat-name">${esc(b === 'all' ? '全部品牌' : b)}</span><span class="gd-cat-count">${n}</span></button>`;
+      }).join('');
+      return (g.name ? `<div class="gd-cat-group-label">${esc(g.name)}</div>` : '') + btns;
+    }).join('');
+  }
+
   function tierRow(kind, label, options, active) {
     const chips = options.map(o => `<button type="button" class="gd-chip" data-act="tier" data-kind="${kind}" data-val="${esc(o.id)}" aria-pressed="${active === o.id}">
       ${esc(o.name)}<span class="gd-chip-num">${tierCount(kind, o.id)}</span></button>`).join('');
     return `<div class="gd-tier-row"><span class="gd-tier-label">${label}</span><div class="gd-tier-scroll" data-tier-scroll="${kind}">${chips}</div></div>`;
+  }
+
+  function filterSummary() {
+    const parts = [];
+    if (selBrand !== 'all') parts.push(selBrand);
+    if (selPower !== 'all') parts.push(garagePowerName(selPower));
+    if (selBody !== 'all') parts.push(selBody);
+    if (selBucket !== 'all') parts.push((GARAGE_PRICE.find(x => x.id === selBucket) || {}).name || selBucket);
+    return parts.length ? parts.join(' · ') : '全部条件';
+  }
+
+  function filterBarHtml() {
+    const active = selBrand !== 'all' || selPower !== 'all' || selBody !== 'all' || selBucket !== 'all';
+    return `<div class="gd-filter-bar">
+      <button type="button" class="gd-filter-toggle" data-act="toggle-filters" aria-expanded="${filtersOpen}">
+        ${icon('sliders')}<span class="gd-filter-ttl">筛选</span><span class="gd-filter-summary">${esc(filterSummary())}</span><span class="gd-filter-arrow">${filtersOpen ? '▴' : '▾'}</span>
+      </button>
+      ${active ? '<button type="button" class="gd-filter-reset" data-act="reset-filter">重置</button>' : ''}
+    </div>`;
   }
 
   function peopleHtml() {
@@ -116,9 +164,11 @@ export function garageApp(ctx) {
 
   function cardHtml(c) {
     const owned = isOwned(c.id);
+    const n = photoCount(c);
+    const pic = n ? `<img class="gd-photo" src="${esc(garagePhotoOf(c))}" data-car-photo="${esc(c.id)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${esc(c.name)}">` : '';
     return `<div class="gd-card">
       <button type="button" class="gd-card-main" data-act="open-car" data-id="${esc(c.id)}" aria-label="查看 ${esc(c.name)}">
-        <span class="gd-art">${garageCarArt(c)}</span>
+        <span class="gd-art${pic ? ' has-photo' : ''}">${pic}${garageCarArt(c)}</span>
         <span class="gd-card-name">${esc(c.name)}</span>
         <span class="gd-card-price">${esc(c.price || priceRange(c.priceMin, c.priceMax))}</span>
         <span class="gd-card-sub">${esc(c.brand || garagePowerName(c.power))} · ${esc(garagePowerName(c.power))}${owned ? ' · 已入车库' : ''}</span>
@@ -143,6 +193,13 @@ export function garageApp(ctx) {
     const cond = garageConditionOf(c), owned = isOwned(c.id);
     const kv = (k, val) => val ? `<div class="gd-kv"><span>${esc(k)}</span><strong>${esc(val)}</strong></div>` : '';
     const specs = (c.specs || []).map(s => `<li>${esc(s)}</li>`).join('');
+    const n = photoCount(c);
+    const hero = n
+      ? `<div class="gd-detail-hero gd-detail-photo">
+           <img src="${esc(garagePhotoOf(c, detailSlide + 1))}" data-car-photo="${esc(c.id)}" alt="${esc(c.name)}">
+           ${n > 1 ? `<button type="button" class="gd-detail-arrow left" data-act="prev-slide" aria-label="上一张照片">‹</button><button type="button" class="gd-detail-arrow right" data-act="next-slide" aria-label="下一张照片">›</button><span class="gd-detail-idx">${detailSlide + 1}/${n}</span>` : ''}
+         </div>`
+      : `<div class="gd-detail-hero">${garageCarArt(c, {large: true})}</div>`;
     return `<div class="gd-detail">
       <div class="gd-detail-top">
         <button type="button" class="gd-back-btn" data-act="back">‹ 车库</button>
@@ -150,7 +207,7 @@ export function garageApp(ctx) {
         <span class="gd-detail-tag">${esc(garagePowerName(c.power))}</span>
       </div>
       <div class="gd-detail-scroll" data-keep-scroll="gd-detail-scroll">
-        <div class="gd-detail-hero">${garageCarArt(c, {large: true})}</div>
+        ${hero}
         <div class="gd-detail-head">
           <h2>${esc(c.name)}</h2>
           <p>${esc([c.brand, c.body, garagePowerName(c.power)].filter(Boolean).join(' · '))}</p>
@@ -201,6 +258,7 @@ export function garageApp(ctx) {
         ${tabsHtml()}
       </div>
       <div class="gd-body">
+        <aside class="gd-cats" data-keep-scroll="gd-cats" aria-label="按品牌筛选">${brandRailHtml()}</aside>
         <section class="gd-main">
           ${tab === 'mine' ? peopleHtml() : ''}
           <div class="gd-toolbar">
@@ -209,7 +267,8 @@ export function garageApp(ctx) {
               ${query ? `<button type="button" data-act="clear-search" aria-label="清空搜索">${icon('close')}</button>` : ''}
             </form>
           </div>
-          <div class="gd-tier-panel" data-tier-panel="1">
+          ${filterBarHtml()}
+          <div class="gd-tier-panel" data-tier-panel="1"${filtersOpen ? '' : ' hidden'}>
             ${tierRow('power', '能源', GARAGE_POWER, selPower)}
             ${tierRow('body', '车体', GARAGE_BODY, selBody)}
             ${tierRow('bucket', '价位', GARAGE_PRICE, selBucket)}
@@ -236,6 +295,32 @@ export function garageApp(ctx) {
       const sc = root.querySelector('[data-tier-scroll="power"]');
       if (sc) sc.scrollLeft = 0;
     });
+  }
+
+  /** 搜索词变化时只刷新列表与计数，保留侧栏、筛选行的滚动位置。 */
+  function refreshCounts() {
+    const slot = v.root.querySelector('[data-grid-slot]');
+    if (slot) slot.innerHTML = listHtml();
+    const meta = v.root.querySelector('.gd-list-meta span');
+    if (meta) meta.textContent = `${filtered().length} 款`;
+    const rail = v.root.querySelector('[data-keep-scroll="gd-cats"]');
+    const railLeft = rail?.scrollLeft || 0;
+    if (rail) rail.innerHTML = brandRailHtml();
+    if (rail) rail.scrollLeft = railLeft;
+    const panel = v.root.querySelector('[data-tier-panel]');
+    if (panel) {
+      const sl = {};
+      for (const s of panel.querySelectorAll('[data-tier-scroll]')) sl[s.dataset.tierScroll] = s.scrollLeft;
+      panel.innerHTML = ['power', 'body', 'bucket'].map((k, i) => tierRow(k, ['能源', '车体', '价位'][i], [GARAGE_POWER, GARAGE_BODY, GARAGE_PRICE][i], [selPower, selBody, selBucket][i])).join('');
+      for (const s of panel.querySelectorAll('[data-tier-scroll]')) s.scrollLeft = sl[s.dataset.tierScroll] || 0;
+    }
+    const bar = v.root.querySelector('[data-act="toggle-filters"] .gd-filter-summary');
+    if (bar) bar.textContent = filterSummary();
+    const reset = v.root.querySelector('[data-act="reset-filter"]');
+    const active = selBrand !== 'all' || selPower !== 'all' || selBody !== 'all' || selBucket !== 'all';
+    if (reset && !active) reset.remove();
+    const clear = v.root.querySelector('[data-act="clear-search"]');
+    if (clear) clear.hidden = !query;
   }
 
   // ---------- 交互弹层 ----------
@@ -347,8 +432,8 @@ export function garageApp(ctx) {
   function openMenu() {
     const d = ctx.dialog('车库说明', `<div class="gd-sheet">
       <p class="gd-sheet-hint">车型库内置 159 款精选车型：经济热销款、豪华主力、当代超跑与超豪华、18 款高颜值两轮电动车、13 款概念车，价格和买车条件都是参考估算，实际以当地门店和交管部门为准。</p>
-      <p class="gd-sheet-hint">看中的车点「收进我的车库」，再点「给角色开」，下一次聊天正文就会带上这辆车。目录里没有的款式点右上角「添车」自己补录。</p>
-      <p class="gd-sheet-hint">全部数据只存在本机，不联网抓网站，不会把酒馆服务器拖卡。</p>
+      <p class="gd-sheet-hint">左边品牌栏按豪华程度从高到低排，越豪华越靠上；顶部「筛选」可收起展开，省地方。看中的车点「收进我的车库」，再点「给角色开」，下一次聊天正文就会带上这辆车。</p>
+      <p class="gd-sheet-hint">车型照片与数据都随扩展存在本机，不联网抓网站，不会把酒馆服务器拖卡。</p>
       <div class="gd-sheet-acts"><button type="button" class="gd-btn-primary" data-gd="close">知道了</button></div>
     </div>`, {over: true});
     d.body.addEventListener('click', e => { if (e.target.closest('[data-gd="close"]')) d.close(); });
@@ -360,20 +445,26 @@ export function garageApp(ctx) {
   });
   v.on('input', '[data-gd-input]', el => {
     query = el.value || ''; limit = PAGE_SIZE;
-    const slot = v.root.querySelector('[data-grid-slot]');
-    if (slot) slot.innerHTML = listHtml();
-    const meta = v.root.querySelector('.gd-list-meta span');
-    if (meta) meta.textContent = `${filtered().length} 款`;
-    const panel = v.root.querySelector('[data-tier-panel]');
-    if (panel) {
-      const sl = {};
-      for (const s of panel.querySelectorAll('[data-tier-scroll]')) sl[s.dataset.tierScroll] = s.scrollLeft;
-      panel.innerHTML = ['power', 'body', 'bucket'].map((k, i) => tierRow(k, ['能源', '车体', '价位'][i], [GARAGE_POWER, GARAGE_BODY, GARAGE_PRICE][i], [selPower, selBody, selBucket][i])).join('');
-      for (const s of panel.querySelectorAll('[data-tier-scroll]')) s.scrollLeft = sl[s.dataset.tierScroll] || 0;
-    }
-    const clear = v.root.querySelector('[data-act="clear-search"]');
-    if (clear) clear.hidden = !query;
+    refreshCounts();
   });
+
+  // 照片加载失败时自动回退到矢量侧影，绝不出现裂图
+  v.root.addEventListener('error', e => {
+    const im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.dataset?.carPhoto || im.dataset.photoFallback) return;
+    im.dataset.photoFallback = '1';
+    const c = findCar(im.dataset.carPhoto);
+    const wrap = im.closest('.gd-art, .gd-detail-photo');
+    if (!wrap || !c) return;
+    if (wrap.classList.contains('gd-detail-photo')) {
+      wrap.classList.remove('gd-detail-photo');
+      wrap.classList.add('gd-detail-hero');
+      wrap.innerHTML = garageCarArt(c, {large: true});
+    } else {
+      wrap.classList.remove('has-photo');
+      im.remove();
+    }
+  }, true);
 
   v.root.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-act]');
@@ -381,6 +472,16 @@ export function garageApp(ctx) {
     const act = btn.dataset.act, id = btn.dataset.id;
     if (act === 'tab') { tab = btn.dataset.tab === 'mine' ? 'mine' : 'catalog'; openCarId = ''; limit = PAGE_SIZE; render(); return; }
     if (act === 'owner') { owner = btn.dataset.owner; render(); openDriveSheet(); return; }
+    if (act === 'brand') { selBrand = btn.dataset.brand || 'all'; limit = PAGE_SIZE; render(); return; }
+    if (act === 'toggle-filters') {
+      filtersOpen = !filtersOpen;
+      const panel = v.root.querySelector('[data-tier-panel]');
+      if (panel) panel.hidden = !filtersOpen;
+      btn.setAttribute('aria-expanded', String(filtersOpen));
+      const arrow = btn.querySelector('.gd-filter-arrow');
+      if (arrow) arrow.textContent = filtersOpen ? '▴' : '▾';
+      return;
+    }
     if (act === 'tier') {
       const kind = btn.dataset.kind, val = btn.dataset.val || 'all';
       if (kind === 'power') selPower = val; else if (kind === 'body') selBody = val; else if (kind === 'bucket') selBucket = val;
@@ -389,10 +490,20 @@ export function garageApp(ctx) {
       if (sc) sc.scrollLeft = btn.offsetLeft - 12;
       return;
     }
-    if (act === 'open-car') { openCarId = id; render(); return; }
+    if (act === 'open-car') { openCarId = id; detailSlide = 0; render(); return; }
     if (act === 'back') { openCarId = ''; render(); return; }
+    if (act === 'prev-slide' || act === 'next-slide') {
+      const c = findCar(openCarId), n = photoCount(c);
+      if (!n) return;
+      detailSlide = (detailSlide + (act === 'next-slide' ? 1 : -1) + n) % n;
+      const im = v.root.querySelector('.gd-detail-photo > img');
+      if (im) { im.src = garagePhotoOf(c, detailSlide + 1); delete im.dataset.photoFallback; }
+      const badge = v.root.querySelector('.gd-detail-idx');
+      if (badge) badge.textContent = `${detailSlide + 1}/${n}`;
+      return;
+    }
     if (act === 'load-more') { limit += PAGE_SIZE; const slot = v.root.querySelector('[data-grid-slot]'); if (slot) slot.innerHTML = listHtml(); return; }
-    if (act === 'reset-filter') { selPower = selBody = selBucket = 'all'; query = ''; limit = PAGE_SIZE; render(); return; }
+    if (act === 'reset-filter') { selBrand = selPower = selBody = selBucket = 'all'; query = ''; limit = PAGE_SIZE; render(); return; }
     if (act === 'clear-search') { query = ''; limit = PAGE_SIZE; render(); return; }
     if (act === 'reload') { load(); return; }
     if (act === 'menu') { openMenu(); return; }

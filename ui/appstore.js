@@ -6,7 +6,7 @@
 //   · 还有：二创本体版本检查与一键更新、改造 Skill 文档与草稿。
 import {createView, esc, heading, copyText} from './common.js';
 import {icon, glyph} from './icons.js';
-import {APPS, HOME} from './apps.js?v=4.9.70';
+import {APPS, HOME} from './apps.js?v=4.9.71';
 
 const EXT_NAME = 'ST-iPhonie-SanChuang';
 const EXT_IGNORE = new Set(['ST-iPhonie-SanChuang', 'ST-BaiBai-Book-SanChuang', 'st-diag-probe']);

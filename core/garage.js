@@ -32,6 +32,15 @@ export const GARAGE_PRICE = Object.freeze([
 
 export const GARAGE_LIMITS = Object.freeze({name: 48, text: 600, note: 300, cars: 400});
 
+/** 侧边品牌栏：按豪华程度从高到低排（越豪华越靠上），分组小标题和衣柜侧边栏同款。 */
+export const GARAGE_BRAND_GROUPS = Object.freeze([
+  {name: '超豪 · 超跑', brands: ['布加迪', '科尼赛克', '帕加尼', '劳斯莱斯', '宾利', '迈巴赫', '法拉利', '兰博基尼', '阿斯顿·马丁', '迈凯伦']},
+  {name: '豪华品牌', brands: ['保时捷', '玛莎拉蒂', '路特斯', '奔驰', '宝马', '奥迪', '路虎', '雷克萨斯', '捷豹', '沃尔沃', '凯迪拉克', '林肯', '红旗', '仰望']},
+  {name: '高端新能源', brands: ['蔚来', '理想', '问界', '极氪', '腾势', '岚图']},
+  {name: '大众主流', brands: ['丰田', '大众', '本田', '日产', '别克', '福特', '比亚迪', '吉利', '长安', '哈弗', '坦克', '欧拉', '五菱']},
+  {name: '两轮电动车', brands: ['九号', '小牛', '五羊-本田', '雅迪', '爱玛', '台铃', '绿源']},
+]);
+
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const isTwo = p => p === 'ebike' || p === 'emoto';
 export const garageIsTwoWheeler = car => isTwo(car?.power);
@@ -327,8 +336,9 @@ export function garagePriceBucket(car, bucket) {
   return max >= lo && min < hi;
 }
 
-/** 车型筛选：动力 → 车体 → 价位 + 关键词搜索。 */
-export function garageMatches(car, {power = 'all', body = 'all', bucket = 'all', query = ''} = {}) {
+/** 车型筛选：侧边品牌 + 动力 → 车体 → 价位 + 关键词搜索。 */
+export function garageMatches(car, {brand = 'all', power = 'all', body = 'all', bucket = 'all', query = ''} = {}) {
+  if (brand !== 'all' && (car.brand || '其他') !== brand) return false;
   if (power !== 'all' && car.power !== power) return false;
   if (body !== 'all' && car.body !== body) return false;
   if (!garagePriceBucket(car, bucket)) return false;
@@ -380,7 +390,14 @@ export function garageDriveText(drives, user = '我', nameOf = null) {
   return drives.map(d => `${who(d.owner)}此刻开着：${d.text}`).join('\n');
 }
 
-/** 干净的矢量车型侧影卡（零联网、不裂图、不侵权，蓝色系为主，不用橙黄）。 */
+/** 真实车型照片（本地静态图，随扩展发版，零联网）；没有照片时用矢量侧影兜底。 */
+export function garagePhotoOf(car, idx = 1) {
+  const id = String(car?.id || '').replace(/^cat:/, '');
+  if (!car?.catalog || !/^[a-z0-9-]+$/i.test(id)) return '';
+  return `ui/car-img/${id}${idx > 1 ? '-2' : ''}.webp?v=4.9.71`;
+}
+
+/** 干净的矢量车型侧影卡（照片缺失时兜底，零联网、不裂图，蓝色系为主，不用橙黄）。 */
 export function garageCarArt(car, {large = false} = {}) {
   const shape = car?.shape || (isTwo(car?.power) ? 'ebike' : 'sedan');
   const tint = /^#[0-9a-fA-F]{6}$/.test(car?.color || '') ? car.color : '#4f7bff';
